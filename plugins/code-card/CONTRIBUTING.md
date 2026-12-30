@@ -27,6 +27,7 @@ claude --plugin-dir plugin
 | `src/code-card.tsx` | Holds the parts of a card, and how they look |
 | `src/copy-button.tsx` | Holds the copy button, and how it looks |
 | `src/settings.ts` | Reads what people set in `/config` |
+| `src/icon.svg` | The plugin's icon, which `plugin/.claude-plugin/icon.png` is drawn from |
 | `plugin/` | What people install. The build adds `hooks/register.js` |
 
 ## Add a setting
@@ -34,6 +35,16 @@ claude --plugin-dir plugin
 1. Declare it under `userConfig` in `plugin/.claude-plugin/plugin.json`, with a default. Claude Code then shows it in `/config`.
 2. Add it to the schema in `src/settings.ts`, under the same name. A test fails when only one of the two has it.
 3. Pass it in `src/register.tsx` to the part that needs it. A setting for the look of the buttons goes to `src/copy-button.tsx`.
+
+## Change the icon
+
+Edit `src/icon.svg`, then draw the PNG from it again, and commit both. This needs [resvg](https://github.com/linebender/resvg), for example from `brew install resvg`:
+
+```bash
+pnpm run icon
+```
+
+The plugin directory keeps the icon from the first time the plugin is saved or submitted there. A later change doesn't reach the listing.
 
 ## Release a version
 
