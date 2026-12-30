@@ -1,0 +1,123 @@
+import { read } from "claude-code";
+import type { Args, EngineInterface, On, ToolCallResult } from "claude-code";
+import { describe, expect, it } from "vite-plus/test";
+
+import { recordCalls } from "./recording.ts";
+import { calls } from "./state.ts";
+
+type Raised = "tool.call" | "tool.run";
+
+type Finish = () => Promise<ToolCallResult>;
+
+type Hook = (
+  $: EngineInterface,
+  e: Args<Raised>,
+  next: Finish & { readonly signal: AbortSignal }
+) => Promise<ToolCallResult>;
+
+const SECOND = 1000;
+
+const LIST: Args<Raised> = {
+  command: "ls /missing",
+  tool: "Bash",
+  tool_use_id: "list",
+};
+
+const FAILED: ToolCallResult = {
+  isError: true,
+  result: "Error: Exit code 1",
+  text: "Exit code 1\nls: /missing: No such file or directory",
+};
+
+const createSession = () => {
+  let now = 0;
+
+  const clock: Pick<EngineInterface["clock"], "now"> = {
+    now: async () => await Promise.resolve(now),
+  };
+
+  const env: Pick<EngineInterface["env"], "get"> = {
+    get: async () => {
+      await Promise.resolve(undefined);
+    },
+  };
+
+  const fs: Pick<EngineInterface["fs"], "list"> = {
+    list: async () => await Promise.resolve([]),
+  };
+
+  const session: Pick<EngineInterface["session"], "id" | "root"> = {
+    id: async () => await Promise.resolve("session-1"),
+    root: async () => await Promise.resolve("/shop"),
+  };
+
+  // SAFETY: The hooks under test call nothing else. Another call fails the test.
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- See above.
+  const $ = { clock, env, fs, session } as EngineInterface;
+
+  return {
+    loadMod: () => {
+      const hooks = new Map<Raised, Hook>();
+
+      const on = (event: Raised, hook: Hook) => {
+        hooks.set(event, hook);
+      };
+
+      // SAFETY: The mod records calls with these two events, and names no matcher.
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- See above.
+      recordCalls(on as On, new Map());
+
+      return {
+        raise: async (event: Raised, finish: Finish) => {
+          const { signal } = new AbortController();
+
+          return await hooks.get(event)?.(
+            $,
+            LIST,
+            Object.assign(finish, { signal })
+          );
+        },
+      };
+    },
+    readPhase: async () => {
+      const [call] = await read($, calls);
+
+      return call?.phase;
+    },
+    wait: (seconds: number) => {
+      now += seconds * SECOND;
+    },
+  };
+};
+
+describe(recordCalls, () => {
+  it("follows a call that waits for permission while a setting changes", async () => {
+    const { loadMod, readPhase, wait } = createSession();
+    const before = loadMod();
+
+    await before.raise("tool.call", async () => {
+      wait(30);
+      const after = loadMod();
+
+      await after.raise("tool.run", async () => {
+        await expect(readPhase()).resolves.toStrictEqual({
+          kind: "running",
+          since: 30 * SECOND,
+        });
+
+        wait(2);
+
+        return FAILED;
+      });
+
+      return FAILED;
+    });
+
+    await expect(readPhase()).resolves.toStrictEqual({
+      kind: "failed",
+      ms: 2 * SECOND,
+      note: "exit 1",
+      problem: "ls: /missing: No such file or directory",
+    });
+  });
+});

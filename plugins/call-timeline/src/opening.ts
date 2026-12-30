@@ -3,10 +3,10 @@ import type { EngineInterface, On } from "claude-code";
 
 import { goToEnd } from "./follow.ts";
 import type { Place } from "./follow.ts";
-import { findLayout, LAYOUTS, saveLayout } from "./layout.ts";
+import { findLayout, LAYOUTS } from "./layout.ts";
 import { PANE } from "./pane-keys.ts";
-import type { Flights } from "./recording.ts";
-import { CALLS, isDismissed } from "./state.ts";
+import { saveSetting } from "./settings.ts";
+import { FLIGHTS, isDismissed } from "./state.ts";
 
 const openPane = async (
   $: EngineInterface,
@@ -29,7 +29,6 @@ const openUnasked = async ($: EngineInterface, place: Place) => {
 };
 
 export type OpeningOptions = {
-  readonly flights: Flights;
   /** Whether the pane opens by itself, where it fits beside the conversation. */
   readonly opensUnasked: boolean;
   readonly place: Place;
@@ -41,7 +40,7 @@ export type OpeningOptions = {
  */
 export const openTimeline = (
   on: On,
-  { flights, opensUnasked, place }: OpeningOptions
+  { opensUnasked, place }: OpeningOptions
 ) => {
   let canDock = false;
 
@@ -61,8 +60,14 @@ export const openTimeline = (
     const layout = findLayout(wanted);
 
     if (layout !== null) {
-      await saveLayout($, layout);
-      $.ui.invalidate("ui.render");
+      const { deny } = await saveSetting($, "layout", layout);
+
+      if (deny !== undefined) {
+        return {
+          isTextDisplayOnly: true,
+          text: `The layout can't be changed: ${deny}`,
+        };
+      }
     } else if (wanted !== "") {
       return {
         isTextDisplayOnly: true,
@@ -81,10 +86,10 @@ export const openTimeline = (
         };
   });
 
-  on("state.set", CALLS, async ($, e, next) => {
+  on("state.set", FLIGHTS, async ($, e, next) => {
     const written = await next(e);
 
-    if (opensUnasked && canDock && flights.size > 0) {
+    if (opensUnasked && canDock && e.value.length > 0) {
       await openUnasked($, place);
     }
 

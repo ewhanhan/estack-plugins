@@ -1,12 +1,12 @@
-import { update } from "claude-code";
+import { read, update } from "claude-code";
 import type { EngineInterface, On } from "claude-code";
 
 import type { Agent, Phase, Subject } from "../plugin/types/index.d.ts";
 import { addCall, setPhase } from "./calls.ts";
-import { isShell, watchShell } from "./live-output.ts";
-import type { ShellRun } from "./live-output.ts";
+import { addFlight, endRun, findFlight } from "./flights.ts";
+import { isShell, watchCommand } from "./live-output.ts";
 import { readOutcome } from "./outcome.ts";
-import { calls } from "./state.ts";
+import { calls, flights } from "./state.ts";
 import { toOneLine } from "./text.ts";
 import type { Use } from "./tool.ts";
 import { findTool } from "./tools.ts";
@@ -15,16 +15,6 @@ import type { RecentUses } from "./uses.ts";
 
 const MAX_SUBJECT_LENGTH = 200;
 const MAX_TASK_LENGTH = 100;
-
-/** A call that a hook is waiting for. */
-export type Flight = {
-  /** How long it ran. Null until it has. */
-  ms: number | null;
-  /** Null unless the call is a command that has started. */
-  shell: ShellRun | null;
-};
-
-export type Flights = Map<string, Flight>;
 
 const savePhase = async ($: EngineInterface, id: string, phase: Phase) => {
   await update($, calls, (all) => setPhase(all, id, phase), {
@@ -61,11 +51,16 @@ const findAgent = async ($: EngineInterface, id: string) => {
  * Each call keeps the task of the subagent that made it, because Claude Code forgets
  * a subagent some time after it ends.
  *
+ * A changed setting loads the mod again, and the hooks that wait for a call go on in
+ * the old one. So what they know of the call is kept in the session's state, where the
+ * new one finds it. At the end of a call it is read with `update`, because `read`
+ * gives a hook what was there when the hook began.
+ *
  * The list is saved with the conversation, so it is there after a resume. The
  * input and the result of a call aren't in it: they can be megabytes, and the
  * conversation has them already. The newest ones are kept in `recent`.
  */
-export const recordCalls = (on: On, flights: Flights, recent: RecentUses) => {
+export const recordCalls = (on: On, recent: RecentUses) => {
   on("tool.call", async ($, e, next) => {
     const {
       agentId,
@@ -75,8 +70,7 @@ export const recordCalls = (on: On, flights: Flights, recent: RecentUses) => {
       ...input
     } = e;
 
-    const flight: Flight = { ms: null, shell: null };
-    flights.set(id, flight);
+    await update($, flights, (all) => addFlight(all, id));
     const use: Use = { answer: null, input };
     rememberUse(recent, id, use);
 
@@ -101,41 +95,39 @@ export const recordCalls = (on: On, flights: Flights, recent: RecentUses) => {
       );
 
       const ran = await next(e);
+      const now = await update($, flights, (all) => all);
+      const ms = findFlight(now, id)?.ms ?? null;
       const answer = toAnswer(ran);
       const isAborted = next.signal.aborted;
       rememberUse(recent, id, { answer, input });
-      await savePhase(
-        $,
-        id,
-        readOutcome(answer, { ms: flight.ms, isAborted, tool })
-      );
+      await savePhase($, id, readOutcome(answer, { isAborted, ms, tool }));
 
       return ran;
     } finally {
-      flights.delete(id);
+      await update($, flights, (all) => all.filter((one) => one.id !== id));
     }
   });
 
   on("tool.run", async ($, e, next) => {
-    const flight = flights.get(e.tool_use_id);
+    const { tool, tool_use_id: id } = e;
+    const flight = findFlight(await read($, flights), id);
 
-    if (flight === undefined) {
+    if (flight === null) {
       return await next(e);
     }
 
-    if (isShell(e.tool)) {
-      const running = [...flights.values()].flatMap(({ shell }) => shell ?? []);
-      flight.shell = watchShell($, running);
-      await flight.shell.known;
+    if (isShell(tool)) {
+      await watchCommand($, id);
     }
 
     const since = await $.clock.now();
-    await savePhase($, e.tool_use_id, { kind: "running", since });
+    await savePhase($, id, { kind: "running", since });
 
     try {
       return await next(e);
     } finally {
-      flight.ms = (await $.clock.now()) - since;
+      const ms = (await $.clock.now()) - since;
+      await update($, flights, (all) => endRun(all, id, ms));
     }
   });
 };

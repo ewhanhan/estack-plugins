@@ -278,23 +278,41 @@ describe("the layout", () => {
     expect(cards).toEqual(["subtle", "error"]);
   });
 
-  test("is rows once the person asks for them, until they ask for cards", async ($, on) => {
+  test(
+    "is a row for each call when the setting says so, and a card for the expanded one",
+    { options: { layout: "rows" } },
+    async ($, on) => {
+      const world = createWorld(on);
+      await startCall($, world, "edit", EDIT, { sends: EDITED });
+      const { listEdges, pressCall, readRow } = await mountPane($);
+
+      expect(await listEdges()).toHaveLength(1);
+      expect(await readRow("edit")).toBe("✓ Edit src/cart/total.ts +1 −1");
+
+      await pressCall("edit");
+
+      expect(await listEdges()).toHaveLength(2);
+    }
+  );
+
+  test("is changed in /config when the person asks /timeline for another", async ($, on) => {
     const world = createWorld(on);
-    await startCall($, world, "edit", EDIT, { sends: EDITED });
-    const { listEdges, pressCall, readRow } = await mountPane($);
-    await runTimeline($, "rows");
 
-    expect(await listEdges()).toHaveLength(1);
-    expect(await readRow("edit")).toBe("✓ Edit src/cart/total.ts +1 −1");
+    expect(await runTimeline($, "rows")).toEqual({});
+    expect(world.changedSettings).toEqual([
+      { key: "call-timeline.layout", value: "rows" },
+    ]);
+    expect(world.openings).toEqual([{ hasFocus: true }]);
+  });
 
-    await pressCall("edit");
+  test("says why when it can't be changed", async ($, on) => {
+    const world = createWorld(on);
+    world.isSettingLocked = true;
+    const { text } = await runTimeline($, "rows");
 
-    expect(await listEdges()).toHaveLength(2);
-
-    await pressCall("edit");
-    await runTimeline($, "cards");
-
-    expect(await listEdges()).toHaveLength(2);
+    expect(text).toBe(
+      "The layout can't be changed: Your organization manages it."
+    );
   });
 
   test("stays as it is when there is none with that name", async ($, on) => {
@@ -308,6 +326,66 @@ describe("the layout", () => {
     );
     expect(world.openings).toEqual([]);
     expect(await listEdges()).toHaveLength(2);
+  });
+});
+
+describe("a call that runs while a setting changes, which reloads the mod", () => {
+  const RUNNING = { input: TEST, tool: "Bash", tool_use_id: "saved" };
+
+  const reload = (on: On) => {
+    const world = createWorld(on);
+    const earlier = `${OUTPUTS}/earlier.output`;
+    world.files.set(earlier, "from another command");
+    world.flights = [
+      {
+        earlierFiles: [earlier],
+        id: "saved",
+        isRunningCommand: true,
+        ms: null,
+      },
+    ];
+    world.saved = [{ ...SAVED, phase: { kind: "running", since: 995_000 } }];
+    world.conversation = [RUNNING];
+
+    return world;
+  };
+
+  test("still runs, and its time goes on", async ($, on) => {
+    const world = reload(on);
+    const { readRow } = await mountPane($);
+
+    expect(await readRow("saved")).toMatch(/^. Bash npm test ━* ?5\.0s$/u);
+
+    await world.clock.advance(2 * SECOND);
+
+    expect(await readRow("saved")).toMatch(/^. Bash npm test ━* ?7\.0s$/u);
+  });
+
+  test("still shows what it has printed so far", async ($, on) => {
+    const world = reload(on);
+    world.files.set(`${OUTPUTS}/now.output`, "1 passed so far");
+    const { pressCall, readTexts } = await mountPane($);
+    await pressCall("saved");
+
+    expect(await readTexts()).toContain("1 passed so far");
+
+    world.files.set(`${OUTPUTS}/now.output`, "2 passed so far");
+    await world.clock.advance(SECOND);
+
+    expect(await readTexts()).toContain("2 passed so far");
+  });
+
+  test("shows its result once the conversation has it", async ($, on) => {
+    const world = reload(on);
+    const { find, pressCall } = await mountPane($);
+    await pressCall("saved");
+
+    expect(await find({ text: "2 passed" })).toBeUndefined();
+
+    world.conversation = [{ ...RUNNING, ...TESTED }];
+    await world.clock.advance(SECOND);
+
+    expect(await find({ text: "2 passed" })).toBeDefined();
   });
 });
 

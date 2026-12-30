@@ -39,7 +39,10 @@ export type Found =
   | { readonly kind: "gone" }
   | { readonly kind: "unreadable" };
 
-/** Finds the input and the result of a call. */
+/**
+ * Finds the input and the result of a call. One without a result yet isn't remembered,
+ * so that the next look finds the result.
+ */
 export const findUse = async (
   $: EngineInterface,
   recent: RecentUses,
@@ -74,7 +77,9 @@ export const findUse = async (
     input,
   };
 
-  rememberUse(recent, id, use);
+  if (use.answer !== null) {
+    rememberUse(recent, id, use);
+  }
 
   return { kind: "found", use } satisfies Found;
 };

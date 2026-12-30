@@ -1,12 +1,8 @@
+import { update } from "claude-code";
 import type { EngineInterface } from "claude-code";
 
-/** A command that runs, and what helps to find the file with its output. */
-export type ShellRun = {
-  /** Whether no other command ran at the same time, whose file it could be. */
-  isAlone: boolean;
-  /** The files that were there before the command started. */
-  readonly known: Promise<ReadonlySet<string>>;
-};
+import { startCommand } from "./flights.ts";
+import { flights } from "./state.ts";
 
 const TAIL_BYTES = 16_384;
 
@@ -47,28 +43,12 @@ const listOutputs = async ($: EngineInterface) => {
   return files.flat();
 };
 
-const listKnown = async ($: EngineInterface) => {
+/** Prepares to find the output of a command. Wait for it before the command starts. */
+export const watchCommand = async ($: EngineInterface, id: string) => {
   const outputs = await listOutputs($);
+  const files = outputs.map(({ path }) => path);
 
-  return new Set(outputs.map(({ path }) => path));
-};
-
-/**
- * Prepares to find the output of a command. Call it for every command, with
- * the ones that are running, and wait for `known` before the command starts.
- */
-export const watchShell = (
-  $: EngineInterface,
-  running: readonly ShellRun[]
-) => {
-  for (const other of running) {
-    other.isAlone = false;
-  }
-
-  return {
-    isAlone: running.length === 0,
-    known: listKnown($),
-  } satisfies ShellRun;
+  await update($, flights, (all) => startCommand(all, id, files));
 };
 
 /**
@@ -82,14 +62,19 @@ export const watchShell = (
  *
  * To remove the feature, delete this module and what imports it.
  */
-export const readLiveOutput = async ($: EngineInterface, run: ShellRun) => {
-  if (!run.isAlone) {
+export const readLiveOutput = async (
+  $: EngineInterface,
+  earlierFiles: readonly string[] | null
+) => {
+  if (earlierFiles === null) {
     return null;
   }
 
-  const known = await run.known;
   const outputs = await listOutputs($);
-  const [file, ...others] = outputs.filter(({ path }) => !known.has(path));
+
+  const [file, ...others] = outputs.filter(
+    ({ path }) => !earlierFiles.includes(path)
+  );
 
   return file === undefined || others.length > 0
     ? null

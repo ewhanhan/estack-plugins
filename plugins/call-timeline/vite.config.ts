@@ -22,7 +22,10 @@ export default defineConfig({
     platform: "neutral",
     tsconfig: "src/tsconfig.json",
   },
-  test: { include: ["src/**/*.test.ts"] },
+  test: {
+    alias: { "claude-code": `${import.meta.dirname}/src/stand-in-state.ts` },
+    include: ["src/**/*.test.ts"],
+  },
   lint: {
     extends: [core, vitest, antiSlop, landmines, selectJsPlugins(["sonarjs"])],
     env: { browser: true, node: true },

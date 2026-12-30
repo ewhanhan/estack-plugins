@@ -39,6 +39,19 @@ export type Call = {
   readonly tool: string;
 };
 
+/** A call whose end the mod waits for. */
+export type Flight = {
+  /**
+   * The output files that were there before the command started, so that a new one is
+   * its own. Null when that isn't clear, and for a call that is no command.
+   */
+  readonly earlierFiles: readonly string[] | null;
+  readonly id: string;
+  readonly isRunningCommand: boolean;
+  /** How long it ran. Null until it has. */
+  readonly ms: number | null;
+};
+
 export type Filter = "active" | "all" | "failed";
 
 declare module "claude-code" {
@@ -53,6 +66,11 @@ declare module "claude-code" {
       // oxlint-disable-next-line anti-slop/no-shape-in-symbol-names -- Claude Code's own name for it.
       calls: Shaped<readonly Call[]>;
       filter: Filter;
+      /**
+       * It isn't saved with the conversation, because nothing waits for these calls
+       * anymore after a resume.
+       */
+      flights: readonly Flight[];
       /** The person closed the pane, so it no longer opens by itself. */
       isDismissed: boolean;
       /** The call that is expanded. */

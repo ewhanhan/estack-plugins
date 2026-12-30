@@ -1,9 +1,8 @@
 import type { EngineInterface } from "claude-code";
 
-import type { Call } from "../plugin/types/index.d.ts";
+import type { Call, Flight } from "../plugin/types/index.d.ts";
 import { note, output } from "./blocks.ts";
 import { readLiveOutput } from "./live-output.ts";
-import type { Flights } from "./recording.ts";
 import { findTool } from "./tools.ts";
 import { findUse } from "./uses.ts";
 import type { Found, RecentUses } from "./uses.ts";
@@ -14,8 +13,8 @@ const WHY_MISSING: Readonly<Record<Exclude<Found["kind"], "found">, string>> = {
     "This session can't read what this subagent did. A forked session has only the list.",
 };
 
-export type Sources = {
-  readonly flights: Flights;
+type Sources = {
+  readonly flight: Flight | null;
   readonly recent: RecentUses;
 };
 
@@ -26,7 +25,7 @@ export type Sources = {
 export const explainCall = async (
   $: EngineInterface,
   call: Call,
-  { flights, recent }: Sources
+  { flight, recent }: Sources
 ) => {
   const found = await findUse($, recent, call);
 
@@ -35,13 +34,12 @@ export const explainCall = async (
   }
 
   const blocks = findTool(call.tool).explain(found.use);
-  const shell = flights.get(call.id)?.shell ?? null;
 
-  if (shell === null) {
+  if (flight === null || !flight.isRunningCommand) {
     return blocks;
   }
 
-  const live = await readLiveOutput($, shell);
+  const live = await readLiveOutput($, flight.earlierFiles);
 
   return live === null
     ? [...blocks, note("The output appears when the command finishes.")]

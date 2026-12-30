@@ -34,11 +34,10 @@ The timeline stays at the newest call. If you scroll up, go to an older call, or
 
 When subagents work, a line such as `↳ Fix the cart total` says whose calls are below it.
 
-To see more calls at once, run `/timeline rows`, which shows each call on one line. To get the cards back, run `/timeline cards`.
-
-To change this setting, run `/config`:
+To change these settings, run `/config`:
 
 - **Open by itself** is on at first. Turn it off to open the timeline only when you run `/timeline`.
+- **Layout** is `cards` at first. With `rows`, each call takes one line, so you see more calls at once. You can also run `/timeline rows` or `/timeline cards`.
 
 ## Cost and privacy
 

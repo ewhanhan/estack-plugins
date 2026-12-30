@@ -2,6 +2,7 @@ import type {
   On,
   PluginState,
   RenderSurface,
+  SessionMessage,
   ToolCallResult,
   ToolResultOf,
 } from "claude-code";
@@ -18,6 +19,8 @@ export const SECOND = 1000;
 const nothing = (value?: never) => ({ value });
 
 export type Input = Parameters<Engine["tool"]["call"]>[0];
+
+type Flight = PluginState["call-timeline"]["flights"][number];
 
 export type SavedCall = NonNullable<
   PluginState["call-timeline"]["calls"]["value"]
@@ -64,10 +67,17 @@ export const TEST_FAILED = fail(
 
 type World = {
   readonly answers: Map<string, Answer>;
+  /** What the mod changed in `/config`. */
+  readonly changedSettings: { readonly key: string; readonly value: unknown }[];
   readonly clock: MockClock;
+  /** What the conversation has of Claude's own calls. */
+  conversation: SessionMessage["toolUses"];
   readonly files: Map<string, string>;
+  /** The calls that a reload of the mod left running. */
+  flights: readonly Flight[] | null;
   isDismissed: boolean;
   isPlaced: boolean;
+  isSettingLocked: boolean;
   readonly openings: { readonly hasFocus: boolean }[];
   readonly panes: Set<string>;
   saved: readonly SavedCall[] | null;
@@ -77,12 +87,14 @@ type World = {
 
 const answerSession = (on: On, world: World) => {
   mock.env(on, { CLAUDE_CODE_TMPDIR: TEMPORARY });
-  mock.store(on);
   on("session.start", (_$, { cwd }) => ({ cwd }));
   on("session.id", () => ({ value: "session-1" }));
   on("session.root", () => ({ value: ROOT }));
   on("session.messages", (_$, { agentId }) => ({
-    value: agentId === undefined ? [] : { deny: "Not one of this session's." },
+    value:
+      agentId === undefined
+        ? [{ role: "assistant", text: "", toolUses: world.conversation }]
+        : { deny: "Not one of this session's." },
   }));
   on("agent.list", () => ({
     value: [...world.tasks].map(([id, description]) => ({
@@ -112,6 +124,20 @@ const answerSession = (on: On, world: World) => {
           },
         }
   );
+  on("state.get", { key: "flights", plugin: PANE }, async (_$, event, next) =>
+    world.flights === null
+      ? await next(event)
+      : { value: { value: world.flights, version: 1 } }
+  );
+  on("config.set", (_$, { key, value }) => {
+    if (world.isSettingLocked) {
+      return { deny: "Your organization manages it." };
+    }
+
+    world.changedSettings.push({ key, value });
+
+    return { value };
+  });
   on("state.get", { key: "isDismissed", plugin: PANE }, () => ({
     value: { value: world.isDismissed, version: 1 },
   }));
@@ -186,10 +212,14 @@ const readAnswer = (
 export const createWorld = (on: On) => {
   const world: World = {
     answers: new Map(),
+    changedSettings: [],
     clock: mock.clock(on, { now: 1_000_000 }),
+    conversation: [],
     files: new Map(),
+    flights: null,
     isDismissed: false,
     isPlaced: true,
+    isSettingLocked: false,
     openings: [],
     panes: new Set(),
     saved: null,

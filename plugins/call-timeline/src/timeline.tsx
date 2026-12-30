@@ -1,17 +1,22 @@
 import { read, update } from "claude-code";
-import type { On, Timer } from "claude-code";
+import type { On } from "claude-code";
 
 import { stopOrphans } from "./calls.ts";
 import { explainCall } from "./explain.ts";
-import type { Sources } from "./explain.ts";
+import { findFlight } from "./flights.ts";
 import { goToEnd, goToToggled, hasMoved } from "./follow.ts";
 import type { Place } from "./follow.ts";
-import { readLayout } from "./layout.ts";
+import type { Layout } from "./layout.ts";
 import { PANE } from "./pane-keys.ts";
 import { FramedTimeline, Timeline } from "./pane.tsx";
-import { calls, CALLS, filter, openedId } from "./state.ts";
+import { calls, filter, flights, openedId } from "./state.ts";
+import type { RecentUses } from "./uses.ts";
 
-export type TimelineOptions = Sources & { readonly place: Place };
+export type TimelineOptions = {
+  readonly layout: Layout;
+  readonly place: Place;
+  readonly recent: RecentUses;
+};
 
 /**
  * Draws the recorded calls in the pane, and answers what the person does there. It
@@ -21,35 +26,33 @@ export type TimelineOptions = Sources & { readonly place: Place };
  * The apps draw a frame around the pane, and so does the terminal when the pane is
  * above the prompt. Beside the conversation it has none, so there it gets one here.
  *
- * While a call runs, the pane is drawn again each second, for its duration and,
- * when it is expanded, for its output.
+ * While a call runs, each drawing plans the next one a second later, for its duration
+ * and, when it is expanded, for its output. So that ends by itself when the pane
+ * closes, and goes on when a changed setting loads the mod again.
  */
 export const drawTimeline = (
   on: On,
-  { flights, place, recent }: TimelineOptions
+  { layout, place, recent }: TimelineOptions
 ) => {
-  let ticker: Timer | null = null;
+  let isRedrawPlanned = false;
 
-  on("state.set", CALLS, async ($, e, next) => {
-    const written = await next(e);
+  on("ui.render", { component: "Pane", requestId: PANE }, async ($, e) => {
+    const running = await read($, flights);
+    const recorded = await read($, calls);
 
-    if (flights.size > 0) {
-      ticker ??= $.clock.every(1000, () => {
-        if (flights.size === 0) {
-          ticker?.cancel();
-          ticker = null;
-        }
+    const listed = stopOrphans(
+      recorded,
+      (id) => findFlight(running, id) !== null
+    );
 
+    if (running.length > 0 && !isRedrawPlanned) {
+      isRedrawPlanned = true;
+      $.clock.after(1000, () => {
+        isRedrawPlanned = false;
         $.ui.invalidate("ui.render");
       });
     }
 
-    return written;
-  });
-
-  on("ui.render", { component: "Pane", requestId: PANE }, async ($, e) => {
-    const recorded = await read($, calls);
-    const listed = stopOrphans(recorded, (id) => flights.has(id));
     const wantedId = await read($, openedId);
     const opened = listed.find(({ id }) => id === wantedId);
 
@@ -57,7 +60,10 @@ export const drawTimeline = (
       opened === undefined
         ? null
         : {
-            blocks: await explainCall($, opened, { flights, recent }),
+            blocks: await explainCall($, opened, {
+              flight: findFlight(running, opened.id),
+              recent,
+            }),
             id: opened.id,
           };
 
@@ -71,7 +77,7 @@ export const drawTimeline = (
         columns={bodyColumns}
         expanded={expanded}
         filter={await read($, filter)}
-        layout={await readLayout($)}
+        layout={layout}
         now={await $.clock.now()}
         onFilter={async (chosen) => {
           await update($, filter, () => chosen);

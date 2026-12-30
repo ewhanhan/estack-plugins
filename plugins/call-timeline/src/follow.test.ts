@@ -1,29 +1,9 @@
-import type { Atom, StateDollar } from "claude-code";
-import { describe, expect, it, vi } from "vite-plus/test";
+import { describe, expect, it } from "vite-plus/test";
 
 import type { Call, Phase } from "../plugin/types/index.d.ts";
 import { followNewest, goToToggled } from "./follow.ts";
 import { openTimeline } from "./opening.ts";
 import { createPane } from "./stand-in-pane.ts";
-
-type Kept<T> = Atom<T> & { value?: T };
-
-// @ts-expect-error -- Claude Code reads other sources too, and the mod reads only atoms.
-// oxlint-disable-next-line landmines/no-test-doubles -- Claude Code makes this module, so the real one exists only in a session.
-vi.mock(import("claude-code"), () => ({
-  atom: <T>(ref: Atom<T>["ref"], initial: T) => ({ initial, ref }),
-  read: async <T>(_$: StateDollar, { initial, value = initial }: Kept<T>) =>
-    await Promise.resolve(value),
-  update: async <T>(
-    _$: StateDollar,
-    kept: Kept<T>,
-    change: (value: T) => T
-  ) => {
-    kept.value = change(kept.value ?? kept.initial);
-
-    return await Promise.resolve(kept.value);
-  },
-}));
 
 const DONE: Phase = { kind: "done", ms: 5, note: "", problem: "" };
 const FAILED: Phase = { kind: "failed", ms: 5, note: "exit 1", problem: "No." };
@@ -49,7 +29,7 @@ const FIFTH = createCall("fifth", FAILED);
 const openPane = async (listed: readonly Call[]) => {
   const pane = await createPane((on, place) => {
     followNewest(on, place);
-    openTimeline(on, { place, flights: new Map(), opensUnasked: false });
+    openTimeline(on, { opensUnasked: false, place });
   });
 
   await pane.addCalls(...listed);

@@ -20,6 +20,13 @@
       "title": "Open by itself",
       "description": "Open the timeline at Claude's first tool call, where it fits beside the conversation. When off, only /timeline opens it.",
       "default": true
+    },
+    "layout": {
+      "type": "string",
+      "title": "Layout",
+      "description": "Show each call as a card, or as a row, so that more calls fit.",
+      "options": ["cards", "rows"],
+      "default": "cards"
     }
   }
 }

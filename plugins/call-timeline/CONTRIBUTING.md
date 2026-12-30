@@ -20,12 +20,13 @@ claude --plugin-dir plugin
 
 | File | What it does |
 | --- | --- |
-| `src/register.tsx` | Reads the setting, and starts the four parts below |
+| `src/register.tsx` | Starts the four parts below, with the settings they need |
 | `src/recording.ts` | Lists each call, and follows it until it ends |
 | `src/follow.ts` | Keeps the pane at the newest call, and moves it to others |
 | `src/opening.ts` | Opens the pane by itself or for `/timeline`, and keeps it closed when you close it |
 | `src/timeline.tsx` | Draws the pane, and handles what you do in it |
 | `src/explain.ts` | Finds what an expanded call shows |
+| `src/settings.ts` | Reads what people set in `/config`, and changes it for `/timeline`. A new setting needs an entry under `userConfig` in `plugin/.claude-plugin/plugin.json`, and a line in this file |
 | `src/pane.tsx` | Draws the frame, the header and the list, and picks cards or rows |
 | `src/pane-header.tsx` | Draws the filter and the totals |
 | `src/pane-list.tsx` | Draws the calls, and says who made them |
@@ -36,16 +37,18 @@ claude --plugin-dir plugin
 | `src/pane-keys.ts` | Names the parts of the pane that the focus and the scrolling go to |
 | `src/grid.ts` | Decides which columns fit, and how wide they are |
 | `src/marks.ts` | Holds the icon and the color of each phase of a call |
-| `src/layout.ts` | Names the layouts, keeps the one you chose, and says when cards don't fit |
+| `src/layout.ts` | Names the layouts, and says when cards don't fit |
 | `src/tools.ts` | Says for each tool what its calls are about and what they show |
 | `src/tool.ts`, `src/blocks.ts` | Hold what those descriptions are made of |
 | `src/outcome.ts` | Tells failures, refusals and stopped calls apart |
 | `src/calls.ts`, `src/state.ts` | Hold the list, the filters and what is saved |
 | `src/uses.ts` | Finds the input and the result of a call |
+| `src/flights.ts` | Keeps what the mod knows of the calls that run, so that it's still there after a changed setting loads the mod again |
 | `src/live-output.ts` | Reads what a running command has printed |
 | `src/text.ts` | Removes terminal codes from texts, and shortens them |
 | `src/timing.ts` | Writes durations, and measures their bars |
 | `src/stand-in-pane.ts` | Stands in for Claude Code's pane in the tests of `src/follow.ts` |
+| `src/stand-in-state.ts` | Stands in for the module `claude-code` in the unit tests |
 | `src/icon.svg` | The plugin's icon, which `plugin/.claude-plugin/icon.png` is drawn from |
 | `plugin/` | What people install. The build adds `hooks/register.js` |
 
@@ -53,7 +56,7 @@ claude --plugin-dir plugin
 
 To show more for a tool, add it to `TOOLS` in `src/tools.ts`. A tool that isn't there shows its input and its answer.
 
-To add a layout, add its name to `LAYOUTS` in `src/layout.ts`, and the component that draws a call in it to `COLLAPSED_CALLS` in `src/pane-list.tsx`.
+To add a layout, add its name to `LAYOUTS` in `src/layout.ts` and to the options of `layout` in `plugin/.claude-plugin/plugin.json`, and the component that draws a call in it to `COLLAPSED_CALLS` in `src/pane-list.tsx`.
 
 ## Change the icon
 
