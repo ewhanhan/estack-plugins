@@ -6,13 +6,15 @@ import { FILTERS } from "./calls.ts";
 import { goToToggled } from "./follow.ts";
 import type { Place } from "./follow.ts";
 import { callKey, entryKey, PANE } from "./pane-keys.ts";
-import { calls, filter, openedId } from "./state.ts";
+import { calls, filter, isDismissed, openedId } from "./state.ts";
+
+const nothing = (value?: never) => ({ value });
 
 const BODY_ROWS = 9;
 const CARD_ROWS = 3;
 const EXPANDED_ROWS = 7;
 
-type Raised = "command.run" | "ui.focus" | "ui.key" | "ui.scroll";
+type Raised = "command.run" | "ui.close" | "ui.focus" | "ui.key" | "ui.scroll";
 
 type Finish<E extends Raised> = (e: Args<E>) => Promise<ResultOf[E]>;
 
@@ -179,6 +181,7 @@ export const createPane = async (register: (on: On, place: Place) => void) => {
   register(on as On, place);
   await update($, calls, () => []);
   await update($, filter, () => "all");
+  await update($, isDismissed, () => false);
   await update($, openedId, () => null);
 
   const focusCall = async (index: number) => {
@@ -203,6 +206,14 @@ export const createPane = async (register: (on: On, place: Place) => void) => {
 
   return {
     scrollBy,
+    close: async (origin: Args<"ui.close">["origin"]) => {
+      await raise(
+        "ui.close",
+        { id: PANE, origin },
+        async () => await Promise.resolve(nothing())
+      );
+    },
+    staysClosed: async () => await read($, isDismissed),
     addCalls: async (...added: readonly Call[]) => {
       await update($, calls, (listed) => [...listed, ...added]);
     },

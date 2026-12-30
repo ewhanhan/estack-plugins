@@ -29,6 +29,8 @@ const PICTURE =
 
 const FRAME = "subtle";
 
+const CALLS = { key: "calls", plugin: "call-timeline" } as const;
+
 const EXPLAINED_LATER = "The output appears when the command finishes.";
 
 const SAVED: SavedCall = {
@@ -137,6 +139,32 @@ describe("a call that nothing waits for anymore", () => {
   });
 });
 
+describe("each call", () => {
+  test("reaches the tool, and its answer Claude, as they were", async ($, on) => {
+    const world = createWorld(on);
+    world.answers.set("test", { sends: TESTED });
+    const call = { ...TEST, tool_use_id: "test" };
+
+    expect(await $.tool.call(call)).toEqual(TESTED);
+    expect(world.received).toEqual([call]);
+  });
+
+  test("is saved with the conversation", async ($, on) => {
+    const world = createWorld(on);
+    const lasting = new Set<string | undefined>();
+
+    on("state.set", CALLS, async (_$, event, next) => {
+      lasting.add(event.lasts);
+
+      return await next(event);
+    });
+
+    await startCall($, world, "test", TEST, { sends: TESTED });
+
+    expect([...lasting]).toEqual(["transcript"]);
+  });
+});
+
 describe("many calls at once", () => {
   test("are all listed, each with how it ended", async ($, on) => {
     const world = createWorld(on);
@@ -223,6 +251,40 @@ describe("an expanded call", () => {
     await world.clock.advance(SECOND);
 
     expect(await readTexts()).toContain("1 passed so far");
+  });
+
+  test("shows the end of what a command has printed so far", async ($, on) => {
+    const world = createWorld(on);
+    await startCall($, world, "test", TEST, { runSeconds: 60, sends: TESTED });
+    const printed = `${"earlier\n".repeat(5000)}newest`;
+    world.files.set(`${OUTPUTS}/now.output`, printed);
+    const { pressCall, readTexts } = await mountPane($);
+    await pressCall("test");
+    const texts = await readTexts();
+
+    expect(texts.some((text) => text.endsWith("newest"))).toBe(true);
+  });
+
+  test("shows what the next command prints once one is over", async ($, on) => {
+    const world = createWorld(on);
+    await startCall($, world, "one", TEST, { sends: TESTED });
+    await startCall($, world, "two", TEST, { runSeconds: 60, sends: TESTED });
+    world.files.set(`${OUTPUTS}/now.output`, "from two");
+    const { pressCall, readTexts } = await mountPane($);
+    await pressCall("two");
+
+    expect(await readTexts()).toContain("from two");
+  });
+
+  test("shows no output when two files could have it", async ($, on) => {
+    const world = createWorld(on);
+    await startCall($, world, "test", TEST, { runSeconds: 60, sends: TESTED });
+    world.files.set(`${OUTPUTS}/one.output`, "whose is this?");
+    world.files.set(`${OUTPUTS}/two.output`, "and this?");
+    const { pressCall, readTexts } = await mountPane($);
+    await pressCall("test");
+
+    expect(await readTexts()).toContain(EXPLAINED_LATER);
   });
 
   test("is drawn with a control character in its input", async ($, on) => {

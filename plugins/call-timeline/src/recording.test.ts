@@ -69,15 +69,12 @@ const createSession = () => {
       recordCalls(on as On, new Map());
 
       return {
-        raise: async (event: Raised, finish: Finish) => {
-          const { signal } = new AbortController();
-
-          return await hooks.get(event)?.(
-            $,
-            LIST,
-            Object.assign(finish, { signal })
-          );
-        },
+        raise: async (
+          event: Raised,
+          finish: Finish,
+          signal = new AbortController().signal
+        ) =>
+          await hooks.get(event)?.($, LIST, Object.assign(finish, { signal })),
       };
     },
     readPhase: async () => {
@@ -97,6 +94,29 @@ const createSession = () => {
 };
 
 describe(recordCalls, () => {
+  it("tells a call that the person stopped from one that failed", async () => {
+    const { loadMod, readPhase } = createSession();
+    const { raise } = loadMod();
+
+    const run = async () =>
+      await raise("tool.run", async () => await Promise.resolve(FAILED));
+
+    await raise(
+      "tool.call",
+      async () => (await run()) ?? FAILED,
+      AbortSignal.abort()
+    );
+
+    await expect(readPhase()).resolves.toMatchObject({ kind: "stopped" });
+  });
+
+  it("lets a call run that it doesn't know", async () => {
+    const { raise } = createSession().loadMod();
+    const run = async () => await Promise.resolve(FAILED);
+
+    await expect(raise("tool.run", run)).resolves.toBe(FAILED);
+  });
+
   it("doesn't time the hooks that run after a call", async () => {
     const { loadMod, readTime, wait } = createSession();
     const { raise } = loadMod();

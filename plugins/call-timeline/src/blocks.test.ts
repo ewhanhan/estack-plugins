@@ -23,6 +23,12 @@ describe(output, () => {
     expect(shown?.text).toMatch(/line 251$/u);
   });
 
+  it("removes terminal codes, which would empty the pane", () => {
+    expect(output("\u001B[31mred\u001B[0m")).toStrictEqual([
+      { kind: "output", text: "red" },
+    ]);
+  });
+
   it("says when there is none", () => {
     expect(output("\n")).toStrictEqual([{ kind: "note", text: "No output" }]);
   });

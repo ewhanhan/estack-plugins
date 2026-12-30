@@ -66,6 +66,8 @@ export const TEST_FAILED = fail(
 );
 
 type World = {
+  /** What the tools got, after the mod passed it on. */
+  readonly received: Input[];
   readonly answers: Map<string, Answer>;
   /** What the mod changed in `/config`. */
   readonly changedSettings: { readonly key: string; readonly value: unknown }[];
@@ -199,7 +201,12 @@ const answerFiles = (on: On, { files }: World) => {
       }),
     };
   });
-  on("fs.read", (_$, { path }) => ({ value: files.get(path) ?? "" }));
+  on("fs.read", (_$, { length, offset = 0, path }) => {
+    const text = files.get(path) ?? "";
+    const end = length === undefined ? text.length : offset + length;
+
+    return { value: text.slice(offset, end) };
+  });
 };
 
 const readAnswer = (
@@ -228,6 +235,7 @@ export const createWorld = (on: On) => {
     isSettingLocked: false,
     openings: [],
     panes: new Set(),
+    received: [],
     saved: null,
     tasks: new Map(),
   };
@@ -248,6 +256,7 @@ export const createWorld = (on: On) => {
       : { decision: "deny", reason: refusal };
   });
   on("tool.call", async (_$, event) => {
+    world.received.push(event);
     const { runSeconds = 0, sends } = readAnswer(world, event);
 
     if (runSeconds > 0) {
