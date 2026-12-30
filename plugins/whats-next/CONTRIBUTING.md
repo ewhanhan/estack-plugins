@@ -27,8 +27,19 @@ claude --plugin-dir plugin
 | `src/lines.ts` | Counts the lines that a text takes, and shares out the free ones |
 | `src/app-row.tsx` | Draws them in the desktop app, in VS Code and on phones |
 | `src/row-parts.ts` | Holds the icons, the buttons and the card frame that both use |
+| `src/icon.svg` | The plugin's icon, which `plugin/.claude-plugin/icon.png` is drawn from |
 | `plugin/` | What people install. The build adds `hooks/register.js` |
 | `evals/` | Measures how good the suggestions are |
+
+## Change the icon
+
+Edit `src/icon.svg`, then draw the PNG from it again, and commit both. This needs [resvg](https://github.com/linebender/resvg), for example from `brew install resvg`:
+
+```bash
+pnpm run icon
+```
+
+The plugin directory keeps the icon from the first time the plugin is saved or submitted there. A later change doesn't reach the listing.
 
 ## Check the quality of the suggestions
 
