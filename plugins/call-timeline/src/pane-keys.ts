@@ -9,5 +9,6 @@ export const PANE = "call-timeline";
 export const callKey = (id: string, isExpanded: boolean) =>
   `${isExpanded ? "expanded" : "call"}-${id}`;
 
-/** The key of all that an expanded call shows. */
-export const expandedKey = (id: string) => `card-${id}`;
+/** The key of all that the list has for a call. It changes for the same reason. */
+export const entryKey = (id: string, isExpanded: boolean) =>
+  `${isExpanded ? "expanded-entry" : "entry"}-${id}`;

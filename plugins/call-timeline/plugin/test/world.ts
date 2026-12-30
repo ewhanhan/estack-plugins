@@ -19,6 +19,10 @@ const nothing = (value?: never) => ({ value });
 
 export type Input = Parameters<Engine["tool"]["call"]>[0];
 
+export type SavedCall = NonNullable<
+  PluginState["call-timeline"]["calls"]["value"]
+>[number];
+
 type Answer = {
   readonly refusal?: string;
   readonly runSeconds?: number;
@@ -66,7 +70,9 @@ type World = {
   isPlaced: boolean;
   readonly openings: { readonly hasFocus: boolean }[];
   readonly panes: Set<string>;
-  saved: PluginState["call-timeline"]["calls"] | null;
+  saved: readonly SavedCall[] | null;
+  /** What each subagent works on, by its id. */
+  readonly tasks: Map<string, string>;
 };
 
 const answerSession = (on: On, world: World) => {
@@ -75,12 +81,36 @@ const answerSession = (on: On, world: World) => {
   on("session.start", (_$, { cwd }) => ({ cwd }));
   on("session.id", () => ({ value: "session-1" }));
   on("session.root", () => ({ value: ROOT }));
-  on("session.messages", () => ({ value: [] }));
+  on("session.messages", (_$, { agentId }) => ({
+    value: agentId === undefined ? [] : { deny: "Not one of this session's." },
+  }));
+  on("agent.list", () => ({
+    value: [...world.tasks].map(([id, description]) => ({
+      description,
+      id,
+      cwd: ROOT,
+      hasRow: true,
+      kind: "local_agent",
+      label: description,
+      startTime: 0,
+      status: "running",
+      taskStatus: "running",
+      tokenCount: 0,
+      tokenSamples: [],
+      type: "general-purpose",
+    })),
+  }));
   on("command.register", (_$, { name }) => ({ value: { command: name } }));
   on("state.get", { key: "calls", plugin: PANE }, async (_$, event, next) =>
     world.saved === null
       ? await next(event)
-      : { value: { value: world.saved, version: 1 } }
+      : {
+          value: {
+            // oxlint-disable-next-line anti-slop/no-shape-in-symbol-names -- Claude Code's own name for it.
+            value: { shape: "calls-2", value: world.saved },
+            version: 1,
+          },
+        }
   );
   on("state.get", { key: "isDismissed", plugin: PANE }, () => ({
     value: { value: world.isDismissed, version: 1 },
@@ -163,6 +193,7 @@ export const createWorld = (on: On) => {
     openings: [],
     panes: new Set(),
     saved: null,
+    tasks: new Map(),
   };
 
   answerSession(on, world);
@@ -270,6 +301,13 @@ export const mountPane = async (
     },
     resize: async (resized: Partial<Room>) => {
       await pane.redraw(describePane(resized));
+    },
+    readCallers: async () => {
+      const texts = await pane.findAll({ type: "Text" });
+
+      return texts.flatMap(({ text }) =>
+        text === "Claude" || text.startsWith("↳") ? text : []
+      );
     },
     readTexts: async () => {
       const texts = await pane.findAll({ type: "Text" });

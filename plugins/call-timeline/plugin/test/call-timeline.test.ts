@@ -1,4 +1,6 @@
+import type { On } from "claude-code";
 import { describe, expect, test } from "claude-code/testing";
+import type { Engine } from "claude-code/testing";
 
 import {
   EDIT,
@@ -18,12 +20,20 @@ import {
   startCall,
   succeed,
 } from "./world.ts";
-import type { Input } from "./world.ts";
+import type { Input, SavedCall } from "./world.ts";
 
 const PICTURE =
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
 
 const FRAME = "subtle";
+
+const SAVED: SavedCall = {
+  agent: null,
+  id: "saved",
+  phase: { kind: "done", ms: 5, note: "", problem: "" },
+  subject: { kind: "text", text: "npm test" },
+  tool: "Bash",
+};
 
 describe("a call's row", () => {
   test("shows what a finished call was about, and one fact", async ($, on) => {
@@ -88,19 +98,9 @@ describe("a call's row", () => {
   test("ends a call that an earlier session left running", async ($, on) => {
     const world = createWorld(on);
 
-    world.saved = {
-      // oxlint-disable-next-line anti-slop/no-shape-in-symbol-names -- Claude Code's own name for it.
-      shape: "calls-1",
-      value: [
-        {
-          agentId: null,
-          id: "old",
-          phase: { kind: "running", since: 0 },
-          subject: { kind: "text", text: "npm test" },
-          tool: "Bash",
-        },
-      ],
-    };
+    world.saved = [
+      { ...SAVED, id: "old", phase: { kind: "running", since: 0 } },
+    ];
 
     const { readRow } = await mountPane($);
 
@@ -183,6 +183,90 @@ describe("an expanded call", () => {
   });
 });
 
+describe("a call that this session can't look up", () => {
+  test("says that it left the conversation", async ($, on) => {
+    const world = createWorld(on);
+    world.saved = [SAVED];
+    const { pressCall, readTexts } = await mountPane($);
+    await pressCall("saved");
+
+    expect(await readTexts()).toContain(
+      "This call is no longer in the conversation."
+    );
+  });
+
+  test("says that a subagent of another session made it", async ($, on) => {
+    const world = createWorld(on);
+    world.saved = [{ ...SAVED, agent: { id: "a", task: "Fix the total" } }];
+    const { pressCall, readTexts } = await mountPane($);
+    await pressCall("saved");
+
+    expect(await readTexts()).toContain(
+      "This session can't read what this subagent did. A forked session has only the list."
+    );
+  });
+});
+
+describe("the calls of subagents", () => {
+  const FIX = "Fix the cart total";
+  const CHECK = "Check the tests";
+
+  const startMixed = async ($: Engine, on: On) => {
+    const world = createWorld(on);
+    world.tasks.set("a", FIX).set("b", CHECK);
+    const sends = { sends: EDITED };
+    await startCall($, world, "claude-1", EDIT, sends);
+    await startCall($, world, "a-1", { ...EDIT, agentId: "a" }, sends);
+    await startCall($, world, "b-1", { ...EDIT, agentId: "b" }, sends);
+    await startCall($, world, "b-2", { ...EDIT, agentId: "b" }, sends);
+    await startCall($, world, "claude-2", EDIT, sends);
+
+    return world;
+  };
+
+  test("come below the task, and Claude's own below its name", async ($, on) => {
+    await startMixed($, on);
+    const { readCallers } = await mountPane($);
+
+    expect(await readCallers()).toEqual([`↳ ${FIX}`, `↳ ${CHECK}`, "Claude"]);
+  });
+
+  test("have the task right above them when they are expanded", async ($, on) => {
+    await startMixed($, on);
+    const { pressCall, readCallers } = await mountPane($);
+    await pressCall("b-2");
+
+    expect(await readCallers()).toEqual([
+      `↳ ${FIX}`,
+      `↳ ${CHECK}`,
+      `↳ ${CHECK}`,
+      "Claude",
+    ]);
+  });
+
+  test("keep the task after the subagent is gone", async ($, on) => {
+    const world = await startMixed($, on);
+    world.tasks.clear();
+    const { readCallers } = await mountPane($);
+
+    expect(await readCallers()).toContain(`↳ ${FIX}`);
+  });
+
+  test("are told apart when Claude Code knows no task", async ($, on) => {
+    const world = createWorld(on);
+    await startCall(
+      $,
+      world,
+      "a-1",
+      { ...EDIT, agentId: "a" },
+      { sends: EDITED }
+    );
+    const { readCallers } = await mountPane($);
+
+    expect(await readCallers()).toEqual(["↳ Subagent"]);
+  });
+});
+
 describe("the layout", () => {
   test("is a card for each call, colored when it needs attention", async ($, on) => {
     const world = createWorld(on);
@@ -261,6 +345,24 @@ describe("a small pane", () => {
     expect(await listEdges()).toEqual([FRAME, "subtle"]);
 
     await resize({ rows: 12 });
+
+    expect(await listEdges()).toEqual([FRAME]);
+  });
+
+  test("counts the lines with tasks as part of the cards", async ($, on) => {
+    const world = createWorld(on);
+    await startCall(
+      $,
+      world,
+      "edit",
+      { ...EDIT, agentId: "a" },
+      { sends: EDITED }
+    );
+    const { listEdges, resize } = await mountPane($, { rows: 15 });
+
+    expect(await listEdges()).toEqual([FRAME, "subtle"]);
+
+    await resize({ rows: 14 });
 
     expect(await listEdges()).toEqual([FRAME]);
   });

@@ -48,38 +48,33 @@ export const keepFitting = (widths: readonly number[], room: number) => {
   });
 };
 
-/**
- * Measures the columns that these calls share, in lines that are `textColumns`
- * wide. What a call is about gets the room that the others leave, and the others
- * leave it at least 14 columns, as long as there are that many.
- */
-export const measureGrid = (
+const findWidest = (calls: readonly Call[], read: (call: Call) => number) =>
+  Math.max(0, ...calls.map((call) => read(call)));
+
+type Room = {
+  readonly longestMs: number;
+  readonly minSubjectColumns: number;
+  readonly now: number;
+  readonly textColumns: number;
+};
+
+const fitColumns = (
   calls: readonly Call[],
-  textColumns: number,
-  now: number
+  { longestMs, minSubjectColumns, now, textColumns }: Room
 ) => {
-  const findWidest = (read: (call: Call) => number) =>
-    Math.max(0, ...calls.map((call) => read(call)));
-
-  const longestMs = findWidest((call) => measure(call, now));
-
   const nameColumns = Math.min(
     MAX_NAME_COLUMNS,
     Math.floor(textColumns * MAX_NAME_SHARE),
-    findWidest(({ tool }) => shortenName(tool).length)
+    findWidest(calls, ({ tool }) => shortenName(tool).length)
   );
 
   const [durationColumns = 0, factColumns = 0, barColumns = 0] = keepFitting(
     [
-      findWidest((call) => readDuration(call, now).length),
-      findWidest(({ phase }) => readFact(phase).length),
-      findWidest((call) => measureBar(measure(call, now), longestMs)),
+      findWidest(calls, (call) => readDuration(call, now).length),
+      findWidest(calls, ({ phase }) => readFact(phase).length),
+      findWidest(calls, (call) => measureBar(measure(call, now), longestMs)),
     ],
-    textColumns -
-      ICON_COLUMNS -
-      nameColumns -
-      2 * WORD_GAP -
-      MIN_SUBJECT_COLUMNS
+    textColumns - ICON_COLUMNS - nameColumns - 2 * WORD_GAP - minSubjectColumns
   );
 
   return {
@@ -92,5 +87,42 @@ export const measureGrid = (
   };
 };
 
-/** What the listed calls share, so that they line up and their bars compare. */
-export type Grid = ReturnType<typeof measureGrid>;
+/** The widths of the columns, and what the bars in them compare with. */
+export type Grid = ReturnType<typeof fitColumns>;
+
+/**
+ * Measures the columns that these calls share, in lines that are `textColumns`
+ * wide. What a call is about gets the room that the others leave, and the others
+ * leave it at least 14 columns, as long as there are that many.
+ */
+export const measureGrid = (
+  calls: readonly Call[],
+  textColumns: number,
+  now: number
+) =>
+  fitColumns(calls, {
+    now,
+    textColumns,
+    longestMs: findWidest(calls, (call) => measure(call, now)),
+    minSubjectColumns: MIN_SUBJECT_COLUMNS,
+  });
+
+/**
+ * Measures the columns of a call that is expanded, so it needn't line up with the
+ * others in the grid. Its path is shown whole, so the other columns make room for all
+ * of it. Its bar still compares with those of the others.
+ */
+export const measureExpanded = (
+  call: Call,
+  { longestMs, textColumns }: Grid,
+  now: number
+) =>
+  fitColumns([call], {
+    longestMs,
+    now,
+    textColumns,
+    minSubjectColumns:
+      call.subject.kind === "path"
+        ? call.subject.text.length
+        : MIN_SUBJECT_COLUMNS,
+  });

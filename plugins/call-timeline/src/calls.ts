@@ -4,7 +4,7 @@ const MAX_CALLS = 200;
 
 const MAX_SAVED_LENGTH = 90_000;
 
-export const isActive = ({ phase }: Call) =>
+const isActive = ({ phase }: Call) =>
   phase.kind === "running" || phase.kind === "waiting";
 
 const hasFailed = ({ phase }: Call) =>
@@ -68,6 +68,13 @@ export const stopOrphans = (
         } satisfies Call)
       : call
   );
+
+/**
+ * Whether someone else made the call than the one before it. The first call counts as
+ * following one of Claude's own.
+ */
+export const changesCaller = (call: Call, before: Call | undefined) =>
+  (call.agent?.id ?? null) !== (before?.agent?.id ?? null);
 
 /** How long a call has run so far, or ran. The wait before it doesn't count. */
 export const measure = ({ phase }: Call, now: number) => {

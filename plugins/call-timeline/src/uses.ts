@@ -29,31 +29,42 @@ export const toAnswer = (ran: ToolCallResult) =>
     text: ran.deny ?? ran.text ?? "",
   }) satisfies Answer;
 
-/** Finds the input and the result of a call. Null when they are gone. */
+/**
+ * The input and the result of a call, or why there are none. It is `gone` when the
+ * conversation was compacted since, and `unreadable` when a subagent made it whose
+ * conversation this session can't read.
+ */
+export type Found =
+  | { readonly kind: "found"; readonly use: Use }
+  | { readonly kind: "gone" }
+  | { readonly kind: "unreadable" };
+
+/** Finds the input and the result of a call. */
 export const findUse = async (
   $: EngineInterface,
   recent: RecentUses,
-  { agentId, id }: Call
+  { agent, id }: Call
 ) => {
   const known = recent.get(id);
 
   if (known !== undefined) {
-    return known;
+    return { kind: "found", use: known } satisfies Found;
   }
 
   const messages = await $.session.messages(
-    agentId === null ? {} : { agentId }
+    agent === null ? {} : { agentId: agent.id }
   );
 
-  const saved =
-    "deny" in messages
-      ? undefined
-      : messages
-          .flatMap(({ toolUses }) => toolUses)
-          .find((use) => use.tool_use_id === id);
+  if ("deny" in messages) {
+    return { kind: "unreadable" } satisfies Found;
+  }
+
+  const saved = messages
+    .flatMap(({ toolUses }) => toolUses)
+    .find((use) => use.tool_use_id === id);
 
   if (saved === undefined) {
-    return null;
+    return { kind: "gone" } satisfies Found;
   }
 
   const { input, isError = false, result, text } = saved;
@@ -65,5 +76,5 @@ export const findUse = async (
 
   rememberUse(recent, id, use);
 
-  return use;
+  return { kind: "found", use } satisfies Found;
 };

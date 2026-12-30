@@ -63,7 +63,7 @@ export type SummaryProps = {
 /** The line that tells what a call is about, and below it what went wrong. */
 export const Summary = ({ call, grid, now, parts, wrap }: SummaryProps) => {
   const { Box, Text } = parts;
-  const { agentId, phase, subject, tool } = call;
+  const { phase, subject, tool } = call;
   const { color, isQuiet } = MARKS[phase.kind];
   const problem = "problem" in phase ? phase.problem : "";
 
@@ -79,7 +79,6 @@ export const Summary = ({ call, grid, now, parts, wrap }: SummaryProps) => {
               {shortenName(tool)}
             </Text>
           </Box>
-          {agentId === null ? null : <Text dimColor>↳</Text>}
           <Box flexShrink={1} minWidth={0}>
             <SubjectText parts={parts} subject={subject} wrap={wrap} />
           </Box>

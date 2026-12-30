@@ -4,7 +4,8 @@ import type { Filter } from "../plugin/types/index.d.ts";
 import { FILTERS } from "./calls.ts";
 import { measureGrid } from "./grid.ts";
 import { fitLayout } from "./layout.ts";
-import { EDGE_COLUMNS, INDENT_COLUMNS } from "./pane-call.tsx";
+import { CARD_ROWS, EDGE_COLUMNS, INDENT_COLUMNS } from "./pane-call.tsx";
+import { CALLER_ROWS } from "./pane-caller.tsx";
 import { Header } from "./pane-header.tsx";
 import { CallList } from "./pane-list.tsx";
 import type { CallListProps } from "./pane-list.tsx";
@@ -49,7 +50,12 @@ export const Timeline = ({
   const shown = calls.filter(test);
   const textColumns = Math.max(1, columns - SCROLLBAR_COLUMNS - EDGE_COLUMNS);
   const grid = measureGrid(shown, textColumns, now);
-  const listRows = rows - HEADER_ROWS - MORE_ROWS;
+  const hasSubagents = shown.some(({ agent }) => agent !== null);
+
+  const shownLayout = fitLayout(layout, {
+    cardRows: hasSubagents ? CALLER_ROWS + CARD_ROWS : CARD_ROWS,
+    listRows: rows - HEADER_ROWS - MORE_ROWS,
+  });
 
   return (
     <Box flexDirection="column" width={columns}>
@@ -79,7 +85,7 @@ export const Timeline = ({
             calls={shown}
             expanded={expanded}
             grid={grid}
-            layout={fitLayout(layout, listRows)}
+            layout={shownLayout}
             now={now}
             onReveal={onReveal}
             onToggle={onToggle}

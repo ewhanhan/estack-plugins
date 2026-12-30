@@ -5,7 +5,7 @@ import type { Block } from "./blocks.ts";
 import { MARKS } from "./marks.ts";
 import { Detail } from "./pane-blocks.tsx";
 import type { DetailParts } from "./pane-blocks.tsx";
-import { callKey, expandedKey } from "./pane-keys.ts";
+import { callKey } from "./pane-keys.ts";
 import { CUTS, Summary } from "./pane-summary.tsx";
 import type { SummaryProps } from "./pane-summary.tsx";
 
@@ -18,8 +18,14 @@ const PADDING_COLUMNS = 1;
 /** How far the text of a call is from the left edge of the list. */
 export const INDENT_COLUMNS = FOCUS_COLUMNS + BORDER_COLUMNS + PADDING_COLUMNS;
 
+/** How far the line that says who made the calls is from that edge. */
+export const CALLER_INDENT_COLUMNS = INDENT_COLUMNS - PADDING_COLUMNS;
+
 /** How much narrower the text of a call is than the list. */
 export const EDGE_COLUMNS = INDENT_COLUMNS + PADDING_COLUMNS + BORDER_COLUMNS;
+
+/** How high the tallest card is, which is one that says what went wrong. */
+export const CARD_ROWS = 4;
 
 type CallButtonProps = {
   readonly call: Call;
@@ -155,7 +161,7 @@ export const ExpandedCall = ({
   const { Box, Button, Text } = parts;
 
   return (
-    <Box key={expandedKey(call.id)} paddingLeft={FOCUS_COLUMNS}>
+    <Box paddingLeft={FOCUS_COLUMNS}>
       <Box {...cardEdge(call.phase)} flexDirection="column">
         <CallButton
           call={call}
@@ -182,7 +188,7 @@ export const ExpandedCall = ({
           {blocks.map((block) => (
             <Detail block={block} columns={grid.textColumns} parts={parts} />
           ))}
-          {call.agentId === null ? (
+          {call.agent === null ? (
             <Button key="reveal" onPress={onReveal} plain>
               <Text color="suggestion">Show in conversation →</Text>
             </Button>

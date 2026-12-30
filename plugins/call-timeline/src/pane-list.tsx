@@ -2,11 +2,20 @@ import type { Elements, RenderElement } from "claude-code";
 
 import type { Call } from "../plugin/types/index.d.ts";
 import type { Block } from "./blocks.ts";
+import { changesCaller } from "./calls.ts";
+import { measureExpanded } from "./grid.ts";
 import type { Grid } from "./grid.ts";
 import type { Layout } from "./layout.ts";
 import type { DetailParts } from "./pane-blocks.tsx";
-import { CallCard, CallRow, ExpandedCall } from "./pane-call.tsx";
+import {
+  CALLER_INDENT_COLUMNS,
+  CallCard,
+  CallRow,
+  ExpandedCall,
+} from "./pane-call.tsx";
 import type { CallProps } from "./pane-call.tsx";
+import { Caller } from "./pane-caller.tsx";
+import { entryKey } from "./pane-keys.ts";
 
 const COLLAPSED_CALLS: Readonly<
   Record<Layout, (props: CallProps) => RenderElement>
@@ -29,7 +38,13 @@ export type CallListProps = {
   readonly parts: DetailParts & Pick<Elements["terminal"], "Button">;
 };
 
-/** The calls, oldest first. The keyboard starts at the newest. */
+/**
+ * The calls, oldest first. The keyboard starts at the newest.
+ *
+ * Where someone else makes the calls from there on, a line says who. An expanded call
+ * of a subagent always has that line, because the list scrolls to it, and the line
+ * above the calls before it can be out of view.
+ */
 export const CallList = ({
   calls,
   expanded,
@@ -45,10 +60,15 @@ export const CallList = ({
 
   return (
     <Box flexDirection="column">
-      {calls.map((call) => {
+      {calls.map((call, index) => {
+        const isExpanded = call.id === expanded?.id;
+
+        const hasCaller =
+          changesCaller(call, calls[index - 1]) ||
+          (isExpanded && call.agent !== null);
+
         const shared = {
           call,
-          grid,
           now,
           parts,
           hasAutoFocus: call === calls.at(-1),
@@ -57,16 +77,30 @@ export const CallList = ({
           },
         };
 
-        return call.id === expanded?.id ? (
-          <ExpandedCall
-            {...shared}
-            blocks={expanded.blocks}
-            onReveal={async () => {
-              await onReveal(call);
-            }}
-          />
-        ) : (
-          <CollapsedCall {...shared} />
+        return (
+          <Box flexDirection="column" key={entryKey(call.id, isExpanded)}>
+            {hasCaller ? (
+              <Box paddingLeft={CALLER_INDENT_COLUMNS}>
+                <Caller
+                  agent={call.agent}
+                  parts={parts}
+                  wrap={isExpanded ? "wrap" : "truncate-end"}
+                />
+              </Box>
+            ) : null}
+            {isExpanded ? (
+              <ExpandedCall
+                {...shared}
+                blocks={expanded.blocks}
+                grid={measureExpanded(call, grid, now)}
+                onReveal={async () => {
+                  await onReveal(call);
+                }}
+              />
+            ) : (
+              <CollapsedCall {...shared} grid={grid} />
+            )}
+          </Box>
         );
       })}
     </Box>

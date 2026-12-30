@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import type { Call } from "../plugin/types/index.d.ts";
-import { keepFitting, measureGrid } from "./grid.ts";
+import { keepFitting, measureExpanded, measureGrid } from "./grid.ts";
 
 const slow: Call = {
-  agentId: null,
+  agent: null,
   id: "slow",
   phase: { kind: "done", ms: 62_000, note: "3 results", problem: "" },
   subject: { kind: "text", text: "open issues" },
@@ -61,5 +61,37 @@ describe(measureGrid, () => {
       durationColumns: 0,
       factColumns: 0,
     });
+  });
+});
+
+describe(measureExpanded, () => {
+  const edited: Call = {
+    ...slow,
+    phase: { kind: "done", ms: 5, note: "+1 −1", problem: "" },
+    subject: { kind: "path", text: "src/cart/total.ts" },
+    tool: "Edit",
+  };
+
+  const measureInList = (textColumns: number) =>
+    measureExpanded(edited, measureGrid([slow, edited], textColumns, 0), 0);
+
+  it("leaves no room for a time that the call itself doesn't have", () => {
+    expect(measureInList(120)).toMatchObject({
+      durationColumns: 0,
+      factColumns: 5,
+    });
+  });
+
+  it("gives up the fact to show the path on one line", () => {
+    const { factColumns, nameColumns } = measureInList(28);
+
+    expect(factColumns).toBe(0);
+    expect(28 - 2 - nameColumns - 1).toBeGreaterThanOrEqual(
+      edited.subject.text.length
+    );
+  });
+
+  it("compares the bar with those of the other calls", () => {
+    expect(measureInList(120).longestMs).toBe(62_000);
   });
 });

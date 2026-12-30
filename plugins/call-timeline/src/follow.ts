@@ -2,7 +2,7 @@ import { read } from "claude-code";
 import type { EngineInterface, On } from "claude-code";
 
 import { FILTERS } from "./calls.ts";
-import { callKey, expandedKey, PANE } from "./pane-keys.ts";
+import { callKey, entryKey, PANE } from "./pane-keys.ts";
 import { calls, filter, openedId } from "./state.ts";
 
 const MOVES_INSTEAD_OF_SCROLLS: ReadonlyMap<string, string> = new Map([
@@ -56,7 +56,9 @@ export const goToToggled = async (
   { id, isExpanded }: { readonly id: string; readonly isExpanded: boolean }
 ) => {
   if (isExpanded) {
-    await hasMoved($.ui.scroll({ in: PANE, to: { key: expandedKey(id) } }));
+    await hasMoved(
+      $.ui.scroll({ in: PANE, to: { key: entryKey(id, isExpanded) } })
+    );
   } else if (isAtEnd) {
     await scrollToEnd($);
   }

@@ -6,7 +6,13 @@ import { readLiveOutput } from "./live-output.ts";
 import type { Flights } from "./recording.ts";
 import { findTool } from "./tools.ts";
 import { findUse } from "./uses.ts";
-import type { RecentUses } from "./uses.ts";
+import type { Found, RecentUses } from "./uses.ts";
+
+const WHY_MISSING: Readonly<Record<Exclude<Found["kind"], "found">, string>> = {
+  gone: "This call is no longer in the conversation.",
+  unreadable:
+    "This session can't read what this subagent did. A forked session has only the list.",
+};
 
 export type Sources = {
   readonly flights: Flights;
@@ -22,13 +28,13 @@ export const explainCall = async (
   call: Call,
   { flights, recent }: Sources
 ) => {
-  const use = await findUse($, recent, call);
+  const found = await findUse($, recent, call);
 
-  if (use === null) {
-    return [note("This call is no longer in the conversation.")];
+  if (found.kind !== "found") {
+    return [note(WHY_MISSING[found.kind])];
   }
 
-  const blocks = findTool(call.tool).explain(use);
+  const blocks = findTool(call.tool).explain(found.use);
   const shell = flights.get(call.id)?.shell ?? null;
 
   if (shell === null) {

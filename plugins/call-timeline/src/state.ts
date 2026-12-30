@@ -7,7 +7,7 @@ export const CALLS = { key: "calls", plugin: "call-timeline" } as const;
 /** What the session keeps. `plugin/types/index.d.ts` says what each one is. */
 export const calls = atom({ key: "calls", plugin: "call-timeline" }, [], {
   // oxlint-disable-next-line anti-slop/no-shape-in-symbol-names -- Claude Code's own name for it.
-  shape: "calls-1",
+  shape: "calls-2",
 });
 
 export const filter = atom({ key: "filter", plugin: "call-timeline" }, "all");

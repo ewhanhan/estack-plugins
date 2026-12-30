@@ -1,7 +1,7 @@
 import { update } from "claude-code";
 import type { EngineInterface, On } from "claude-code";
 
-import type { Phase, Subject } from "../plugin/types/index.d.ts";
+import type { Agent, Phase, Subject } from "../plugin/types/index.d.ts";
 import { addCall, setPhase } from "./calls.ts";
 import { isShell, watchShell } from "./live-output.ts";
 import type { ShellRun } from "./live-output.ts";
@@ -14,6 +14,7 @@ import { rememberUse, toAnswer } from "./uses.ts";
 import type { RecentUses } from "./uses.ts";
 
 const MAX_SUBJECT_LENGTH = 200;
+const MAX_TASK_LENGTH = 100;
 
 /** A call that a hook is waiting for. */
 export type Flight = {
@@ -41,6 +42,14 @@ const shortenSubject = ({ kind, text }: Subject, root: string) => {
   } satisfies Subject;
 };
 
+const findAgent = async ($: EngineInterface, id: string) => {
+  const agents = await $.agent.list();
+  const known = agents.find((agent) => agent.id === id);
+  const task = toOneLine(known?.description ?? "", MAX_TASK_LENGTH);
+
+  return { id, task: task === "" ? "Subagent" : task } satisfies Agent;
+};
+
 /**
  * Lists each call that Claude and its subagents make. It only watches: what a
  * tool gets, and what Claude gets back, stay as they are.
@@ -49,6 +58,9 @@ const shortenSubject = ({ kind, text }: Subject, root: string) => {
  * permission included. `tool.run` is around the run alone, so it gives the
  * duration, and a call without one was refused.
  *
+ * Each call keeps the task of the subagent that made it, because Claude Code forgets
+ * a subagent some time after it ends.
+ *
  * The list is saved with the conversation, so it is there after a resume. The
  * input and the result of a call aren't in it: they can be megabytes, and the
  * conversation has them already. The newest ones are kept in `recent`.
@@ -56,7 +68,7 @@ const shortenSubject = ({ kind, text }: Subject, root: string) => {
 export const recordCalls = (on: On, flights: Flights, recent: RecentUses) => {
   on("tool.call", async ($, e, next) => {
     const {
-      agentId = null,
+      agentId,
       requestMeta: _requestMeta,
       tool,
       tool_use_id: id,
@@ -72,6 +84,7 @@ export const recordCalls = (on: On, flights: Flights, recent: RecentUses) => {
       const since = await $.clock.now();
       const root = await $.session.root();
       const subject = shortenSubject(findTool(tool).readSubject(use), root);
+      const agent = agentId === undefined ? null : await findAgent($, agentId);
 
       await update(
         $,
@@ -79,7 +92,7 @@ export const recordCalls = (on: On, flights: Flights, recent: RecentUses) => {
         (all) =>
           addCall(all, {
             phase: { kind: "waiting", since },
-            agentId,
+            agent,
             id,
             subject,
             tool,

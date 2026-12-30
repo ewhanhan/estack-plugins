@@ -23,9 +23,16 @@ export type Phase =
       readonly problem: string;
     };
 
+/** A subagent, which works on a task that Claude gave it. */
+export type Agent = {
+  readonly id: string;
+  /** The task, in a few words. */
+  readonly task: string;
+};
+
 export type Call = {
   /** The subagent that made the call. Null for Claude itself. */
-  readonly agentId: string | null;
+  readonly agent: Agent | null;
   readonly id: string;
   readonly phase: Phase;
   readonly subject: Subject;

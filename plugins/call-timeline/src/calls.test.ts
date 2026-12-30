@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import type { Call, Phase } from "../plugin/types/index.d.ts";
-import { addCall, isFilter, measure, setPhase, stopOrphans } from "./calls.ts";
+import {
+  addCall,
+  changesCaller,
+  isFilter,
+  measure,
+  setPhase,
+  stopOrphans,
+} from "./calls.ts";
 
 const DONE: Phase = { kind: "done", ms: 1200, note: "", problem: "" };
 
@@ -9,7 +16,7 @@ const createCall = (id: string, phase: Phase = DONE, text = "ls") =>
   ({
     id,
     phase,
-    agentId: null,
+    agent: null,
     subject: { kind: "text", text },
     tool: "Bash",
   }) satisfies Call;
@@ -88,5 +95,25 @@ describe(isFilter, () => {
   it("knows the filters by name", () => {
     expect(isFilter("failed")).toBeTruthy();
     expect(isFilter("toString")).toBeFalsy();
+  });
+});
+
+describe(changesCaller, () => {
+  const byClaude = createCall("claude");
+  const first = { ...byClaude, agent: { id: "a", task: "Fix the total" } };
+  const second = { ...byClaude, agent: { id: "b", task: "Fix the total" } };
+
+  it("tells subagents apart that have the same task", () => {
+    expect(changesCaller(second, first)).toBeTruthy();
+    expect(changesCaller(first, first)).toBeFalsy();
+  });
+
+  it("notices when Claude goes on itself", () => {
+    expect(changesCaller(byClaude, first)).toBeTruthy();
+  });
+
+  it("expects Claude to make the first call", () => {
+    expect(changesCaller(byClaude, undefined)).toBeFalsy();
+    expect(changesCaller(first, undefined)).toBeTruthy();
   });
 });
