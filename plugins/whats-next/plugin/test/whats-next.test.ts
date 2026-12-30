@@ -42,6 +42,22 @@ const FINISH = {
     "Finish the dark mode switch: add the missing CSS, save the choice, and add the test and README entry. Then run the tests, and tell me what you couldn't check.",
 };
 
+const FIX_PATH = {
+  name: "Fix the failing test",
+  prompt:
+    "Fix the failing test in src/components/settings/theme-storage.test.ts.",
+};
+
+const REMEMBER = {
+  name: "Remember the choice",
+  prompt: "Make the switch remember the choice after a reload.",
+};
+
+const TEST_PATH = {
+  name: "Write the tests",
+  prompt: "Write tests for src/components/settings/ThemeSwitch.tsx first.",
+};
+
 const FULL_PROMPTS = new Set([RUN.prompt, HANDLE.prompt, FINISH.prompt]);
 
 const NAMES_WITH_ICONS = [
@@ -613,6 +629,28 @@ describe("the full prompts", () => {
       PUSH.prompt,
     ]);
   });
+
+  for (const { cards, columns, layout, rows } of [
+    { cards: [], columns: 99, layout: "a list", rows: 7 },
+    {
+      cards: [FIX_PATH.prompt, REMEMBER.prompt, TEST_PATH.prompt],
+      columns: 85,
+      layout: "cards",
+      rows: 9,
+    },
+  ]) {
+    test(`with long paths are in ${layout} at ${columns} by ${rows}, where Claude Code draws that without scrolling`, async ($, on) => {
+      const { clock } = createWorld(on, {
+        modelReply: replyWith(FIX_PATH, REMEMBER, TEST_PATH),
+      });
+
+      await answerOnce($);
+      await clock.settle();
+      const { readPrompts } = await show($, "terminal", { columns, rows });
+
+      expect(await readPrompts()).toEqual(cards);
+    });
+  }
 
   test("of only two suggestions stand under their names in that terminal too", async ($, on) => {
     const { clock } = createWorld(on, { modelReply: replyWith(RUN, HANDLE) });

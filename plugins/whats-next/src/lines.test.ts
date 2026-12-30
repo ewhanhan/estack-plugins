@@ -1,6 +1,59 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { countLines, shareLines } from "./lines.ts";
+import { countLines, countMarkdownLines, shareLines } from "./lines.ts";
+
+const DRAWN_BY_CLAUDE_CODE = [
+  {
+    what: "a word after a line that is full",
+    text: "abcdefgh ijklmno pqrstuvwxyz abcd",
+    columns: 16,
+    lines: 3,
+  },
+  {
+    what: "a long word that starts beside a short one",
+    text: "in abcdefghijklmnopqrst",
+    columns: 16,
+    lines: 2,
+  },
+  {
+    what: "a list item, which a Text doesn't indent",
+    text: "- abcd efghijkl mnopqr st uvwxy",
+    columns: 16,
+    lines: 2,
+  },
+  { what: "a tab", text: "\tabcde fghij kl", columns: 16, lines: 2 },
+  { what: "joined emoji", text: "👩‍💻👩‍💻👩‍💻 ab", columns: 16, lines: 1 },
+  {
+    what: "emoji with a skin tone",
+    text: "👍🏽👍🏽👍🏽👍🏽 abc",
+    columns: 16,
+    lines: 1,
+  },
+  {
+    what: "accents that are separate characters",
+    text: `${"e\u0301".repeat(9)} ab`,
+    columns: 16,
+    lines: 1,
+  },
+  {
+    what: "wide characters that leave the last column empty",
+    text: "日本語の確認変更追加実行日本語",
+    columns: 15,
+    lines: 3,
+  },
+  {
+    what: "wide characters beside a short word",
+    text: "go 日本語確認変更追加",
+    columns: 16,
+    lines: 2,
+  },
+  {
+    what: "vowels and tones above a letter",
+    text: "ที่ที่ที่ที่ที่ที่ ab",
+    columns: 16,
+    lines: 1,
+  },
+] as const;
 
 describe(countLines, () => {
   it("wraps between words", () => {
@@ -23,10 +76,10 @@ describe(countLines, () => {
     expect(countLines("    decimals", 11)).toBe(2);
   });
 
-  it.each(["- add a test that reloads", "2. add a test that reloads"])(
-    "indents the second line of the list item %s",
-    (item) => {
-      expect(countLines(item, 13)).toBe(3);
+  it.each(DRAWN_BY_CLAUDE_CODE)(
+    "counts as many lines as Claude Code 2.1.358 draws for $what",
+    ({ columns, lines, text }) => {
+      expect(countLines(text, columns)).toBe(lines);
     }
   );
 
@@ -39,6 +92,25 @@ describe(countLines, () => {
 
   it("gives a finite number when there is no room at all", () => {
     expect(countLines("Run", 0)).toBe(3);
+  });
+});
+
+describe(countMarkdownLines, () => {
+  it.each(["- add a test that reloads", "2. add a test that reloads"])(
+    "indents the second line of the list item %s",
+    (item) => {
+      expect(countMarkdownLines(item, 13)).toBe(3);
+    }
+  );
+
+  it("counts as many lines as Claude Code draws for a list item", () => {
+    expect(countMarkdownLines("- abcd efghijkl mnopqr st uvwxy", 16)).toBe(3);
+  });
+
+  it("counts the lines around a list, and the empty ones", () => {
+    expect(
+      countMarkdownLines("Handle:\n\n- negative numbers\n- decimals", 20)
+    ).toBe(4);
   });
 });
 

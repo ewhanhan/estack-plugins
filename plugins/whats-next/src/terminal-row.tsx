@@ -1,7 +1,7 @@
 import type { RenderPropsOf, TextProps } from "claude-code";
 
 import type { Row, Suggestion } from "../plugin/types/index.d.ts";
-import { countLines, shareLines } from "./lines.ts";
+import { countLines, countMarkdownLines, shareLines } from "./lines.ts";
 import {
   CARD_COLUMNS,
   cardFrame,
@@ -44,7 +44,7 @@ const fitInCards = (
     const nameLines = countLines(name, textColumns);
 
     return hasFullPrompt(suggestion)
-      ? nameLines + countLines(prompt, textColumns)
+      ? nameLines + countMarkdownLines(prompt, textColumns)
       : nameLines;
   });
 

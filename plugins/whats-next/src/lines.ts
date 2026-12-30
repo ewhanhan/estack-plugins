@@ -1,44 +1,28 @@
-const WIDE =
-  /[\p{Emoji_Presentation}\p{Script=Hangul}\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\u3000-\u303F\uFF01-\uFF60]/gu;
-
-const countColumns = (text: string) => text.replaceAll(WIDE, "  ").length;
+import wrapAnsi from "wrap-ansi";
 
 const sum = (numbers: readonly number[]) =>
   numbers.reduce((total, number) => total + number, 0);
 
 const LIST_MARKER = /^ *(?:[*+-]|\d+[).]) /u;
 
-const countWrapped = (line: string, columns: number) => {
-  const room = Math.max(columns, 1);
-  let lines = 1;
-  let used = -1;
-
-  for (const word of line.split(" ")) {
-    const width = countColumns(word);
-
-    if (used + 1 + width <= room) {
-      used += 1 + width;
-    } else {
-      const fullLines = Math.floor((width - 1) / room);
-      lines += fullLines + (used === -1 ? 0 : 1);
-      used = width - fullLines * room;
-    }
-  }
-
-  return lines;
-};
+/**
+ * How many lines a Text takes when it wraps at that many columns. Claude Code
+ * can't measure a text before it is drawn, but `wrap-ansi` wraps it at the same
+ * places. The tests hold it to lines that Claude Code drew.
+ */
+export const countLines = (text: string, columns: number) =>
+  wrapAnsi(text, Math.max(columns, 1), { hard: true, trim: false }).split("\n")
+    .length;
 
 /**
- * How many lines a text takes when it wraps between words at that many columns.
- * Claude Code can't measure a text before it is drawn, so this counts by the same
- * rules. A character of Chinese, Japanese or Korean, or an emoji, is two columns
- * wide. The lines of a list item all start after its marker.
+ * How many lines a Markdown takes. There the lines of a list item all start after
+ * its marker, which a Text doesn't do.
  */
-export const countLines = (text: string, columns: number) => {
+export const countMarkdownLines = (text: string, columns: number) => {
   const lines = text.split("\n").map((line) => {
     const marker = LIST_MARKER.exec(line)?.[0] ?? "";
 
-    return countWrapped(line.slice(marker.length), columns - marker.length);
+    return countLines(line.slice(marker.length), columns - marker.length);
   });
 
   return sum(lines);

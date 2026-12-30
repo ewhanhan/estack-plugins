@@ -14,6 +14,7 @@
     "verify": "pnpm run check && pnpm run test"
   },
   "dependencies": {
+    "wrap-ansi": "10.0.2",
     "zod": "4.6.7"
   },
   "devDependencies": {
