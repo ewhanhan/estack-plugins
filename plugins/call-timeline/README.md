@@ -54,6 +54,7 @@ While the mod is on, a web fetch or a web search can't move to the background. T
 - What a subagent did, in a session that you forked afterward. Its calls stay in the list.
 - The output of a command while several commands run. You see it when the command finishes.
 - Pictures, except PNG files in kitty, Ghostty, and iTerm2. For another terminal that draws pictures the way kitty does, set `CLAUDE_CODE_FORCE_TERMINAL_IMAGES=1`.
+- A large PNG file that Claude Code turned into a JPEG for Claude, when the file is over 2 MB or has changed since.
 
 ## Contribute
 

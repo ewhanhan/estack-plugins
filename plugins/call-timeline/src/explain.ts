@@ -3,6 +3,7 @@ import type { EngineInterface } from "claude-code";
 import type { Call, Flight } from "../plugin/types/index.d.ts";
 import { note, output } from "./blocks.ts";
 import { readLiveOutput } from "./live-output.ts";
+import { restorePicture } from "./original-picture.ts";
 import { findTool } from "./tools.ts";
 import { findUse } from "./uses.ts";
 import type { Found } from "./uses.ts";
@@ -29,7 +30,8 @@ export const explainCall = async (
     return [note(WHY_MISSING[found.kind])];
   }
 
-  const blocks = findTool(call.tool).explain(found.use);
+  const use = await restorePicture($, call.id, found.use);
+  const blocks = findTool(call.tool).explain(use);
 
   if (flight === null || !flight.isRunningCommand) {
     return blocks;

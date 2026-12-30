@@ -29,6 +29,20 @@ import type { Input, SavedCall } from "./world.ts";
 const PICTURE =
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
 
+const SCREENSHOT = `${ROOT}/wide.png`;
+
+const READ_SCREENSHOT: Input = { file_path: SCREENSHOT, tool: "Read" };
+
+const AS_JPEG = succeed({
+  file: {
+    base64: "/9j/",
+    dimensions: { originalHeight: 1308, originalWidth: 2736 },
+    originalSize: atob(PICTURE).length,
+    type: "image/jpeg",
+  },
+  type: "image",
+});
+
 const FRAME = "subtle";
 
 const CALLS = { key: "calls", plugin: "call-timeline" } as const;
@@ -264,6 +278,43 @@ describe("an expanded call", () => {
 
     expect(image?.props["alt"]).toBe("checkout.png");
     expect(await readTexts()).toContain("1280×720 · 84 KB");
+  });
+
+  test("draws the PNG file when Claude got it as a JPEG", async ($, on) => {
+    const world = createWorld(on);
+    world.files.set(SCREENSHOT, atob(PICTURE));
+    await startCall($, world, "read", READ_SCREENSHOT, { sends: AS_JPEG });
+    const { find, pressCall, readTexts, resize } = await mountPane($);
+    await pressCall("read");
+    const image = await find({ type: "Image" });
+
+    expect(image?.props["source"]).toEqual({ png: PICTURE });
+    expect(await readTexts()).toContain("2736×1308 · 1 KB");
+
+    world.files.delete(SCREENSHOT);
+    await resize({ columns: 60 });
+
+    expect(await find({ type: "Image" })).toBeDefined();
+  });
+
+  test("draws no PNG file that has changed since", async ($, on) => {
+    const world = createWorld(on);
+    world.files.set(SCREENSHOT, `${atob(PICTURE)}, another one`);
+    await startCall($, world, "read", READ_SCREENSHOT, { sends: AS_JPEG });
+    const { find, pressCall, readTexts } = await mountPane($);
+    await pressCall("read");
+
+    expect(await find({ type: "Image" })).toBeUndefined();
+    expect(await readTexts()).toContain("wide.png · 2736×1308 · 1 KB");
+  });
+
+  test("describes a PNG file that is gone", async ($, on) => {
+    const world = createWorld(on);
+    await startCall($, world, "read", READ_SCREENSHOT, { sends: AS_JPEG });
+    const { pressCall, readTexts } = await mountPane($);
+    await pressCall("read");
+
+    expect(await readTexts()).toContain("wide.png · 2736×1308 · 1 KB");
   });
 
   test("shows what a command has printed so far", async ($, on) => {

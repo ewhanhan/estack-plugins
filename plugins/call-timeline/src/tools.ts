@@ -9,7 +9,11 @@ import type { Tool } from "./tool.ts";
 
 const MAX_PATH_LENGTH = 4096;
 const PNG_HEADER = "iVBORw0KGgoAAAANSUhEUg";
-const MAX_DRAWN_PNG_LENGTH = Math.floor((2 * 1024 * 1024 * 4) / 3);
+
+/** The largest PNG file that Claude Code draws. */
+export const MAX_PNG_BYTES = 2 * 1024 * 1024;
+
+const MAX_DRAWN_PNG_LENGTH = Math.floor((MAX_PNG_BYTES * 4) / 3);
 
 const toPath = (text: string) => ({ kind: "path", text }) satisfies Subject;
 const toText = (text: string) => ({ kind: "text", text }) satisfies Subject;
@@ -35,7 +39,8 @@ const countChanges = (hunks: z.infer<typeof hunksSchema>) => {
   return `+${countSign("+")} −${countSign("-")}`;
 };
 
-const imageSchema = z.object({
+/** A picture as the result of a call has it: as a file, and as Claude got it. */
+export const imageSchema = z.object({
   base64: z.string(),
   dimensions: z
     .object({ originalHeight: z.number(), originalWidth: z.number() })

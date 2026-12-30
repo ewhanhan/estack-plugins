@@ -209,11 +209,29 @@ const answerFiles = (on: On, { files }: World) => {
       }),
     };
   });
-  on("fs.read", (_$, { length, offset = 0, path }) => {
+  on("fs.stat", (_$, { path }) => {
+    const text = files.get(path);
+
+    if (text === undefined) {
+      throw new Error("ENOENT");
+    }
+
+    return {
+      value: {
+        isLink: false,
+        kind: "file",
+        mtimeMs: 0,
+        size: text.length,
+        version: 1,
+      },
+    };
+  });
+  on("fs.read", (_$, { as, length, offset = 0, path }) => {
     const text = files.get(path) ?? "";
     const end = length === undefined ? text.length : offset + length;
+    const part = text.slice(offset, end);
 
-    return { value: text.slice(offset, end) };
+    return { value: as === "bytes" ? { base64: btoa(part) } : part };
   });
 };
 
