@@ -2,7 +2,12 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { readReplies } from "./replies.ts";
 
-const RUN = { name: "Run the tests", prompt: "Run the tests in add.test.js." };
+const RUN = {
+  name: "Run the tests",
+  prompt: "Run the tests in add.test.js.",
+  kind: "run",
+};
+
 const GOOD = JSON.stringify({ suggestions: [RUN] });
 
 const CALL = {

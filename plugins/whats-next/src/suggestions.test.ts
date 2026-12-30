@@ -1,16 +1,34 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import manifest from "../plugin/.claude-plugin/plugin.json" with { type: "json" };
+import { KIND_ICONS } from "./row-parts.ts";
 import {
   countSchema,
   parseSuggestions,
   requestSuggestions,
 } from "./suggestions.ts";
 
-const RUN = { name: "Run the tests", prompt: "Run the tests in add.test.js." };
-const COMMIT = { name: "Commit this", prompt: "Commit this as a fix." };
-const PUSH = { name: "Push it", prompt: "Push the branch." };
-const REVERT = { name: "Undo it", prompt: "Undo the last change." };
+const RUN = {
+  name: "Run the tests",
+  prompt: "Run the tests in add.test.js.",
+  kind: "run",
+};
+
+const COMMIT = {
+  name: "Commit this",
+  prompt: "Commit this as a fix.",
+  kind: "commit",
+};
+
+const PUSH = { name: "Push it", prompt: "Push the branch.", kind: "commit" };
+
+const REVERT = {
+  name: "Undo it",
+  prompt: "Undo the last change.",
+  kind: "undo",
+};
+
+const KINDS = Object.keys(KIND_ICONS);
 
 const replyWith = (...suggestions: readonly unknown[]) =>
   JSON.stringify({ suggestions });
@@ -26,13 +44,17 @@ describe("the setting", () => {
 describe(parseSuggestions, () => {
   it("reads the suggestions in the order they were made", () => {
     const reply =
-      '{"suggestions":[{"name":"Run the tests","prompt":"Run the tests in add.test.js."},{"name":"Commit this","prompt":"Commit this as a fix."}]}';
+      '{"suggestions":[{"name":"Run the tests","prompt":"Run the tests in add.test.js.","kind":"run"},{"name":"Commit this","prompt":"Commit this as a fix.","kind":"commit"}]}';
 
     expect(parseSuggestions(reply, "3")).toStrictEqual([RUN, COMMIT]);
   });
 
   it("reads JSON that the model wrapped in other text", () => {
-    const rename = { name: "Rename it", prompt: "Rename {id} to {slug}." };
+    const rename = {
+      name: "Rename it",
+      prompt: "Rename {id} to {slug}.",
+      kind: "clean",
+    };
 
     const reply = `Here you go:
 \`\`\`json
@@ -57,12 +79,14 @@ Anything else?`;
     const reply = replyWith({
       name: "  Test the\n\tparser ",
       prompt: "\nTest these:\r\n- leap days\r\n\r\n\t- bad months\n ",
+      kind: "test",
     });
 
     expect(parseSuggestions(reply, "3")).toStrictEqual([
       {
         name: "Test the parser",
         prompt: "Test these:\n- leap days\n\n\t- bad months",
+        kind: "test",
       },
     ]);
   });
@@ -71,10 +95,11 @@ Anything else?`;
     const reply = replyWith({
       name: "Run \u001B[31mtests\u0007",
       prompt: "Run\u0000 the\u009B tests 👩‍💻",
+      kind: "run",
     });
 
     expect(parseSuggestions(reply, "3")).toStrictEqual([
-      { name: "Run [31mtests", prompt: "Run the tests 👩‍💻" },
+      { name: "Run [31mtests", prompt: "Run the tests 👩‍💻", kind: "run" },
     ]);
   });
 
@@ -97,6 +122,26 @@ Anything else?`;
     expect(parseSuggestions(reply, "3")).toStrictEqual([RUN, PUSH]);
   });
 
+  it.each(KINDS)("keeps the kind %s", (kind) => {
+    const reply = replyWith({ ...RUN, kind });
+
+    expect(parseSuggestions(reply, "3")).toStrictEqual([{ ...RUN, kind }]);
+  });
+
+  it.each([
+    { name: "missing", label: {} },
+    { name: "unknown", label: { kind: "chore" } },
+    { name: "a name that every object has", label: { kind: "toString" } },
+    { name: "not text", label: { kind: ["run"] } },
+  ])("keeps a suggestion whose kind is $name, as other", ({ label }) => {
+    const { name, prompt } = RUN;
+    const reply = replyWith({ name, prompt, ...label });
+
+    expect(parseSuggestions(reply, "3")).toStrictEqual([
+      { name, prompt, kind: "other" },
+    ]);
+  });
+
   it("is empty when the model has nothing to suggest", () => {
     expect(parseSuggestions(replyWith(), "3")).toStrictEqual([]);
   });
@@ -115,16 +160,35 @@ Anything else?`;
 
 describe(requestSuggestions, () => {
   it.each([
-    { count: "1", sizes: [1, 1, 0] },
-    { count: "2", sizes: [2, 2, 0] },
-    { count: "3", sizes: [3, 3, 0] },
-  ] as const)("shows examples with $count or none", ({ count, sizes }) => {
-    const { prompt } = requestSuggestions(count);
-    const examples = prompt.slice(prompt.indexOf("<examples>"));
-    const replies = examples.match(/^\{.*\}$/gmu) ?? [];
+    { count: "1", kinds: [["add"], ["go"], []] },
+    { count: "2", kinds: [["add", "go"], ["go", "go"], []] },
+    { count: "3", kinds: [["add", "go", "test"], ["go", "go", "look"], []] },
+  ] as const)(
+    "shows examples with $count or none, each with its kind",
+    ({ count, kinds }) => {
+      const { prompt } = requestSuggestions(count);
+      const examples = prompt.slice(prompt.indexOf("<examples>"));
+      const replies = examples.match(/^\{.*\}$/gmu) ?? [];
 
-    expect(
-      replies.map((reply) => parseSuggestions(reply, "3").length)
-    ).toStrictEqual(sizes);
+      expect(
+        replies.map((reply) =>
+          parseSuggestions(reply, "3").map(({ kind }) => kind)
+        )
+      ).toStrictEqual(kinds);
+    }
+  );
+
+  it("says what every kind means, and names no other", () => {
+    const { prompt } = requestSuggestions("3");
+    const rules = prompt.slice(prompt.indexOf("<kind_rules>"));
+    const defined = rules.match(/(?<=^- )\w+(?=: \w)/gmu);
+
+    expect(defined?.toSorted()).toStrictEqual(KINDS.toSorted());
+  });
+
+  it("asks for the kind after the name and the prompt", () => {
+    const { prompt } = requestSuggestions("3");
+
+    expect(prompt).toContain('{"name":"...","prompt":"...","kind":"..."}');
   });
 });

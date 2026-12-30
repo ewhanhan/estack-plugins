@@ -2,12 +2,12 @@
 
 A mod for [Claude Code](https://code.claude.com/docs/en/overview) that suggests what to ask next.
 
-When Claude finishes an answer, up to three suggestions appear above the prompt box. Each is a card with a short name and the full text of the prompt:
+When Claude finishes an answer, up to three suggestions appear above the prompt box. Each is a card with an icon, a short name and the full text of the prompt:
 
 ```text
- Suggested next                                    4: Less   0: Dismiss
+ ✻ Suggested next                              4: ▴ Less   0: ✕ Dismiss
 ╭─────────────────────────────────╮ ╭─────────────────────────────────╮
-│ 1: Fix the leap day check       │ │ 2: Add the missing tests        │
+│ 1: ⚒︎ Fix the leap day check     │ │ 2: ⚗︎ Add the missing tests      │
 │    Fix the leap day check in    │ │    Add tests to                 │
 │    src/parse.ts so that         │ │    tests/date.test.ts for:      │
 │    2023-02-29 is rejected.      │ │    - leap days                  │
@@ -17,10 +17,10 @@ When Claude finishes an answer, up to three suggestions appear above the prompt 
 
 Click a name, or press its number while the prompt box is empty. The full prompt goes into the prompt box, where you can change it before you send it.
 
-To make room for Claude's answer, press 4. Only the names stay, and 4 brings the full text back:
+To make room for Claude's answer, press 4. Only the names and their icons stay, and 4 brings the full text back:
 
 ```text
- 1: Fix the leap day check  2: Add the missing tests  4: More  0: Dismiss
+ 1: ⚒︎ Fix the leap day check  2: ⚗︎ Add the missing tests  4: ▾ More  0: ✕ Dismiss
 ```
 
 The mod remembers this choice for later answers and sessions. If a prompt is the same as its name, only the name is shown.
@@ -34,6 +34,25 @@ When you resume a conversation, its suggestions come back, unless you hid them o
 To ask for suggestions yourself, run `/next`. This helps after a `/loop` or another turn that you didn't start, after you interrupt Claude, and after you hide the suggestions. If there are none, `/next` says why.
 
 In the Claude desktop app, the names are the app's own buttons, and an ✕ hides the suggestions. In VS Code, buttons have no number keys, so click them.
+
+## What the icons mean
+
+The icon shows what kind of step a suggestion is:
+
+| Icon | Step | Icon | Step |
+| --- | --- | --- | --- |
+| ✚ | Write or build something new | ◎ | Explain, show, review or discuss before anything changes |
+| ◐ | Change how it looks | ⚖︎ | Weigh options against each other |
+| ⛁ | Change a database, a schema or stored data | ≡ | Write a plan, or split the work into steps |
+| ⚙︎ | Change settings, tools or dependencies | ⌕ | Find something in the code or on the web |
+| ⚒︎ | Repair something that is wrong | ✎ | Write or update documentation |
+| ⛨ | Close a security hole, or protect data | ✂︎ | Rename, simplify, move or remove code |
+| ↯ | Make it faster or lighter | ↺ | Take back a change |
+| ⚗︎ | Write or extend tests | ↑ | Commit, push or open a pull request |
+| ▶︎ | Run or check what is there | ⇧ | Release or deploy |
+| → | Accept what Claude offered, or pick one of its options | • | Anything else |
+
+The model that writes the suggestions also picks these labels, so one can be off. Claude gets only the prompt, not the icon.
 
 ## Install
 
@@ -110,7 +129,7 @@ claude --plugin-dir plugin
 | `src/attendance.ts` | Tells whether someone is there to see suggestions |
 | `src/terminal-row.tsx` | Draws them in the terminal |
 | `src/app-row.tsx` | Draws them in the desktop app, in VS Code and on phones |
-| `src/row-parts.ts` | Holds the buttons and the card frame that both use |
+| `src/row-parts.ts` | Holds the icons, the buttons and the card frame that both use |
 | `plugin/` | What people install. The build adds `hooks/register.js` |
 | `evals/` | Measures how good the suggestions are |
 
@@ -140,6 +159,8 @@ Under the tables, one line for each of the other versions says how `now` compare
 If a session ends before every message has an answer, that conversation is left out for every version. If a request for suggestions or a rating fails, for example because of a rate limit, only that turn is left out. The end of the output lists what was left out and why, and the command fails.
 
 Each run is saved in `evals/results/`, with the prompts, the conversations, the replies and the ratings behind the tables. The last line of the output has the path.
+
+The two models see only the names and the prompts, so the tables say nothing about the icons. To check those, look at the `kind` of each suggestion in that file.
 
 A single run shows only large differences. For smaller ones, add `--runs 3`. To check the setting for one or two suggestions, add `--count 1` or `--count 2`.
 

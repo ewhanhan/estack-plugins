@@ -1,8 +1,12 @@
+import type { TextProps } from "claude-code";
+
 import type { Row, Suggestion } from "../plugin/types/index.d.ts";
 import {
   cardFrame,
+  cardName,
   dismissButton,
   hasFullPrompt,
+  KIND_ICONS,
   oneLine,
   pickButton,
   toggleButton,
@@ -20,7 +24,8 @@ import type { Actions, Parts } from "./row-parts.ts";
  * everything else is in one Box beside it. It also moves what is above and below
  * a row of buttons 4px closer to it, which the larger `rowGap` and `paddingTop`
  * make up for. A long name ends in "…" there only with `minWidth` on the Boxes
- * around it.
+ * around it. The icon is a Text in the button, because with a Box or an Svg in it,
+ * VS Code and phones draw the label alone.
  */
 export const drawAppRow = (
   { Box, Button, Markdown, Text }: Parts,
@@ -31,16 +36,27 @@ export const drawAppRow = (
   const hasCards = isExpanded && hasMore;
   const toggleProps = toggleButton(isExpanded, toggle);
 
-  const drawName = (suggestion: Suggestion, index: number) => (
-    <Button {...pickButton(suggestion, index, pick)}>
-      <Text {...oneLine}>{suggestion.name}</Text>
-    </Button>
-  );
+  const drawName = (
+    suggestion: Suggestion,
+    index: number,
+    style: TextProps = {}
+  ) => {
+    const { color, icon } = KIND_ICONS[suggestion.kind];
+
+    return (
+      <Button {...pickButton(suggestion, index, pick)}>
+        <Text {...oneLine}>
+          <Text color={color}>{icon}</Text>{" "}
+          <Text {...style}>{suggestion.name}</Text>
+        </Text>
+      </Button>
+    );
+  };
 
   const heading = (
     <Box>
-      <Text dimColor size="footnote">
-        Suggested next
+      <Text size="footnote">
+        <Text color="claude">✻</Text> <Text dimColor>Suggested next</Text>
       </Text>
     </Box>
   );
@@ -53,7 +69,9 @@ export const drawAppRow = (
       minWidth={0}
       rowGap="md"
     >
-      {hasCards ? heading : suggestions.map(drawName)}
+      {hasCards
+        ? heading
+        : suggestions.map((suggestion, index) => drawName(suggestion, index))}
       {hasMore ? (
         <Box columnGap="xs" flexGrow={1} justifyContent="flex-end">
           <Button {...toggleProps}>
@@ -75,7 +93,7 @@ export const drawAppRow = (
           paddingX="md"
           rowGap="sm"
         >
-          <Box minWidth={0}>{drawName(suggestion, index)}</Box>
+          <Box minWidth={0}>{drawName(suggestion, index, cardName)}</Box>
           {hasFullPrompt(suggestion) ? (
             <Box flexDirection="column">
               <Markdown text={suggestion.prompt} />

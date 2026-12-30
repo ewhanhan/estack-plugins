@@ -23,6 +23,8 @@ const MATCH = `You get a conversation between a person and Claude Code, a coding
 
 The wording, the language and the amount of detail can differ. What it asks for can't: going ahead with a step is not the same as asking a question about it, doubting it, or asking Claude to check it or to look further. Return JSON alone, with one value for each set, in the order of the sets: {"matches":[true]}`;
 
+const JUDGED: (keyof Suggestion)[] = ["name", "prompt"];
+
 const verdictSchema = z.object({
   ratings: z.array(
     z.object({
@@ -62,7 +64,7 @@ const ask = async <Answer>(
 ) => {
   const shown = (isReversed ? sets.toReversed() : sets).map(
     (set, index) =>
-      `<set number="${index + 1}">\n${JSON.stringify(set, undefined, 1)}\n</set>`
+      `<set number="${index + 1}">\n${JSON.stringify(set, JUDGED, 1)}\n</set>`
   );
 
   const claude = spawn(
@@ -110,8 +112,9 @@ const inOrderOf = <Item>(
 
 /**
  * Has a model rate sets of suggestions for the same point of a conversation,
- * without saying which version made them. Returns the ratings in the order of
- * the sets.
+ * without saying which version made them. No judge sees the kinds, because the
+ * control and older versions have none, so a kind would give the version away.
+ * Returns the ratings in the order of the sets.
  */
 export const judge = async (talk: string, sets: Sets, seat: Seat) => {
   const input = `<conversation>\n${talk}</conversation>`;

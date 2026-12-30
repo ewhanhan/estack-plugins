@@ -1,6 +1,6 @@
-import type { Elements } from "claude-code";
+import type { Elements, ThemeKey } from "claude-code";
 
-import type { Suggestion } from "../plugin/types/index.d.ts";
+import type { Kind, Suggestion } from "../plugin/types/index.d.ts";
 
 export type Parts = Pick<
   Elements["desktop"],
@@ -13,19 +13,59 @@ export type Actions = {
   readonly toggle: () => Promise<void>;
 };
 
+/**
+ * The icon that stands before a name, in a color of the person's theme. U+FE0E
+ * asks for plain text where a character can also be an emoji. The others go
+ * without it: after "✎", the terminal prints it as `<U+FE0E>`.
+ */
+export const KIND_ICONS: Readonly<
+  Record<Kind, { readonly color: ThemeKey; readonly icon: string }>
+> = {
+  add: { color: "suggestion", icon: "✚" },
+  design: { color: "suggestion", icon: "◐" },
+  data: { color: "suggestion", icon: "⛁" },
+  setup: { color: "suggestion", icon: "⚙\uFE0E" },
+  fix: { color: "error", icon: "⚒\uFE0E" },
+  security: { color: "error", icon: "⛨" },
+  speed: { color: "warning", icon: "↯" },
+  test: { color: "success", icon: "⚗\uFE0E" },
+  run: { color: "success", icon: "▶\uFE0E" },
+  look: { color: "planMode", icon: "◎" },
+  compare: { color: "planMode", icon: "⚖\uFE0E" },
+  plan: { color: "planMode", icon: "≡" },
+  search: { color: "planMode", icon: "⌕" },
+  docs: { color: "claude", icon: "✎" },
+  clean: { color: "claude", icon: "✂\uFE0E" },
+  undo: { color: "claude", icon: "↺" },
+  commit: { color: "merged", icon: "↑" },
+  deploy: { color: "merged", icon: "⇧" },
+  go: { color: "suggestion", icon: "→" },
+  other: { color: "inactive", icon: "•" },
+};
+
 /** The least width of a card, to fit a few words on a line. */
 export const CARD_COLUMNS = 24;
 
-/** The frame of a card. Cards beside each other share the width evenly. */
+/**
+ * The frame of a card, which lights up under the mouse. Cards beside each other
+ * share the width evenly.
+ */
 export const cardFrame = {
   borderColor: "promptBorder",
   borderDimColor: true,
   borderStyle: "round",
   flexDirection: "column",
   flexGrow: 1,
+  hover: { borderColor: "suggestion", borderDimColor: false },
   minWidth: CARD_COLUMNS,
   width: 0,
 } as const;
+
+/**
+ * Underlines the name in a card while the mouse is over the card, because only
+ * the name can be clicked. Claude Code refuses it outside a card.
+ */
+export const cardName = { hover: { underline: true } } as const;
 
 /** Keeps a label on one line. A label that is too long ends in "…". */
 export const oneLine = {

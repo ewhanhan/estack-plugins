@@ -1,6 +1,7 @@
 import type {
   ModelCompleteInput,
   On,
+  PluginState,
   PromptOrigin,
   RenderSurface,
   TurnCompleteReason,
@@ -8,15 +9,39 @@ import type {
 import { describe, expect, mock, test } from "claude-code/testing";
 import type { Engine, MockClock } from "claude-code/testing";
 
-import type { Row } from "../types/index.d.ts";
+import type { Suggestion } from "../types/index.d.ts";
 
 const SECOND = 1000;
-const RUN = { name: "Run the tests", prompt: "Run the tests in add.test.js." };
 const LIST = "Make add.js handle:\n- negative numbers\n- decimals";
-const HANDLE = { name: "Handle more numbers", prompt: LIST };
-const COMMIT = { name: "Commit this", prompt: "Commit this" };
+
+const RUN: Suggestion = {
+  name: "Run the tests",
+  prompt: "Run the tests in add.test.js.",
+  kind: "run",
+};
+
+const HANDLE: Suggestion = {
+  name: "Handle more numbers",
+  prompt: LIST,
+  kind: "add",
+};
+
+const COMMIT: Suggestion = {
+  name: "Commit this",
+  prompt: "Commit this",
+  kind: "commit",
+};
+
 const PUSH = { name: "Push it", prompt: "Push the branch." };
 const NAMES = ["Run the tests", "Handle more numbers", "Commit this"];
+
+const NAMES_WITH_ICONS = [
+  "▶\uFE0E Run the tests",
+  "✚ Handle more numbers",
+  "↑ Commit this",
+];
+
+const SMALL_BUTTONS = new Set(["Dismiss", "Less", "More"]);
 const NOTHING: readonly string[] = [];
 const SURFACES = ["terminal", "desktop", "vscode", "mobile"] as const;
 const ROW = { key: "row", plugin: "next-prompts" } as const;
@@ -48,7 +73,7 @@ const NOTHING_TO_READ =
 
 const nothing = (value?: never) => ({ value });
 
-const replyWith = (...suggestions: readonly (typeof RUN)[]) =>
+const replyWith = (...suggestions: readonly Omit<Suggestion, "kind">[]) =>
   JSON.stringify({ suggestions });
 
 type SimpleOrigin = Exclude<PromptOrigin["kind"], "channel" | "plugin">;
@@ -58,7 +83,7 @@ type World = {
   draft: string;
   isBoxOpen: boolean;
   isResumed: boolean;
-  keptRow: Row | null;
+  keptRow: PluginState["next-prompts"]["row"] | null;
   readonly logs: { readonly text: string; readonly to: string }[];
   modelDelaySeconds: number;
   modelFailure: typeof CUT_OFF | typeof OVERLOADED | null;
@@ -222,7 +247,36 @@ const show = async (
 
     return buttons
       .map(({ props: { label } }) => String(label))
-      .filter((label) => !["Dismiss", "Less", "More"].includes(label));
+      .filter((label) => !SMALL_BUTTONS.has(label));
+  };
+
+  const readButtonTexts = async () => {
+    const buttons = await readButtons();
+
+    return buttons.map(({ text }) => text);
+  };
+
+  const readColors = async () => {
+    const texts = await ui.findAll({ type: "Text" });
+
+    return texts.flatMap(({ props: { color }, text }) =>
+      color === undefined ? [] : [[text.trim(), color]]
+    );
+  };
+
+  const readDimTexts = async () => {
+    const elements = await ui.findAll({});
+
+    return elements
+      .filter(({ type }) => type === "Markdown" || type === "Text")
+      .filter(({ props: { dimColor } }) => dimColor === true)
+      .map(({ text }) => text);
+  };
+
+  const readHovers = async () => {
+    const tree = JSON.stringify(await ui.drawn());
+
+    return tree.match(/(?<="hover":)\{[^}]*\}/gu) ?? [];
   };
 
   const readPrompts = async () => {
@@ -236,8 +290,10 @@ const show = async (
 
     return elements
       .filter(({ type }) => type === "Button" || type === "Markdown")
-      .map(({ text }) => text.replaceAll(/^> /gmu, ""))
-      .filter((text) => !["Dismiss", "Less", "More"].includes(text));
+      .map(({ props: { label }, text, type }) =>
+        type === "Button" ? String(label) : text.replaceAll(/^> /gmu, "")
+      )
+      .filter((text) => !SMALL_BUTTONS.has(text));
   };
 
   const press = async (label: string) => {
@@ -251,7 +307,17 @@ const show = async (
     await ui.press({ key: button.key });
   };
 
-  return { press, readButtons, readNames, readPrompts, readTopToBottom };
+  return {
+    press,
+    readButtons,
+    readButtonTexts,
+    readColors,
+    readDimTexts,
+    readHovers,
+    readNames,
+    readPrompts,
+    readTopToBottom,
+  };
 };
 
 const answerOnce = async ($: Engine) => {
@@ -513,6 +579,103 @@ describe("the full prompts", () => {
   }
 });
 
+describe("the look", () => {
+  for (const surface of SURFACES) {
+    test(`each name has the icon of its kind, also without the full prompts, and the label is the name alone (${surface})`, async ($, on) => {
+      const { clock } = createWorld(on, { surfaces: [surface] });
+      await answerOnce($);
+      await clock.settle();
+      const { press, readButtonTexts, readNames } = await show($, surface);
+
+      expect(await readButtonTexts()).toEqual(
+        expect.arrayContaining(NAMES_WITH_ICONS)
+      );
+      expect(await readNames()).toEqual(NAMES);
+
+      await press("Less");
+
+      expect(await readButtonTexts()).toEqual(
+        expect.arrayContaining(NAMES_WITH_ICONS)
+      );
+      expect(await readNames()).toEqual(NAMES);
+    });
+
+    test(`only the mark of the heading and the icons have a color (${surface})`, async ($, on) => {
+      const { clock } = createWorld(on, { surfaces: [surface] });
+      await answerOnce($);
+      await clock.settle();
+      const { readColors } = await show($, surface);
+
+      expect(await readColors()).toEqual([
+        ["✻", "claude"],
+        ["▶\uFE0E", "success"],
+        ["✚", "suggestion"],
+        ["↑", "merged"],
+      ]);
+    });
+
+    test(`the card under the mouse lights up and underlines its name (${surface})`, async ($, on) => {
+      const { clock } = createWorld(on, {
+        modelReply: replyWith(RUN),
+        surfaces: [surface],
+      });
+
+      await answerOnce($);
+      await clock.settle();
+      const { readHovers } = await show($, surface);
+
+      expect(await readHovers()).toEqual([
+        '{"borderColor":"suggestion","borderDimColor":false}',
+        '{"underline":true}',
+      ]);
+    });
+  }
+
+  test("a suggestion without a known kind has a dot", async ($, on) => {
+    const { clock } = createWorld(on, { modelReply: replyWith(PUSH) });
+    await answerOnce($);
+    await clock.settle();
+    const { readButtonTexts } = await show($);
+
+    expect(await readButtonTexts()).toContain("• Push it");
+  });
+
+  test("the small buttons have marks in the terminal, and are dim there with the heading and the prompts", async ($, on) => {
+    const { clock } = createWorld(on);
+    await answerOnce($);
+    await clock.settle();
+    const { press, readDimTexts } = await show($);
+
+    expect(await readDimTexts()).toEqual([
+      "Suggested next",
+      "▴ Less",
+      "✕ Dismiss",
+      RUN.prompt,
+      LIST,
+    ]);
+
+    await press("Less");
+
+    expect(await readDimTexts()).toEqual(["▾ More", "✕ Dismiss"]);
+  });
+
+  for (const surface of ["desktop", "vscode", "mobile"] as const) {
+    test(`the small buttons have no marks in the apps, and the prompts aren't dim (${surface})`, async ($, on) => {
+      const { clock } = createWorld(on, { surfaces: [surface] });
+      await answerOnce($);
+      await clock.settle();
+      const { readButtonTexts, readDimTexts } = await show($, surface);
+
+      expect(await readButtonTexts()).toEqual([
+        "Less",
+        ...NAMES_WITH_ICONS,
+        "Dismiss",
+      ]);
+      expect(await readDimTexts()).toEqual(["Suggested next"]);
+    });
+  }
+});
+
 describe("picking a suggestion", () => {
   test("puts the full prompt in the box, with its line breaks, and hides the row", async ($, on) => {
     const { clock, world } = createWorld(on);
@@ -609,6 +772,22 @@ describe("when the conversation is resumed", () => {
 
     expect(await readNames()).toEqual(NAMES);
     expect(await readPrompts()).toHaveLength(2);
+  });
+
+  test("those that an older version saved, without kinds, stay away until the next answer", async ($, on) => {
+    const { clock, world } = createWorld(on);
+    // @ts-expect-error -- The version before kinds saved a row like this.
+    world.keptRow = { isExpanded: true, suggestions: [PUSH] };
+    world.isResumed = true;
+    const before = await show($);
+
+    expect(await before.readButtons()).toEqual([]);
+
+    await answerOnce($);
+    await clock.settle();
+    const after = await show($);
+
+    expect(await after.readNames()).toEqual(NAMES);
   });
 
   test("they come back after the person left it for another conversation", async ($, on) => {

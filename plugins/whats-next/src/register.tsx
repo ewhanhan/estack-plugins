@@ -19,7 +19,10 @@ import { drawTerminalRow } from "./terminal-row.tsx";
 
 const empty: Row = { isExpanded: true, suggestions: [] };
 
-const shown = atom({ key: "row", plugin: "next-prompts" }, empty);
+const shown = atom({ key: "row", plugin: "next-prompts" }, empty, {
+  // oxlint-disable-next-line anti-slop/no-shape-in-symbol-names -- Claude Code's own name for it.
+  shape: "kinds",
+});
 
 const clear = async ($: EngineInterface) => {
   await update($, shown, () => empty);

@@ -1,9 +1,13 @@
+import type { TextProps } from "claude-code";
+
 import type { Row, Suggestion } from "../plugin/types/index.d.ts";
 import {
   CARD_COLUMNS,
   cardFrame,
+  cardName,
   dismissButton,
   hasFullPrompt,
+  KIND_ICONS,
   oneLine,
   pickButton,
   toggleButton,
@@ -26,7 +30,9 @@ const quote = (text: string) => text.replaceAll(/^/gmu, "> ");
  * The buttons are plain, as in `1: name`, because the terminal doesn't show the
  * key of any other kind. A name is cut off or wraps only inside a Box, which also
  * puts a space before the button. The texts are moved in by the same space, so
- * that everything lines up.
+ * that everything lines up. The icon has a Box of its own that keeps its width, so
+ * that a long name is cut off or wraps beside it. `dimColor` on a button doesn't
+ * reach a text in a Box, so the dim labels have it themselves.
  */
 export const drawTerminalRow = (
   { Box, Button, Markdown, Text }: Parts,
@@ -43,34 +49,54 @@ export const drawTerminalRow = (
 
   const heading = (
     <Box paddingLeft={1}>
+      <Text color="claude">{"✻ "}</Text>
       <Text dimColor size="footnote">
         Suggested next
       </Text>
     </Box>
   );
 
-  const drawName = (suggestion: Suggestion, index: number) => (
-    <Button {...pickButton(suggestion, index, pick)} plain>
-      <Box>
-        <Text {...oneLine}>{suggestion.name}</Text>
-      </Box>
-    </Button>
-  );
+  const drawName = (
+    suggestion: Suggestion,
+    index: number,
+    style: TextProps
+  ) => {
+    const { color, icon } = KIND_ICONS[suggestion.kind];
+
+    return (
+      <Button {...pickButton(suggestion, index, pick)} plain>
+        <Box columnGap={1}>
+          <Box flexShrink={0}>
+            <Text color={color}>{icon}</Text>
+          </Box>
+          <Text {...style}>{suggestion.name}</Text>
+        </Box>
+      </Button>
+    );
+  };
 
   const topLine = (
     <Box alignItems="center" columnGap={2} flexWrap="wrap" minWidth={0}>
-      {hasCards ? heading : suggestions.map(drawName)}
+      {hasCards
+        ? heading
+        : suggestions.map((suggestion, index) =>
+            drawName(suggestion, index, oneLine)
+          )}
       <Box columnGap={2} flexGrow={1} justifyContent="flex-end">
         {hasMore ? (
           <Button {...toggleProps} plain>
             <Box>
-              <Text {...oneLine}>{toggleProps.label}</Text>
+              <Text {...oneLine} dimColor>
+                {`${isExpanded ? "▴" : "▾"} ${toggleProps.label}`}
+              </Text>
             </Box>
           </Button>
         ) : null}
         <Button {...dismissButton(dismiss)} plain>
           <Box>
-            <Text {...oneLine}>Dismiss</Text>
+            <Text {...oneLine} dimColor>
+              ✕ Dismiss
+            </Text>
           </Box>
         </Button>
       </Box>
@@ -82,15 +108,11 @@ export const drawTerminalRow = (
       {suggestions.map((suggestion, index) => (
         <Box {...cardFrame} key={`card-${index}`}>
           <Box minWidth={0} paddingRight={1}>
-            <Button {...pickButton(suggestion, index, pick)} plain>
-              <Box>
-                <Text weight="semibold">{suggestion.name}</Text>
-              </Box>
-            </Button>
+            {drawName(suggestion, index, { ...cardName, weight: "semibold" })}
           </Box>
           {hasFullPrompt(suggestion) ? (
             <Box flexDirection="column" paddingLeft={4} paddingRight={1}>
-              <Markdown text={suggestion.prompt} />
+              <Markdown dimColor text={suggestion.prompt} />
             </Box>
           ) : null}
         </Box>
@@ -105,7 +127,7 @@ export const drawTerminalRow = (
           <Box columnGap={2} key={`prompt-${index}`} paddingLeft={1}>
             <Text dimColor>{String(index + 1)}</Text>
             <Box flexShrink={1} minWidth={0}>
-              <Markdown text={quote(suggestion.prompt)} />
+              <Markdown dimColor text={quote(suggestion.prompt)} />
             </Box>
           </Box>
         ) : null
