@@ -1,7 +1,7 @@
 {
   "name": "whats-next",
   "displayName": "What's next",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Suggests what to ask next, as buttons above the prompt box.",
   "author": {
     "name": "ewhanhan",
