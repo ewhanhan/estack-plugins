@@ -3,7 +3,7 @@ import type { EngineInterface, On } from "claude-code";
 
 import type { Agent, Phase, Subject } from "../plugin/types/index.d.ts";
 import { addCall, changePhase } from "./calls.ts";
-import { addFlight, findFlight } from "./flights.ts";
+import { addFlight, endFlight, endTurn, findFlight } from "./flights.ts";
 import { isShell, watchCommand } from "./live-output.ts";
 import { readOutcome } from "./outcome.ts";
 import { changeCalls, changeFlights, flights } from "./state.ts";
@@ -55,7 +55,8 @@ const findAgent = async ($: EngineInterface, id: string) => {
  *
  * A changed setting loads the mod again, and the hooks that wait for a call go on in
  * the old one. So what they know of the call is kept in the session's state, where the
- * new one finds it.
+ * new one finds it. A hook that is cut off never says that its call is over, so the end
+ * of the turn does.
  *
  * The list is saved with the conversation, so it is there after a resume. The
  * input and the result of a call aren't in it: they can be megabytes, and the
@@ -64,14 +65,14 @@ const findAgent = async ($: EngineInterface, id: string) => {
 export const recordCalls = (on: On, recent: RecentUses) => {
   on("tool.call", async ($, e, next) => {
     const {
-      agentId,
+      agentId = null,
       requestMeta: _requestMeta,
       tool,
       tool_use_id: id,
       ...input
     } = e;
 
-    await changeFlights($, (all) => addFlight(all, id));
+    await changeFlights($, (all) => addFlight(all, { agentId, id }));
     const use: Use = { answer: null, input };
     rememberUse(recent, id, use);
 
@@ -79,7 +80,7 @@ export const recordCalls = (on: On, recent: RecentUses) => {
       const since = await $.clock.now();
       const root = await $.session.root();
       const subject = shortenSubject(findTool(tool).readSubject(use), root);
-      const agent = agentId === undefined ? null : await findAgent($, agentId);
+      const agent = agentId === null ? null : await findAgent($, agentId);
 
       await changeCalls($, (all) =>
         addCall(all, {
@@ -103,8 +104,15 @@ export const recordCalls = (on: On, recent: RecentUses) => {
 
       return ran;
     } finally {
-      await changeFlights($, (all) => all.filter((one) => one.id !== id));
+      await changeFlights($, (all) => endFlight(all, id));
     }
+  });
+
+  on("turn.complete", async ($, e, next) => {
+    const { agentId = null } = e;
+    await changeFlights($, (all) => endTurn(all, agentId));
+
+    return await next(e);
   });
 
   on("tool.run", async ($, e, next) => {

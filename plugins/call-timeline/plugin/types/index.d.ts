@@ -46,6 +46,8 @@ export type Call = {
 
 /** A call whose end the mod waits for. */
 export type Flight = {
+  /** The subagent that made it. Null for Claude's own. */
+  readonly agentId: string | null;
   /**
    * The output files that were there before the command started, so that a new one is
    * its own. Null when that isn't clear, and for a call that is no command.

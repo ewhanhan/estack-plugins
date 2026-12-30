@@ -5,10 +5,23 @@ export const findFlight = (flights: readonly Flight[], id: string) =>
   flights.find((flight) => flight.id === id) ?? null;
 
 /** Adds a call that the mod waits for from now on. */
-export const addFlight = (flights: readonly Flight[], id: string) => [
-  ...flights,
-  { id, earlierFiles: null, isRunningCommand: false },
-];
+export const addFlight = (
+  flights: readonly Flight[],
+  call: Pick<Flight, "agentId" | "id">
+) => [...flights, { ...call, earlierFiles: null, isRunningCommand: false }];
+
+/** Removes a call that is over. */
+export const endFlight = (flights: readonly Flight[], id: string) =>
+  flights.filter((flight) => flight.id !== id);
+
+/**
+ * Removes the calls that Claude, or a subagent, still has when its turn ends. The hook
+ * that waited for such a call was cut off, by turning the mod off for example.
+ */
+export const endTurn = (
+  flights: readonly Flight[],
+  agentId: Flight["agentId"]
+) => flights.filter((flight) => flight.agentId !== agentId);
 
 /**
  * Starts a command, with the output files that are there already. When commands run at

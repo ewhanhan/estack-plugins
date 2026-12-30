@@ -15,6 +15,7 @@ import {
   clearConversation,
   createWorld,
   drawPrompt,
+  endTurn,
   fail,
   mountPane,
   runTimeline,
@@ -106,6 +107,31 @@ describe("a call's row", () => {
     const { readRow } = await mountPane($);
 
     expect(await readRow("old")).toBe("■ Bash npm test");
+  });
+});
+
+describe("a call that nothing waits for anymore", () => {
+  test("ends with the turn", async ($, on) => {
+    const world = createWorld(on);
+    await startCall($, world, "test", TEST, { runSeconds: 60, sends: TESTED });
+    const { readRow } = await mountPane($);
+    await endTurn($);
+
+    expect(await readRow("test")).toBe("■ Bash npm test");
+  });
+
+  test("ends with the turn of the subagent that made it", async ($, on) => {
+    const world = createWorld(on);
+    const input = { ...TEST, agentId: "a" };
+    await startCall($, world, "test", input, { runSeconds: 60, sends: TESTED });
+    const { readRow } = await mountPane($);
+    await endTurn($);
+
+    expect(await readRow("test")).toMatch(/^[^■] Bash npm test/u);
+
+    await endTurn($, { agentId: "a" });
+
+    expect(await readRow("test")).toBe("■ Bash npm test");
   });
 });
 
@@ -361,6 +387,7 @@ describe("a call that runs while a setting changes, which reloads the mod", () =
     world.files.set(earlier, "from another command");
     world.flights = [
       {
+        agentId: null,
         earlierFiles: [earlier],
         id: "saved",
         isRunningCommand: true,

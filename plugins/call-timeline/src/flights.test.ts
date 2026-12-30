@@ -5,7 +5,10 @@ import { addFlight, startCommand } from "./flights.ts";
 
 const FILES = ["/tasks/earlier.output"];
 
-const WAITING = addFlight(addFlight([], "one"), "two");
+const WAITING = addFlight(addFlight([], { agentId: null, id: "one" }), {
+  agentId: null,
+  id: "two",
+});
 
 const listFiles = (flights: readonly Flight[]) =>
   flights.map(({ earlierFiles }) => earlierFiles);

@@ -117,6 +117,7 @@ const answerSession = (on: On, world: World) => {
       type: "general-purpose",
     })),
   }));
+  on("turn.complete", (_$, { answer }) => ({ text: answer }));
   on("command.register", (_$, { name }) => ({ value: { command: name } }));
   on("state.get", { key: "calls", plugin: PANE }, async (_$, event, next) =>
     world.saved === null
@@ -269,6 +270,21 @@ export const startCall = async (
   answers.set(id, answer);
   void $.tool.call({ ...input, tool_use_id: id });
   await clock.settle();
+};
+
+/** Ends a turn: Claude's own, or a subagent's. */
+export const endTurn = async (
+  $: Engine,
+  agent: { readonly agentId?: string } = {}
+) => {
+  await $.turn.complete({
+    ...agent,
+    answer: "",
+    durationMs: 0,
+    isAborted: false,
+    reason: "answer",
+    turnId: "turn-1",
+  });
 };
 
 type Room = {
