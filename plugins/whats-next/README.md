@@ -2,26 +2,21 @@
 
 A mod for [Claude Code](https://code.claude.com/docs/en/overview) that suggests what to ask next.
 
-When Claude finishes an answer, up to three suggestions appear above the prompt box. Each is a card with an icon, a short name and the full text of the prompt:
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ewhanhan/claude-next-prompts/main/.github/images/suggestions-dark.png">
+  <img alt="Claude answers that a dark mode switch isn't finished. Above the prompt box are three cards: Finish dark mode, Add the dark styles, and Remember the choice. Pressing 1 puts the full prompt of the first card in the prompt box." src="https://raw.githubusercontent.com/ewhanhan/claude-next-prompts/main/.github/images/suggestions-light.png">
+</picture>
 
-```text
- ✻ Suggested next                              4: ▴ Less   0: ✕ Dismiss
-╭─────────────────────────────────╮ ╭─────────────────────────────────╮
-│ 1: ⚒︎ Fix the leap day check     │ │ 2: ⚗︎ Add the missing tests      │
-│    Fix the leap day check in    │ │    Add tests to                 │
-│    src/parse.ts so that         │ │    tests/date.test.ts for:      │
-│    2023-02-29 is rejected.      │ │    - leap days                  │
-│                                 │ │    - invalid months             │
-╰─────────────────────────────────╯ ╰─────────────────────────────────╯
-```
+When Claude finishes an answer, up to three suggestions appear above the prompt box. Each is a card with an icon, a short name and the full text of the prompt.
 
 Click a name, or press its number while the prompt box is empty. The full prompt goes into the prompt box, where you can change it before you send it.
 
 To make room for Claude's answer, press 4. Only the names and their icons stay, and 4 brings the full text back:
 
-```text
- 1: ⚒︎ Fix the leap day check  2: ⚗︎ Add the missing tests  4: ▾ More  0: ✕ Dismiss
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ewhanhan/claude-next-prompts/main/.github/images/names-only-dark.png">
+  <img alt="The same three suggestions in one line above the prompt box, with only their icons and names." src="https://raw.githubusercontent.com/ewhanhan/claude-next-prompts/main/.github/images/names-only-light.png">
+</picture>
 
 The mod remembers this choice for later answers and sessions. If a prompt is the same as its name, only the name is shown.
 
