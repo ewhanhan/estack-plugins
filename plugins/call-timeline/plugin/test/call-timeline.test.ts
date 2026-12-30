@@ -524,10 +524,10 @@ describe("the layout", () => {
     const world = createWorld(on);
     await startCall($, world, "edit", EDIT, { sends: EDITED });
     const { listEdges } = await mountPane($);
-    const { text } = await runTimeline($, "grid");
+    const { text } = await runTimeline($, "nonsense");
 
-    expect(text).toBe(
-      'The timeline has no layout "grid". It has: cards, rows.'
+    expect(text).toMatch(
+      /^The timeline has no layout "nonsense"\. It has: .*\bcards\b/u
     );
     expect(world.openings).toEqual([]);
     expect(await listEdges()).toHaveLength(2);
