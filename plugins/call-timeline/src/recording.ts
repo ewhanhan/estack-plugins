@@ -11,7 +11,6 @@ import { toOneLine } from "./text.ts";
 import type { Use } from "./tool.ts";
 import { findTool } from "./tools.ts";
 import { rememberUse, toAnswer } from "./uses.ts";
-import type { RecentUses } from "./uses.ts";
 
 const MAX_SUBJECT_LENGTH = 200;
 const MAX_TASK_LENGTH = 100;
@@ -60,9 +59,9 @@ const findAgent = async ($: EngineInterface, id: string) => {
  *
  * The list is saved with the conversation, so it is there after a resume. The
  * input and the result of a call aren't in it: they can be megabytes, and the
- * conversation has them already. The newest ones are kept in `recent`.
+ * conversation has them already.
  */
-export const recordCalls = (on: On, recent: RecentUses) => {
+export const recordCalls = (on: On) => {
   on("tool.call", async ($, e, next) => {
     const {
       agentId = null,
@@ -74,7 +73,7 @@ export const recordCalls = (on: On, recent: RecentUses) => {
 
     await changeFlights($, (all) => addFlight(all, { agentId, id }));
     const use: Use = { answer: null, input };
-    rememberUse(recent, id, use);
+    rememberUse(id, use);
 
     try {
       const since = await $.clock.now();
@@ -95,7 +94,7 @@ export const recordCalls = (on: On, recent: RecentUses) => {
       const ran = await next(e);
       const answer = toAnswer(ran);
       const isAborted = next.signal.aborted;
-      rememberUse(recent, id, { answer, input });
+      rememberUse(id, { answer, input });
       await savePhase($, id, (phase) => {
         const ms = phase.kind === "running" ? phase.ms : null;
 

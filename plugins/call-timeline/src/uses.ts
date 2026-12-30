@@ -5,14 +5,14 @@ import type { Answer, Use } from "./tool.ts";
 
 const MAX_USES = 10;
 
-/**
- * The newest calls, with their input and result. The saved list of calls has
- * neither, because a result can be megabytes. An older call is read from the
- * conversation, which gets a result only a moment after the hooks do.
- */
-export type RecentUses = Map<string, Use>;
+const recent = new Map<string, Use>();
 
-export const rememberUse = (recent: RecentUses, id: string, use: Use) => {
+/**
+ * Keeps the input and the result of a call, as long as it is one of the newest. The
+ * saved list of calls has neither, because a result can be megabytes. An older call is
+ * read from the conversation, which gets a result only a moment after the hooks do.
+ */
+export const rememberUse = (id: string, use: Use) => {
   recent.delete(id);
   recent.set(id, use);
 
@@ -43,11 +43,7 @@ export type Found =
  * Finds the input and the result of a call. One without a result yet isn't remembered,
  * so that the next look finds the result.
  */
-export const findUse = async (
-  $: EngineInterface,
-  recent: RecentUses,
-  { agent, id }: Call
-) => {
+export const findUse = async ($: EngineInterface, { agent, id }: Call) => {
   const known = recent.get(id);
 
   if (known !== undefined) {
@@ -78,7 +74,7 @@ export const findUse = async (
   };
 
   if (use.answer !== null) {
-    rememberUse(recent, id, use);
+    rememberUse(id, use);
   }
 
   return { kind: "found", use } satisfies Found;

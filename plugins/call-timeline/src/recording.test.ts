@@ -66,7 +66,7 @@ const createSession = () => {
 
       // SAFETY: The mod records calls with these two events, and names no matcher.
       // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- See above.
-      recordCalls(on as On, new Map());
+      recordCalls(on as On);
 
       return {
         raise: async (

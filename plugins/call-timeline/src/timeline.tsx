@@ -10,12 +10,10 @@ import type { Layout } from "./layout.ts";
 import { PANE } from "./pane-keys.ts";
 import { FramedTimeline, Timeline } from "./pane.tsx";
 import { calls, filter, flights, openedId } from "./state.ts";
-import type { RecentUses } from "./uses.ts";
 
 export type TimelineOptions = {
   readonly layout: Layout;
   readonly place: Place;
-  readonly recent: RecentUses;
 };
 
 /**
@@ -30,10 +28,7 @@ export type TimelineOptions = {
  * and, when it is expanded, for its output. So that ends by itself when the pane
  * closes, and goes on when a changed setting loads the mod again.
  */
-export const drawTimeline = (
-  on: On,
-  { layout, place, recent }: TimelineOptions
-) => {
+export const drawTimeline = (on: On, { layout, place }: TimelineOptions) => {
   let isRedrawPlanned = false;
 
   on("ui.render", { component: "Pane", requestId: PANE }, async ($, e) => {
@@ -60,10 +55,11 @@ export const drawTimeline = (
       opened === undefined
         ? null
         : {
-            blocks: await explainCall($, opened, {
-              flight: findFlight(running, opened.id),
-              recent,
-            }),
+            blocks: await explainCall(
+              $,
+              opened,
+              findFlight(running, opened.id)
+            ),
             id: opened.id,
           };
 

@@ -5,17 +5,12 @@ import { note, output } from "./blocks.ts";
 import { readLiveOutput } from "./live-output.ts";
 import { findTool } from "./tools.ts";
 import { findUse } from "./uses.ts";
-import type { Found, RecentUses } from "./uses.ts";
+import type { Found } from "./uses.ts";
 
 const WHY_MISSING: Readonly<Record<Exclude<Found["kind"], "found">, string>> = {
   gone: "This call is no longer in the conversation.",
   unreadable:
     "This session can't read what this subagent did. A forked session has only the list.",
-};
-
-type Sources = {
-  readonly flight: Flight | null;
-  readonly recent: RecentUses;
 };
 
 /**
@@ -26,9 +21,9 @@ type Sources = {
 export const explainCall = async (
   $: EngineInterface,
   call: Call,
-  { flight, recent }: Sources
+  flight: Flight | null
 ) => {
-  const found = await findUse($, recent, call);
+  const found = await findUse($, call);
 
   if (found.kind !== "found") {
     return [note(WHY_MISSING[found.kind])];
