@@ -140,10 +140,27 @@ type ExpandedCallProps = Pick<
   readonly parts: DetailParts & Parts;
 };
 
+const RevealButton = ({
+  onReveal,
+  parts: { Box, Button, Text },
+}: Pick<ExpandedCallProps, "onReveal" | "parts">) => (
+  <Button key="reveal" onPress={onReveal} plain>
+    <Box
+      borderColor="subtle"
+      borderStyle="round"
+      hover={{ borderColor: "suggestion" }}
+      key="reveal-edge"
+      paddingX={PADDING_COLUMNS}
+    >
+      <Text color="suggestion">Show in conversation →</Text>
+    </Box>
+  </Button>
+);
+
 /**
- * A call with what it did below it. Only its first lines can be pressed, because a
- * button can hold boxes and text, but no code. The padding at the left of those is
- * where Claude Code marks the focus.
+ * A call with what it did below it. Only its first lines and the button at its end can
+ * be pressed, because a button can hold boxes and text, but no code. The padding at the
+ * left of both is where Claude Code marks the focus.
  *
  * A path is shown whole, because it is nowhere else. Any other subject is part of
  * what is shown below it.
@@ -158,7 +175,7 @@ export const ExpandedCall = ({
   onToggle,
   parts,
 }: ExpandedCallProps) => {
-  const { Box, Button, Text } = parts;
+  const { Box } = parts;
 
   return (
     <Box paddingLeft={FOCUS_COLUMNS}>
@@ -189,9 +206,9 @@ export const ExpandedCall = ({
             <Detail block={block} columns={grid.textColumns} parts={parts} />
           ))}
           {call.agent === null ? (
-            <Button key="reveal" onPress={onReveal} plain>
-              <Text color="suggestion">Show in conversation →</Text>
-            </Button>
+            <Box marginLeft={-FOCUS_COLUMNS}>
+              <RevealButton onReveal={onReveal} parts={parts} />
+            </Box>
           ) : null}
         </Box>
       </Box>

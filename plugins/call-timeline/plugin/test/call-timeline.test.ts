@@ -224,6 +224,21 @@ describe("an expanded call", () => {
     expect(await find({ type: "Code" })).toBeUndefined();
   });
 
+  test("says so when the conversation no longer shows it", async ($, on) => {
+    const world = createWorld(on);
+    await startCall($, world, "edit", EDIT, { sends: EDITED });
+    const { pressCall, pressReveal } = await mountPane($);
+    await pressCall("edit");
+
+    expect(world.toasts).toEqual([]);
+
+    await pressReveal();
+
+    expect(world.toasts).toEqual([
+      "The conversation no longer shows that call.",
+    ]);
+  });
+
   test("shows a picture, with its facts in words", async ($, on) => {
     const world = createWorld(on);
 

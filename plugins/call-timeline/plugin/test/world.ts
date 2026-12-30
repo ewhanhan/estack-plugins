@@ -88,6 +88,7 @@ type World = {
   saved: readonly SavedCall[] | null;
   /** What each subagent works on, by its id. */
   readonly tasks: Map<string, string>;
+  readonly toasts: string[];
 };
 
 const answerSession = (on: On, world: World) => {
@@ -179,7 +180,11 @@ const answerPane = (on: On, world: World) => {
       title: "Timeline",
     })),
   }));
-  on("ui.toast", () => nothing());
+  on("ui.toast", (_$, { text }) => {
+    world.toasts.push(text);
+
+    return nothing();
+  });
 };
 
 const answerFiles = (on: On, { files }: World) => {
@@ -241,6 +246,7 @@ export const createWorld = (on: On) => {
     received: [],
     saved: null,
     tasks: new Map(),
+    toasts: [],
   };
 
   answerSession(on, world);
@@ -361,10 +367,15 @@ export const mountPane = async (
     listEdges: async () => {
       const boxes = await pane.findAll({ type: "Box" });
 
-      return boxes.flatMap(({ props }) => props["borderColor"] ?? []);
+      return boxes
+        .filter(({ key }) => key !== "reveal-edge")
+        .flatMap(({ props }) => props["borderColor"] ?? []);
     },
     pressCall: async (id: string) => {
       await pane.press({ key: await findKey(id) });
+    },
+    pressReveal: async () => {
+      await pane.press({ key: "reveal" });
     },
     readRow: async (id: string) => {
       const row = await pane.find({ key: await findKey(id) });
