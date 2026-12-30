@@ -10,6 +10,17 @@ describe(toPlain, () => {
     expect(toPlain(text)).toBe("red link end");
   });
 
+  it("removes the code that resets a color in xterm", () => {
+    expect(toPlain("\u001B[31mError\u001B(B\u001B[m: no such host")).toBe(
+      "Error: no such host"
+    );
+  });
+
+  it("removes a picture that is drawn with terminal codes", () => {
+    expect(toPlain("a\u001BPq#0;2;0;0;0~-\u001B\\b")).toBe("ab");
+    expect(toPlain("a\u001B_Ga=T,f=100;iVBORw0K\u001B\\b")).toBe("ab");
+  });
+
   it("keeps the last version of a line that was written over", () => {
     expect(toPlain("10%\r50%\r100%\ndone\r\n")).toBe("100%\ndone\n");
   });

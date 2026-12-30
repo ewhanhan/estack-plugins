@@ -1,6 +1,6 @@
 const ESCAPES =
   // oxlint-disable-next-line no-control-regex, sonarjs/no-control-regex -- These are the characters to remove.
-  /\u001B(?:\[[\d:;<=>?]*[ -/]*[@-~]|\][^\u0007\u001B]*(?:\u0007|\u001B\\)|.)/gu;
+  /\u001B(?:\[[\d:;<=>?]*[ -/]*[@-~]|[P\]X^_][^\u0007\u001B]*(?:\u0007|\u001B\\)|[ -/]+[0-~]|.)/gu;
 
 const CONTROLS = /(?![\t\n\r])\p{Cc}/gu;
 
