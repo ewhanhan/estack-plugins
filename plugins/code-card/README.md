@@ -27,6 +27,7 @@ To change how the mod works, run `/config`:
 
 - **Copy buttons** turns the mod off and on.
 - **Button labels** writes `copy`, `copy all` and `copied` beside the icons.
+- **Nerd Font icon** shows two pages instead of **⧉**. Turn it on only if your terminal uses a [Nerd Font](https://www.nerdfonts.com). Without one, you might see an empty box.
 
 You get the code as Claude wrote it, without the frame. A line that wraps on the screen doesn't wrap in what you copy.
 

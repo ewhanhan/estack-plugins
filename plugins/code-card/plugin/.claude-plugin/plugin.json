@@ -26,6 +26,12 @@
       "title": "Button labels",
       "description": "Write what each copy button does beside its icon.",
       "default": false
+    },
+    "useNerdFont": {
+      "type": "boolean",
+      "title": "Nerd Font icon",
+      "description": "Show the copy icon of a Nerd Font on the buttons. Turn this on only if your terminal uses such a font.",
+      "default": false
     }
   }
 }

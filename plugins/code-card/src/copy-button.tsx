@@ -5,11 +5,14 @@ import type { Settings } from "./settings.ts";
 
 type CopyButtonProps = WithElements &
   Pick<ButtonProps, "onPress"> &
-  Pick<Settings, "showLabels"> & {
+  Pick<Settings, "showLabels" | "useNerdFont"> & {
     readonly id: string;
     readonly isCopied: boolean;
     readonly label: string;
   };
+
+const COPY_ICON = "⧉";
+const NERD_FONT_COPY_ICON = "\u{F0C5}";
 
 const write = (icon: string, label: string, showLabels: boolean) =>
   showLabels ? ` ${icon} ${label} ` : ` ${icon} `;
@@ -28,7 +31,9 @@ export const CopyButton = ({
   label,
   onPress,
   showLabels,
+  useNerdFont,
 }: CopyButtonProps) => {
+  const icon = useNerdFont ? NERD_FONT_COPY_ICON : COPY_ICON;
   const copied = write("✓", "copied", showLabels);
 
   return (
@@ -42,7 +47,7 @@ export const CopyButton = ({
           dimColor
           hover={{ color: "suggestion", dimColor: false }}
           key={id}
-          label={write("⧉", label, showLabels)}
+          label={write(icon, label, showLabels)}
           onPress={onPress}
           plain
         />

@@ -107,8 +107,9 @@ describe("the buttons", () => {
   test("show only an icon", async ($, on) => {
     createWorld(on);
     const ui = await draw($, { language: "bash", source: COMMANDS });
+    const button = await ui.find({ key: "copy-1" });
 
-    expect(await ui.find({ text: /⧉/u })).toBeDefined();
+    expect(button?.text).toBe(" ⧉ ");
     expect(await ui.find({ text: /cop(?:y|ied)/u })).toBeUndefined();
 
     await ui.press({ key: "copy" });
@@ -116,6 +117,31 @@ describe("the buttons", () => {
     expect(await ui.find({ text: /✓/u })).toBeDefined();
     expect(await ui.find({ text: /cop(?:y|ied)/u })).toBeUndefined();
   });
+
+  test(
+    "show the icon of a Nerd Font when the setting is on",
+    { options: { useNerdFont: true } },
+    async ($, on) => {
+      createWorld(on);
+      const ui = await draw($, { language: "bash", source: COMMANDS });
+      const button = await ui.find({ key: "copy-1" });
+
+      expect(button?.text).toBe(" \u{F0C5} ");
+      expect(await ui.find({ text: /⧉/u })).toBeUndefined();
+    }
+  );
+
+  test(
+    "show the icon of a Nerd Font beside a label",
+    { options: { showLabels: true, useNerdFont: true } },
+    async ($, on) => {
+      createWorld(on);
+      const ui = await draw($, { language: "bash", source: COMMANDS });
+      const button = await ui.find({ key: "copy-1" });
+
+      expect(button?.text).toBe(" \u{F0C5} copy ");
+    }
+  );
 
   test(
     "also have a label when the setting is on",

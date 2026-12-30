@@ -23,7 +23,7 @@ type Action = {
  * but the state stays. So the start of a session clears it.
  */
 export const register: Register = (on, options) => {
-  const { enabled: isEnabled, showLabels } = readSettings(options);
+  const { enabled: isEnabled, showLabels, useNerdFont } = readSettings(options);
 
   if (!isEnabled) {
     return;
@@ -58,6 +58,7 @@ export const register: Register = (on, options) => {
             await copy($, button, { surface, text });
           }}
           showLabels={showLabels}
+          useNerdFont={useNerdFont}
         />
       );
     };
