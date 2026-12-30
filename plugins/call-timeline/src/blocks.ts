@@ -32,55 +32,75 @@ export type Hunk = {
   readonly oldStart: number;
 };
 
+const MAX_LENGTH = 30_000;
 const MAX_LINES = 250;
 const MAX_LINE_LENGTH = 400;
+const MAX_PARAGRAPH_LENGTH = 4000;
 
-const cutLine = (line: string) =>
-  line.length > MAX_LINE_LENGTH ? `${line.slice(0, MAX_LINE_LENGTH)}…` : line;
+const takeFitting = (lines: readonly string[], maxLineLength: number) => {
+  const fitting: string[] = [];
+  let length = 0;
+
+  for (const line of lines.slice(0, MAX_LINES)) {
+    const isLong = line.length > maxLineLength;
+    const short = isLong ? `${line.slice(0, maxLineLength)}…` : line;
+    length += short.length;
+
+    if (length > MAX_LENGTH) {
+      break;
+    }
+
+    fitting.push(short);
+  }
+
+  return fitting;
+};
 
 /** A few words about the call, or about what isn't shown. */
 export const note = (text: string) => ({ kind: "note", text }) satisfies Block;
 
-const noteHidden = (total: number, noun: "earlier line" | "more line") =>
-  total > MAX_LINES ? [note(`… ${count(total - MAX_LINES, noun)}`)] : [];
+const noteHidden = (hidden: number, noun: "earlier line" | "more line") =>
+  hidden > 0 ? [note(`… ${count(hidden, noun)}`)] : [];
 
 /**
- * Source code. Like the other blocks, it is cut to what fits in the 100,000
- * characters that Claude Code draws at once, and says so.
+ * Source code. Like the other blocks it is cut, and says so. Claude Code draws 100,000
+ * characters of a pane and leaves out the rest, so without the cut the calls below it
+ * would disappear.
  */
 export const code = (
   text: string,
   hints: { language?: string; path?: string; startLine?: number }
 ) => {
   const lines = toLines(toPlain(text));
-  const source = lines.slice(0, MAX_LINES).map(cutLine).join("\n");
+  const shown = takeFitting(lines, MAX_LINE_LENGTH);
 
   return [
-    { ...hints, kind: "code", source },
-    ...noteHidden(lines.length, "more line"),
+    { ...hints, kind: "code", source: shown.join("\n") },
+    ...noteHidden(lines.length - shown.length, "more line"),
   ] satisfies readonly Block[];
 };
 
 /** What a command printed. The end matters most, so the start is cut off. */
 export const output = (text: string) => {
   const lines = toLines(toPlain(text).trim());
-  const shown = lines.slice(-MAX_LINES).map(cutLine).join("\n");
+  const shown = takeFitting(lines.toReversed(), MAX_LINE_LENGTH).toReversed();
 
-  return shown === ""
+  return shown.length === 0
     ? [note("No output")]
     : ([
-        ...noteHidden(lines.length, "earlier line"),
-        { kind: "output", text: shown },
+        ...noteHidden(lines.length - shown.length, "earlier line"),
+        { kind: "output", text: shown.join("\n") },
       ] satisfies readonly Block[]);
 };
 
-/** Text for people, with Markdown in it. */
+/** Text for people, with Markdown in it, where a line is often a whole paragraph. */
 export const prose = (text: string) => {
   const lines = toLines(toPlain(text));
+  const shown = takeFitting(lines, MAX_PARAGRAPH_LENGTH);
 
   return [
-    { kind: "prose", text: lines.slice(0, MAX_LINES).join("\n") },
-    ...noteHidden(lines.length, "more line"),
+    { kind: "prose", text: shown.join("\n") },
+    ...noteHidden(lines.length - shown.length, "more line"),
   ] satisfies readonly Block[];
 };
 
@@ -91,26 +111,31 @@ const writeHunk = ({ lines, newStart, oldStart }: Hunk) => {
 
   return [
     `@@ -${oldStart},${countWithout("+")} +${newStart},${countWithout("-")} @@`,
-    ...lines.map((line) => cutLine(toPlain(line))),
+    ...lines,
   ].join("\n");
 };
+
+const cleanChange = (line: string) =>
+  `${line.slice(0, 1)}${toPlain(line.slice(1))}`;
 
 /**
  * The changes to a file. The lines of each hunk are counted after the cut,
  * because Claude Code doesn't draw a diff whose counts are off.
  */
 export const diff = (path: string, hunks: readonly Hunk[]) => {
-  let total = 0;
+  const changes = hunks.flatMap(({ lines }) => lines.map(cleanChange));
+  const shown = takeFitting(changes, MAX_LINE_LENGTH);
+  let start = 0;
 
   const kept = hunks.flatMap((hunk) => {
-    const lines = hunk.lines.slice(0, Math.max(0, MAX_LINES - total));
-    total += hunk.lines.length;
+    const lines = shown.slice(start, start + hunk.lines.length);
+    start += hunk.lines.length;
 
     return lines.length === 0 ? [] : [writeHunk({ ...hunk, lines })];
   });
 
   return [
     { kind: "diff", source: kept.join("\n"), path },
-    ...noteHidden(total, "more line"),
+    ...noteHidden(changes.length - shown.length, "more line"),
   ] satisfies readonly Block[];
 };

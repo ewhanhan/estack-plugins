@@ -3,15 +3,20 @@ import { z } from "zod";
 import type { Subject } from "../plugin/types/index.d.ts";
 import { code, diff, note, output, prose } from "./blocks.ts";
 import type { Block } from "./blocks.ts";
-import { count, toLines } from "./text.ts";
+import { count, toLines, toOneLine } from "./text.ts";
 import { anyTool, defineTool } from "./tool.ts";
 import type { Tool } from "./tool.ts";
 
+const MAX_PATH_LENGTH = 4096;
 const PNG_HEADER = "iVBORw0KGgoAAAANSUhEUg";
 const MAX_DRAWN_PNG_LENGTH = Math.floor((2 * 1024 * 1024 * 4) / 3);
 
 const toPath = (text: string) => ({ kind: "path", text }) satisfies Subject;
 const toText = (text: string) => ({ kind: "text", text }) satisfies Subject;
+
+const lineSchema = z
+  .string()
+  .transform((text) => toOneLine(text, MAX_PATH_LENGTH));
 
 const hunksSchema = z.array(
   z.object({
@@ -64,7 +69,7 @@ const explainImage = (
 };
 
 const read = defineTool({
-  input: z.object({ file_path: z.string() }),
+  input: z.object({ file_path: lineSchema }),
   result: z.discriminatedUnion("type", [
     z.object({
       file: z.object({ content: z.string(), startLine: z.number() }),
@@ -89,7 +94,7 @@ const read = defineTool({
 
 const edit = defineTool({
   input: z.object({
-    file_path: z.string(),
+    file_path: lineSchema,
     new_string: z.string(),
     old_string: z.string(),
   }),
@@ -106,7 +111,7 @@ const edit = defineTool({
 });
 
 const write = defineTool({
-  input: z.object({ content: z.string(), file_path: z.string() }),
+  input: z.object({ content: z.string(), file_path: lineSchema }),
   result: z.object({
     content: z.string(),
     structuredPatch: hunksSchema,
@@ -126,7 +131,7 @@ const write = defineTool({
 });
 
 const notebookEdit = defineTool({
-  input: z.object({ new_source: z.string(), notebook_path: z.string() }),
+  input: z.object({ new_source: z.string(), notebook_path: lineSchema }),
   result: z.object({ language: z.string(), new_source: z.string() }),
   subject: (input) => toPath(input.notebook_path),
   note: () => "",
@@ -152,7 +157,7 @@ const bash = defineTool({
 });
 
 const webFetch = defineTool({
-  input: z.object({ url: z.string() }),
+  input: z.object({ url: lineSchema }),
   result: z.object({ code: z.number(), result: z.string() }),
   subject: (input) => toText(input.url),
   note: (result) => `HTTP ${result.code}`,
@@ -161,7 +166,7 @@ const webFetch = defineTool({
 });
 
 const webSearch = defineTool({
-  input: z.object({ query: z.string() }),
+  input: z.object({ query: lineSchema }),
   result: z.object({
     results: z.array(
       z.union([
@@ -221,6 +226,9 @@ const TOOLS: ReadonlyMap<string, Tool> = new Map([
 /**
  * Finds what the timeline knows about a tool. To show another tool better than
  * `anyTool` does, define it above and add it to `TOOLS`.
+ *
+ * Paths, addresses and searches are read as one line without terminal codes, because a
+ * single control character keeps the whole pane from being drawn.
  *
  * Terminals draw only PNG, so `Read` describes other pictures in words. It looks
  * at the picture itself, because one bad picture keeps the whole pane from being

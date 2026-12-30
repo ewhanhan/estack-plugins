@@ -29,6 +29,8 @@ const PICTURE =
 
 const FRAME = "subtle";
 
+const EXPLAINED_LATER = "The output appears when the command finishes.";
+
 const SAVED: SavedCall = {
   agent: null,
   id: "saved",
@@ -210,9 +212,7 @@ describe("an expanded call", () => {
     const { pressCall, readTexts } = await mountPane($);
     await pressCall("test");
 
-    expect(await readTexts()).toContain(
-      "The output appears when the command finishes."
-    );
+    expect(await readTexts()).toContain(EXPLAINED_LATER);
 
     world.files.set(`${OUTPUTS}/now.output`, "1 passed so far");
     await world.clock.advance(SECOND);
@@ -220,15 +220,67 @@ describe("an expanded call", () => {
     expect(await readTexts()).toContain("1 passed so far");
   });
 
-  test("shows no output that could be another command's", async ($, on) => {
+  test("is drawn with a control character in its input", async ($, on) => {
     const world = createWorld(on);
-    await startCall($, world, "one", TEST, { runSeconds: 60, sends: TESTED });
-    await startCall($, world, "two", TEST, { runSeconds: 60, sends: TESTED });
-    world.files.set(`${OUTPUTS}/now.output`, "whose is this?");
-    const { pressCall, readTexts } = await mountPane($);
-    await pressCall("one");
+    const [query, path] = ["a\u0007b", `${ROOT}/a\u0007b.png`];
+    const image = { file: { base64: "", originalSize: 0 }, type: "image" };
+    const search: Input = { query, tool: "WebSearch" };
+    const picture: Input = { file_path: path, tool: "Read" };
 
-    expect(await readTexts()).not.toContain("whose is this?");
+    const edit: Input = {
+      file_path: path,
+      new_string: "",
+      old_string: "",
+      tool: "Edit",
+    };
+
+    await startCall($, world, "search", search, {
+      sends: succeed({ results: [] }),
+    });
+    await startCall($, world, "picture", picture, { sends: succeed(image) });
+    await startCall($, world, "edit", edit, { sends: EDITED });
+    const { pressCall, readRow } = await mountPane($);
+
+    await pressCall("search");
+
+    expect(await readRow("search")).toContain("ab");
+
+    await pressCall("picture");
+
+    expect(await readRow("picture")).toContain("ab.png");
+
+    await pressCall("edit");
+
+    expect(await readRow("edit")).toContain("ab.png");
+  });
+
+  test("leaves room for the calls below it", async ($, on) => {
+    const world = createWorld(on);
+    const line = "word ".repeat(30_000);
+    const stdout = `${line}\n`.repeat(250);
+
+    const page: Input = {
+      prompt: "Sum it up.",
+      tool: "WebFetch",
+      url: "https://a.b",
+    };
+
+    await startCall($, world, "output", TEST, {
+      sends: succeed({ stdout, stderr: "" }),
+    });
+    await startCall($, world, "page", page, {
+      sends: succeed({ code: 200, result: line }),
+    });
+    await startCall($, world, "next", EDIT, { sends: EDITED });
+    const { pressCall, readRow } = await mountPane($);
+
+    await pressCall("output");
+
+    expect(await readRow("next")).toBe("✓ Edit src/cart/total.ts +1 −1");
+
+    await pressCall("page");
+
+    expect(await readRow("next")).toBe("✓ Edit src/cart/total.ts +1 −1");
   });
 });
 

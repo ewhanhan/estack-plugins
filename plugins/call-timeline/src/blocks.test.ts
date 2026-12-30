@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { code, diff, output } from "./blocks.ts";
+import { code, diff, output, prose } from "./blocks.ts";
 
 const writeLines = (amount: number, sign = "") =>
   Array.from({ length: amount }, (_line, index) => `${sign}line ${index + 1}`);
@@ -28,7 +28,28 @@ describe(output, () => {
   });
 });
 
+describe(prose, () => {
+  it("shows the start of a page that is one very long line", () => {
+    const [shown] = prose("word ".repeat(30_000));
+
+    expect(shown?.text).toMatch(/^word word .*…$/u);
+  });
+
+  it("keeps a long paragraph whole, although it is one line", () => {
+    const text = "word ".repeat(400);
+
+    expect(prose(text)).toStrictEqual([{ kind: "prose", text }]);
+  });
+});
+
 describe(diff, () => {
+  it("keeps the sign of a line that has a carriage return in it", () => {
+    const lines = ["-old\rone", "+new\rtwo\r"];
+    const [changes] = diff("a.ts", [{ lines, newStart: 1, oldStart: 1 }]);
+
+    expect(changes).toMatchObject({ source: "@@ -1,1 +1,1 @@\n-one\n+two" });
+  });
+
   it("counts the lines of a hunk that it had to cut", () => {
     const hunk = { newStart: 1, oldStart: 1 };
 
