@@ -1,0 +1,83 @@
+# Development
+
+You need Node 22.18 or newer, [pnpm](https://pnpm.io), and the `claude` command.
+
+```bash
+pnpm install
+pnpm run types
+pnpm run verify
+```
+
+`pnpm run types` downloads the types of the mod API for your version of Claude Code. Run it again after you update Claude Code.
+
+`pnpm run verify` checks, builds and tests the mod. To run only a part, use `pnpm run check` or `pnpm run test`.
+
+To try your copy, start a session with it. The session loads the mod again each time you run `pnpm run build`:
+
+```bash
+claude --plugin-dir plugin
+```
+
+| File | What it does |
+| --- | --- |
+| `src/register.tsx` | Reads the setting, and starts the four parts below |
+| `src/recording.ts` | Lists each call, and follows it until it ends |
+| `src/follow.ts` | Keeps the pane at the newest call, and moves it to others |
+| `src/opening.ts` | Opens the pane by itself or for `/timeline`, and keeps it closed when you close it |
+| `src/timeline.tsx` | Draws the pane, and handles what you do in it |
+| `src/explain.ts` | Finds what an expanded call shows |
+| `src/pane.tsx` | Draws the frame, the header and the list, and picks cards or rows |
+| `src/pane-header.tsx` | Draws the filter and the totals |
+| `src/pane-list.tsx` | Draws the calls, and says who made them |
+| `src/pane-caller.tsx` | Draws the line with the subagent's task |
+| `src/pane-call.tsx` | Draws a call: as a card, as a row, and expanded |
+| `src/pane-summary.tsx` | Draws the line that tells what a call is about |
+| `src/pane-blocks.tsx` | Draws what an expanded call shows |
+| `src/pane-keys.ts` | Names the parts of the pane that the focus and the scrolling go to |
+| `src/grid.ts` | Decides which columns fit, and how wide they are |
+| `src/marks.ts` | Holds the icon and the color of each phase of a call |
+| `src/layout.ts` | Names the layouts, keeps the one you chose, and says when cards don't fit |
+| `src/tools.ts` | Says for each tool what its calls are about and what they show |
+| `src/tool.ts`, `src/blocks.ts` | Hold what those descriptions are made of |
+| `src/outcome.ts` | Tells failures, refusals and stopped calls apart |
+| `src/calls.ts`, `src/state.ts` | Hold the list, the filters and what is saved |
+| `src/uses.ts` | Finds the input and the result of a call |
+| `src/live-output.ts` | Reads what a running command has printed |
+| `src/text.ts` | Removes terminal codes from texts, and shortens them |
+| `src/timing.ts` | Writes durations, and measures their bars |
+| `src/stand-in-pane.ts` | Stands in for Claude Code's pane in the tests of `src/follow.ts` |
+| `plugin/` | What people install. The build adds `hooks/register.js` |
+
+## Add a tool or a layout
+
+To show more for a tool, add it to `TOOLS` in `src/tools.ts`. A tool that isn't there shows its input and its answer.
+
+To add a layout, add its name to `LAYOUTS` in `src/layout.ts`, and the component that draws a call in it to `COLLAPSED_CALLS` in `src/pane-list.tsx`.
+
+## Check the scrolling in a session
+
+`claude plugin test` can't see where a mod scrolls. The tests of `src/follow.ts` use a stand-in, `src/stand-in-pane.ts`, which moves the way the pane of Claude Code 2.1.358 does. They can't notice when a new version of Claude Code moves its pane in another way.
+
+After you change `src/follow.ts` or update Claude Code, try these in a session with more calls than fit:
+
+1. Run `/timeline`, and let Claude make another call. The timeline goes along.
+2. Scroll up, and let Claude make another call. The timeline stays.
+3. Scroll back to the end, and let Claude make another call. The timeline goes along again.
+
+## Check the output of running commands
+
+Claude Code has no way for a mod to read the output of a command that still runs. It does write that output to a temporary file, and `src/live-output.ts` reads it there. This isn't documented, so a new version of Claude Code can break it. Then people see the output only when the command finishes.
+
+After you update Claude Code, expand a command while it runs, and see whether its output appears.
+
+## Release a version
+
+1. Raise `version` in `plugin/.claude-plugin/plugin.json`, and commit it. People get an update only when this number changes.
+2. Tag the commit with the same number, and push both:
+
+   ```bash
+   git tag -m "Release 0.1.0" v0.1.0
+   git push origin main v0.1.0
+   ```
+
+GitHub Actions then builds the mod, tests it, and puts it on the `release` branch. People install from that branch, because `main` doesn't contain the built file.
