@@ -1,6 +1,7 @@
 import type { RenderPropsOf, TextProps } from "claude-code";
 
 import type { Row, Suggestion } from "../plugin/types/index.d.ts";
+import { drawClickLayer } from "./card-click.tsx";
 import { measureMarkdown, measureText, shareLines } from "./lines.ts";
 import {
   CARD_COLUMNS,
@@ -217,6 +218,7 @@ const drawSuggestions = (
               <Markdown dimColor text={suggestion.prompt} />
             </Box>
           ) : null}
+          {drawClickLayer(parts, index)}
         </Box>
       ))}
     </Box>
@@ -240,6 +242,7 @@ const drawSuggestions = (
                   </Text>
                 </Box>
               ) : null}
+              {drawClickLayer(parts, index)}
             </Box>
           );
         })}
@@ -261,6 +264,10 @@ const drawSuggestions = (
  * name as a button above its full prompt. Minimized, only the names stay, in the
  * top line, where the buttons that minimize and dismiss keep their place. A
  * prompt that is the same as its name isn't repeated.
+ *
+ * A click anywhere on a suggestion picks it, in cards and in a list, because each
+ * has a layer over it that takes the clicks. The names alone need none, because
+ * there the buttons are all there is to click.
  *
  * A row that is taller than its room scrolls, and a number key works only while
  * its button is in view. So the suggestions are in cards only when all of the

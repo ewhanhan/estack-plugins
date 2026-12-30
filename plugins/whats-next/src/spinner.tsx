@@ -12,7 +12,7 @@ const STEPS_BETWEEN_LIGHTS = 8;
  * It stands still for a person who asked for less motion.
  *
  * It is a file of its own in the build, because Claude Code runs a `Client`
- * apart from the hooks. So it imports nothing, or the build would add a third
+ * apart from the hooks. So it imports nothing, or the build would add another
  * file for what both use. `claudeShimmer` is the color that Claude Code uses for
  * that light. Its types don't list it, but a tree can name any color of the theme.
  */

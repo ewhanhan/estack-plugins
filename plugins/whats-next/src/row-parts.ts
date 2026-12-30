@@ -2,10 +2,11 @@ import type { Elements, RenderElement, ThemeKey } from "claude-code";
 
 import type { Kind, Row, Suggestion } from "../plugin/types/index.d.ts";
 
+/** What a row is drawn with. `Client` is null where a click layer can't run. */
 export type Parts = Pick<
   Elements["desktop"],
   "Box" | "Button" | "Markdown" | "Text"
->;
+> & { readonly Client: Elements["desktop"]["Client"] | null };
 
 /** A row that has at least one suggestion. */
 export type FilledRow = Row & {
@@ -83,9 +84,10 @@ export const cardFrame = {
 } as const;
 
 /**
- * Underlines a name while the mouse is over the Box around it and its prompt,
- * because only the name can be clicked. Claude Code refuses it when no Box around
- * the name has a `key`.
+ * Underlines a name, like a link, while the mouse is over the Box around it and
+ * its prompt, to show that a click picks it. Without a click layer, as in VS Code
+ * and on phones, it also shows where to click, because only the name works there.
+ * Claude Code refuses it when no Box around the name has a `key`.
  */
 export const underlineOnHover = { hover: { underline: true } } as const;
 

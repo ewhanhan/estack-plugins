@@ -1,4 +1,5 @@
 import type { Suggestion } from "../plugin/types/index.d.ts";
+import { drawClickLayer } from "./card-click.tsx";
 import {
   cardFrame,
   dismissButton,
@@ -122,6 +123,7 @@ const drawSuggestions = (
               <Markdown text={suggestion.prompt} />
             </Box>
           ) : null}
+          {drawClickLayer(parts, index)}
         </Box>
       ))}
     </Box>

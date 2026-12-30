@@ -4,11 +4,13 @@ import type {
   ModelCompleteResult,
   Register,
   RenderInput,
+  RenderSurface,
 } from "claude-code";
 
 import type { Row } from "../plugin/types/index.d.ts";
 import { drawAppRow } from "./app-row.tsx";
 import { isAttendedAfter } from "./attendance.ts";
+import { findClicked, isClickLayer } from "./card-click.tsx";
 import { drawProgress, drawSpinner, drawStillLine } from "./loading.tsx";
 import type { Actions, Content, FilledRow } from "./row-parts.ts";
 import { readSettings } from "./settings.ts";
@@ -50,6 +52,16 @@ const toggle = async ($: EngineInterface) => {
   );
 
   await $.store.set("isExpanded", isExpanded);
+};
+
+const pick = async ($: EngineInterface, text: string) => {
+  const { isFilled } = await $.prompt.fill({ mode: "insert", text });
+
+  if (isFilled) {
+    await clear($);
+  } else {
+    $.ui.toast("The prompt box didn't take that suggestion. Try again.");
+  }
 };
 
 const logNone = ($: EngineInterface, reason: string) => {
@@ -179,6 +191,16 @@ const readContent = async (
     : ({ loading, state: "waiting" } satisfies Content);
 };
 
+const resolveParts = (
+  $: EngineInterface,
+  e: RenderInput<"AbovePrompt">,
+  failedLayers: ReadonlySet<RenderSurface>
+) =>
+  (e.surface === "terminal" || e.surface === "desktop") &&
+  !failedLayers.has(e.surface)
+    ? $.ui.resolve(e)
+    : { ...$.ui.resolve(e), Client: null };
+
 /**
  * Asks for suggestions when Claude finishes an answer to the person, and when
  * they run `/whats-next`. The suggestions stay until the next turn starts, or
@@ -218,11 +240,21 @@ const readContent = async (
  *
  * A picked suggestion is inserted at the cursor, which keeps a draft that the
  * person has started.
+ *
+ * A click on a card comes as a `ui.message`, which names only the layer that was
+ * clicked. So the suggestion is looked up in the row that is there by then. Which
+ * apps get such a layer is decided by their name: in VS Code and on phones,
+ * Claude Code hands out a `Client` as well, but it draws an empty Box.
+ *
+ * A layer that failed would still cover the name and take its clicks. All layers
+ * run the same file, so an app where one failed gets none at all until the mod is
+ * loaded again. Claude Code draws the row again by itself after a `ui.fault`.
  */
 export const register: Register = (on, options) => {
   const { automatic: isAutomatic, suggestions: count } = readSettings(options);
   let isAttended = true;
   let request = new AbortController();
+  const failedLayers = new Set<RenderSurface>();
 
   const dropRequest = (why = "the conversation moved on") => {
     request.abort(why);
@@ -308,23 +340,36 @@ export const register: Register = (on, options) => {
         await clear($);
       },
       pick: async (text) => {
-        const { isFilled } = await $.prompt.fill({ mode: "insert", text });
-
-        if (isFilled) {
-          await clear($);
-        } else {
-          $.ui.toast("The prompt box didn't take that suggestion. Try again.");
-        }
+        await pick($, text);
       },
       toggle: async () => {
         await toggle($);
       },
     };
 
-    const parts = $.ui.resolve(e);
+    const parts = resolveParts($, e, failedLayers);
 
     return e.surface === "terminal"
       ? drawTerminalRow(parts, e.props, content, actions)
       : drawAppRow(parts, content, actions);
+  });
+
+  on("ui.fault", async (_$, e, next) => {
+    if (isClickLayer(e.element)) {
+      failedLayers.add(e.surface);
+    }
+
+    return await next(e);
+  });
+
+  on("ui.message", async ($, e, next) => {
+    const { suggestions } = await read($, shown);
+    const clicked = findClicked(suggestions, e.element);
+
+    if (clicked !== undefined) {
+      await pick($, clicked.prompt);
+    }
+
+    return await next(e);
   });
 };

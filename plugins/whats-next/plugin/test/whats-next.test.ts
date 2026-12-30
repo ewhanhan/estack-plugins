@@ -8,7 +8,7 @@ import type {
   TurnCompleteReason,
 } from "claude-code";
 import { describe, expect, mock, test } from "claude-code/testing";
-import type { Engine, MockClock } from "claude-code/testing";
+import type { Engine, MockClock, Mounted } from "claude-code/testing";
 
 import type { Suggestion } from "../types/index.d.ts";
 
@@ -290,13 +290,7 @@ const mountRow = async <Surface extends RenderSurface>(
   });
 };
 
-const show = async (
-  $: Engine,
-  surface: RenderSurface = "terminal",
-  props: RowProps = {}
-) => {
-  const ui = await mountRow($, surface, props);
-
+const readRow = (ui: Pick<Mounted, "drawn" | "find" | "findAll" | "press">) => {
   const readButtons = async () => await ui.findAll({ type: "Button" });
 
   const readNames = async () => {
@@ -358,6 +352,14 @@ const show = async (
       .filter((text) => !SMALL_BUTTONS.has(text));
   };
 
+  const readLayers = async () => {
+    const elements = await ui.findAll({});
+
+    return elements.filter(
+      ({ props: { position } }) => position === "absolute"
+    );
+  };
+
   const readLoading = async () => {
     const spinner = await ui.find({ key: "spinner", type: "Client" });
 
@@ -406,6 +408,7 @@ const show = async (
     readColors,
     readDimTexts,
     readHovers,
+    readLayers,
     readLoading,
     readNames,
     readPromptLimits,
@@ -413,6 +416,56 @@ const show = async (
     readTopToBottom,
     readWrap,
   };
+};
+
+const show = async (
+  $: Engine,
+  surface: RenderSurface = "terminal",
+  props: RowProps = {}
+) => readRow(await mountRow($, surface, props));
+
+const CARD_SIZE = { columns: 30, rows: 6 };
+const BELOW_NAME = { x: 9, y: 2 };
+
+const showWithMouse = async (
+  $: Engine,
+  surface: "desktop" | "terminal",
+  props: RowProps = {}
+) => {
+  const ui = await mountRow($, surface, props);
+  const row = readRow(ui);
+
+  const click = async (
+    name: string,
+    {
+      button = "left",
+      isWindowBehind = false,
+      pressAt = BELOW_NAME,
+      releaseAt = pressAt,
+    }: {
+      readonly button?: "left" | "right";
+      readonly isWindowBehind?: boolean;
+      readonly pressAt?: typeof BELOW_NAME;
+      readonly releaseAt?: typeof BELOW_NAME;
+    } = {}
+  ) => {
+    const names = await row.readNames();
+    const clients = await ui.findAll({ type: "Client" });
+    const layers = clients.filter(({ key }) => key !== "spinner");
+    const key = layers[names.indexOf(name)]?.key;
+
+    if (key === undefined) {
+      throw new Error(`Nothing over the card "${name}" takes a click.`);
+    }
+
+    await ui.setWindowFocused(!isWindowBehind);
+    await ui.resize({ ...CARD_SIZE, in: key });
+    await ui.pointer({ ...pressAt, button, in: key, type: "down" });
+    await ui.setWindowFocused(true);
+    await ui.pointer({ ...releaseAt, button, in: key, type: "up" });
+  };
+
+  return { ...row, click };
 };
 
 const answerOnce = async ($: Engine) => {
@@ -1350,6 +1403,159 @@ describe("picking a suggestion", () => {
 
     expect(world.draft).toBe("Run the tests in add.test.js.");
     expect(world.toasts).toHaveLength(1);
+  });
+});
+
+describe("a click on a card", () => {
+  for (const { layout, props, surface } of [
+    { layout: "cards", props: {}, surface: "desktop" },
+    { layout: "cards", props: {}, surface: "terminal" },
+    { layout: "a list", props: { columns: 55 }, surface: "terminal" },
+  ] as const) {
+    test(`puts its full prompt in the box and hides the row, also away from its name (${surface}, ${layout})`, async ($, on) => {
+      const { clock, world } = createWorld(on, { surfaces: [surface] });
+      await answerOnce($);
+      await clock.settle();
+      const { click, readNames } = await showWithMouse($, surface, props);
+      await click("Handle more numbers");
+
+      expect(world.draft).toBe(LIST);
+      expect(await readNames()).toEqual(NOTHING);
+    });
+  }
+
+  for (const { name, options } of [
+    { name: "with the right button", options: { button: "right" } },
+    {
+      name: "that is let go left of it",
+      options: { releaseAt: { ...BELOW_NAME, x: -1 } },
+    },
+    {
+      name: "that is let go right of it",
+      options: { releaseAt: { ...BELOW_NAME, x: CARD_SIZE.columns } },
+    },
+    {
+      name: "that is let go above it",
+      options: { releaseAt: { ...BELOW_NAME, y: -1 } },
+    },
+    {
+      name: "that is let go below it",
+      options: { releaseAt: { ...BELOW_NAME, y: CARD_SIZE.rows } },
+    },
+  ] as const) {
+    test(`picks nothing ${name}, and the next one still can`, async ($, on) => {
+      const { clock, world } = createWorld(on);
+      await answerOnce($);
+      await clock.settle();
+      const { click, readNames } = await showWithMouse($, "terminal");
+      await click("Handle more numbers", options);
+
+      expect(world.draft).toBe("");
+      expect(await readNames()).toEqual(NAMES);
+
+      await click("Handle more numbers");
+
+      expect(world.draft).toBe(LIST);
+    });
+  }
+
+  for (const { edge, pressAt } of [
+    { edge: "right", pressAt: { ...BELOW_NAME, x: CARD_SIZE.columns } },
+    { edge: "bottom", pressAt: { ...BELOW_NAME, y: CARD_SIZE.rows } },
+  ]) {
+    test(`counts at the ${edge} edge, where a cell that is only partly there is not in the size`, async ($, on) => {
+      const { clock, world } = createWorld(on, { surfaces: ["desktop"] });
+      await answerOnce($);
+      await clock.settle();
+      const { click } = await showWithMouse($, "desktop");
+      await click("Handle more numbers", { pressAt });
+
+      expect(world.draft).toBe(LIST);
+    });
+  }
+
+  test("counts also when it brings the window to the front", async ($, on) => {
+    const { clock, world } = createWorld(on);
+    await answerOnce($);
+    await clock.settle();
+    const { click } = await showWithMouse($, "terminal");
+    await click("Handle more numbers", { isWindowBehind: true });
+
+    expect(world.draft).toBe(LIST);
+  });
+
+  test("picks an old suggestion while new ones are asked for", async ($, on) => {
+    const { clock, world } = createWorld(on);
+    await answerOnce($);
+    await clock.settle();
+    world.modelDelaySeconds = 5;
+    void startNext($);
+    await clock.settle();
+    const { click, readLoading } = await showWithMouse($, "terminal");
+
+    expect(await readLoading()).toContain(LOADING);
+
+    await click("Handle more numbers");
+
+    expect(world.draft).toBe(LIST);
+  });
+
+  for (const surface of ["terminal", "desktop"] as const) {
+    test(`lands on a layer over each card, but on none once only the names are left (${surface})`, async ($, on) => {
+      const { clock } = createWorld(on, { surfaces: [surface] });
+      await answerOnce($);
+      await clock.settle();
+      const { press, readLayers } = await show($, surface);
+
+      expect(await readLayers()).toHaveLength(NAMES.length);
+
+      await press("Less");
+
+      expect(await readLayers()).toEqual([]);
+    });
+  }
+
+  for (const surface of ["vscode", "mobile"] as const) {
+    test(`has no layer to land on where Claude Code can't run one (${surface})`, async ($, on) => {
+      const { clock } = createWorld(on, { surfaces: [surface] });
+      await answerOnce($);
+      await clock.settle();
+      const { readLayers, readPrompts } = await show($, surface);
+
+      expect(await readPrompts()).toHaveLength(2);
+      expect(await readLayers()).toEqual([]);
+    });
+  }
+
+  test("says so once when the box is not available, and the cards stay", async ($, on) => {
+    const { clock, world } = createWorld(on, {
+      isBoxOpen: false,
+      surfaces: ["desktop"],
+    });
+
+    await answerOnce($);
+    await clock.settle();
+    const { click, readNames, readPrompts } = await showWithMouse($, "desktop");
+    await click("Handle more numbers");
+
+    expect(world.toasts).toHaveLength(1);
+    expect(await readNames()).toEqual(NAMES);
+    expect(await readPrompts()).toEqual([RUN.prompt, LIST]);
+  });
+
+  test("picks the suggestion that is shown now, after new ones replaced the old ones", async ($, on) => {
+    const { clock, world } = createWorld(on, { surfaces: ["desktop"] });
+    await answerOnce($);
+    await clock.settle();
+    const { click, readNames } = await showWithMouse($, "desktop");
+    world.modelReply = replyWith(RUN, PUSH);
+    await runNext($, clock);
+
+    expect(await readNames()).toEqual(["Run the tests", "Push it"]);
+
+    await click("Push it");
+
+    expect(world.draft).toBe("Push the branch.");
   });
 });
 

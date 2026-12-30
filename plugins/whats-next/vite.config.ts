@@ -16,7 +16,7 @@ export default defineConfig({
       neverBundle: ["claude-code"],
     },
     dts: false,
-    entry: ["src/register.tsx", "src/spinner.tsx"],
+    entry: ["src/register.tsx", "src/click-layer.tsx", "src/spinner.tsx"],
     outDir: "plugin/hooks",
     outExtensions: () => ({ js: ".js" }),
     platform: "neutral",
