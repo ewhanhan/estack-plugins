@@ -838,6 +838,168 @@ describe("a small pane", () => {
   });
 });
 
+describe("the apps", () => {
+  test("write the name of a file before its folder, which they may cut", async ($, on) => {
+    const world = createWorld(on);
+    await startCall($, world, "edit", EDIT, { sends: EDITED });
+    const { findPath, pressCall } = await mountPane($, { surface: "desktop" });
+
+    expect(await findPath("total.ts  src/cart/")).toMatchObject({
+      wrap: "truncate-end",
+    });
+
+    await pressCall("edit");
+
+    expect(await findPath("src/cart/total.ts")).toMatchObject({ wrap: "wrap" });
+  });
+
+  test("write a folder that a call is about as it is", async ($, on) => {
+    const world = createWorld(on);
+    await startCall(
+      $,
+      world,
+      "folder",
+      { file_path: `${ROOT}/src/cart/`, tool: "Read" },
+      { sends: succeed({}) }
+    );
+    const { readTexts } = await mountPane($, { surface: "desktop" });
+
+    expect(await readTexts()).toContain("src/cart/");
+  });
+
+  test("color the edge only of a call that needs attention", async ($, on) => {
+    const world = createWorld(on);
+    await startCall($, world, "edit", EDIT, { sends: EDITED });
+    await startCall($, world, "test", TEST, { sends: TEST_FAILED });
+    const { listEdges } = await mountPane($, { surface: "desktop" });
+
+    expect(await listEdges()).toEqual(["promptBorder", "error"]);
+  });
+
+  test("put what a call is about on a line of its own in a narrow pane", async ($, on) => {
+    const world = createWorld(on);
+    await startCall($, world, "edit", EDIT, { sends: EDITED });
+
+    const { readTexts, resize } = await mountPane($, {
+      columns: 50,
+      surface: "desktop",
+    });
+
+    const readCall = async () => {
+      const texts = await readTexts();
+
+      return texts.filter((text) =>
+        /^(?:Edit|total\.ts .*|\+1 −1)$/u.test(text)
+      );
+    };
+
+    expect(await readCall()).toEqual(["Edit", "total.ts  src/cart/", "+1 −1"]);
+
+    await resize({ columns: 49 });
+
+    expect(await readCall()).toEqual(["Edit", "+1 −1", "total.ts  src/cart/"]);
+  });
+
+  test("get each call as one line of text too", async ($, on) => {
+    const world = createWorld(on);
+    await startCall($, world, "edit", EDIT, { sends: EDITED });
+    await startCall($, world, "test", TEST, { sends: TEST_FAILED });
+
+    const labels = await Promise.all(
+      (["desktop", "vscode", "mobile"] as const).map(async (surface) => {
+        const { find } = await mountPane($, { surface });
+        const edited = await find({ key: "call-edit" });
+        const failed = await find({ key: "call-test" });
+
+        return [edited?.props["label"], failed?.props["label"]];
+      })
+    );
+
+    expect(new Set(labels.flat())).toEqual(
+      new Set([
+        "✓ Edit src/cart/total.ts +1 −1",
+        "✗ Bash npm test exit 1 AssertionError: expected 90, received 110",
+      ])
+    );
+  });
+
+  test("draw what a command printed as code, to copy it", async ($, on) => {
+    const world = createWorld(on);
+    const shown = "diff --git a/a.ts b/a.ts\n@@ -1 +1 @@\n-one\n+two";
+    await startCall($, world, "test", TEST, { sends: TEST_FAILED });
+    await startCall(
+      $,
+      world,
+      "diff",
+      { command: "git diff", tool: "Bash" },
+      {
+        sends: succeed({ interrupted: false, stderr: "", stdout: shown }),
+      }
+    );
+    const { listCode, pressCall } = await mountPane($, { surface: "desktop" });
+    await pressCall("test");
+
+    expect(await listCode()).toEqual([
+      { language: "bash", source: "npm test" },
+      {
+        language: "log",
+        source: expect.stringContaining("AssertionError"),
+      },
+    ]);
+
+    await pressCall("diff");
+
+    expect(await listCode()).toEqual([
+      { language: "bash", source: "git diff" },
+      { language: "diff", source: shown },
+    ]);
+  });
+
+  test("lead from an expanded call to its subagent", async ($, on) => {
+    const world = createWorld(on);
+    world.tasks.set("a", "Fix the cart total");
+    await startCall(
+      $,
+      world,
+      "edit",
+      { ...EDIT, agentId: "a" },
+      { sends: EDITED }
+    );
+
+    const { pressCall, pressReveal, readReveal } = await mountPane($, {
+      surface: "desktop",
+    });
+
+    await pressCall("edit");
+
+    expect(await readReveal()).toBe("Open subagent →");
+
+    await pressReveal(world);
+
+    expect(world.viewedId).toBe("a");
+  });
+
+  test(
+    "draw an edge only around an expanded row",
+    { options: { layout: "rows" } },
+    async ($, on) => {
+      const world = createWorld(on);
+      await startCall($, world, "edit", EDIT, { sends: EDITED });
+      await startCall($, world, "test", TEST, { sends: TEST_FAILED });
+
+      const { listEdges, pressCall } = await mountPane($, {
+        surface: "desktop",
+      });
+
+      expect(await listEdges()).toEqual([]);
+
+      await pressCall("test");
+
+      expect(await listEdges()).toEqual(["error"]);
+    }
+  );
+});
+
 describe("the pane", () => {
   test("lists only the calls that the filter lets through", async ($, on) => {
     const world = createWorld(on);

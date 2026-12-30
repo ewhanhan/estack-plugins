@@ -1,6 +1,7 @@
 import { read, update } from "claude-code";
 import type { On } from "claude-code";
 
+import { AppTimeline } from "./app-pane.tsx";
 import { stopOrphans } from "./calls.ts";
 import { explainCall } from "./explain.ts";
 import { findFlight } from "./flights.ts";
@@ -22,8 +23,9 @@ export type TimelineOptions = {
  * reads the list and not the calls themselves, so it doesn't matter to it how they
  * are recorded.
  *
- * The apps draw a frame around the pane, and so does the terminal when the pane is
- * above the prompt. Beside the conversation it has none, so there it gets one here.
+ * The apps have a way to draw it of their own, and a frame around the pane. So does the
+ * terminal when the pane is above the prompt. Beside the conversation it has none, so
+ * there it gets one here.
  *
  * While a call runs, each drawing plans the next one a second later, for its duration
  * and, when it is expanded, for its output. So that ends by itself when the pane
@@ -67,8 +69,8 @@ export const drawTimeline = (on: On, { layout, place }: TimelineOptions) => {
             id: opened.id,
           };
 
-    const hasFrame = e.surface !== "terminal" || placement === "inline";
-    const Content = hasFrame ? Timeline : FramedTimeline;
+    const TerminalTimeline = placement === "inline" ? Timeline : FramedTimeline;
+    const Content = e.surface === "terminal" ? TerminalTimeline : AppTimeline;
 
     return (
       <Content

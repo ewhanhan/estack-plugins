@@ -1,10 +1,21 @@
-import type { Elements } from "claude-code";
+import type { Elements, RenderElement } from "claude-code";
 
 import type { Filter } from "../plugin/types/index.d.ts";
 import { FILTERS } from "./calls.ts";
-import { measureGrid } from "./grid.ts";
+import { measureExpanded, measureGrid } from "./grid.ts";
 import { fitLayout } from "./layout.ts";
-import { CARD_ROWS, EDGE_COLUMNS, INDENT_COLUMNS } from "./pane-call.tsx";
+import type { Layout } from "./layout.ts";
+import type { DetailParts } from "./pane-blocks.tsx";
+import {
+  CALLER_INDENT_COLUMNS,
+  CallCard,
+  CallRow,
+  CARD_ROWS,
+  EDGE_COLUMNS,
+  ExpandedCall,
+  INDENT_COLUMNS,
+} from "./pane-call.tsx";
+import type { CallProps } from "./pane-call.tsx";
 import { CALLER_ROWS } from "./pane-caller.tsx";
 import { Header } from "./pane-header.tsx";
 import { CallList } from "./pane-list.tsx";
@@ -15,22 +26,27 @@ const HEADER_ROWS = 2;
 const MORE_ROWS = 1;
 const SCROLLBAR_COLUMNS = 1;
 
-type TimelineProps = Pick<
+const COLLAPSED_CALLS: Readonly<
+  Record<Layout, (props: CallProps) => RenderElement>
+> = { cards: CallCard, rows: CallRow };
+
+export type TimelineProps = Pick<
   CallListProps,
-  "calls" | "expanded" | "now" | "onReveal" | "onToggle"
+  "calls" | "expanded" | "onReveal" | "onToggle"
 > & {
   readonly columns: number;
   readonly filter: Filter;
-  /** The layout that the person chose. A low pane shows rows all the same. */
-  readonly layout: CallListProps["layout"];
+  /** The layout that the person chose. A low terminal pane shows rows all the same. */
+  readonly layout: Layout;
+  readonly now: number;
   readonly onFilter: (filter: Filter) => Promise<void>;
-  readonly parts: CallListProps["parts"] & Pick<Elements["terminal"], "Select">;
+  readonly parts: DetailParts & Pick<Elements["terminal"], "Button" | "Select">;
   readonly rows: number;
 };
 
 /**
- * All that the pane shows: the filter and the totals, which stay in place, above the
- * calls, which scroll.
+ * All that the pane shows in a terminal: the filter and the totals, which stay in place,
+ * above the calls, which scroll.
  */
 export const Timeline = ({
   calls,
@@ -57,6 +73,8 @@ export const Timeline = ({
     listRows: rows - HEADER_ROWS - MORE_ROWS,
   });
 
+  const CollapsedCall = COLLAPSED_CALLS[shownLayout];
+
   return (
     <Box flexDirection="column" width={columns}>
       <Box paddingLeft={INDENT_COLUMNS}>
@@ -82,11 +100,28 @@ export const Timeline = ({
           </Box>
         ) : (
           <CallList
+            callerIndent={CALLER_INDENT_COLUMNS}
             calls={shown}
+            drawCall={({ details, ...listed }) =>
+              details === null ? (
+                <CollapsedCall
+                  {...listed}
+                  grid={grid}
+                  now={now}
+                  parts={parts}
+                />
+              ) : (
+                <ExpandedCall
+                  {...listed}
+                  {...details}
+                  grid={measureExpanded(listed.call, grid, now)}
+                  now={now}
+                  parts={parts}
+                />
+              )
+            }
             expanded={expanded}
-            grid={grid}
-            layout={shownLayout}
-            now={now}
+            gap={0}
             onReveal={onReveal}
             onToggle={onToggle}
             parts={parts}

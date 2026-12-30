@@ -1,4 +1,7 @@
-/** What a call is about. A path keeps its end when it is cut, a text its start. */
+/**
+ * What a call is about. When it is cut, a path keeps the name of the file, and a text
+ * its start.
+ */
 export type Subject = {
   readonly kind: "path" | "text";
   readonly text: string;

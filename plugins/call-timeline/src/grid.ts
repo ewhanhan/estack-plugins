@@ -48,8 +48,11 @@ export const keepFitting = (widths: readonly number[], room: number) => {
   });
 };
 
-const findWidest = (calls: readonly Call[], read: (call: Call) => number) =>
-  Math.max(0, ...calls.map((call) => read(call)));
+/** The most that is read from any of the calls, or 0 when there are none. */
+export const findWidest = (
+  calls: readonly Call[],
+  read: (call: Call) => number
+) => Math.max(0, ...calls.map((call) => read(call)));
 
 type Room = {
   readonly longestMs: number;

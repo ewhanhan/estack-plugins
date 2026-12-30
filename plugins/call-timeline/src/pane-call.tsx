@@ -34,21 +34,26 @@ type CallButtonProps = {
   /** Whether the keyboard starts here when the person goes to the pane. */
   readonly hasAutoFocus: boolean;
   readonly isExpanded: boolean;
+  /** What to call it where its children aren't drawn. Otherwise that is their text. */
+  readonly label?: string;
   readonly onToggle: () => Promise<void>;
   readonly parts: Pick<Parts, "Button">;
 };
 
-const CallButton = ({
+/** What expands a call when it is pressed, or collapses it. */
+export const CallButton = ({
   call,
   children,
   hasAutoFocus,
   isExpanded,
+  label,
   onToggle,
   parts: { Button },
 }: CallButtonProps) => (
   <Button
     key={callKey(call.id, isExpanded)}
     {...(hasAutoFocus && { autoFocus: true })}
+    {...(label !== undefined && { label })}
     onPress={onToggle}
     plain
   >
@@ -142,7 +147,8 @@ type ExpandedCallProps = Pick<
   readonly parts: DetailParts & Parts;
 };
 
-const REVEAL_LABELS: Readonly<Record<Destination, string>> = {
+/** What the button of an expanded call says, by where it leads. */
+export const REVEAL_LABELS: Readonly<Record<Destination, string>> = {
   call: "Show in conversation →",
   main: "← Back to Claude",
   start: "Show where it started →",

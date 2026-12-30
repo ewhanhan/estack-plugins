@@ -27,15 +27,19 @@ claude --plugin-dir plugin
 | `src/timeline.tsx` | Draws the pane, and handles what you do in it |
 | `src/explain.ts` | Finds what an expanded call shows |
 | `src/settings.ts` | Reads what people set in `/config`, and changes it for `/timeline` |
-| `src/pane.tsx` | Draws the frame, the header and the list, and picks cards or rows |
+| `src/pane.tsx` | Draws the frame, the header and the list in a terminal, and picks cards or rows |
 | `src/pane-header.tsx` | Draws the filter and the totals |
 | `src/pane-list.tsx` | Draws the calls, and says who made them |
 | `src/pane-caller.tsx` | Draws the line with the subagent's task |
-| `src/pane-call.tsx` | Draws a call: as a card, as a row, and expanded |
-| `src/pane-summary.tsx` | Draws the line that tells what a call is about |
+| `src/pane-call.tsx` | Draws a call in a terminal: as a card, as a row, and expanded |
+| `src/pane-summary.tsx` | Draws the line that tells what a call is about in a terminal |
 | `src/pane-blocks.tsx` | Draws what an expanded call shows |
 | `src/pane-keys.ts` | Names the parts of the pane that the focus and the scrolling go to |
-| `src/grid.ts` | Decides which columns fit, and how wide they are |
+| `src/grid.ts` | Decides which columns fit in a terminal, and how wide they are |
+| `src/app-pane.tsx` | Draws the header and the list in the apps |
+| `src/app-call.tsx` | Draws a call in the apps: as a card, as a row, and expanded |
+| `src/app-summary.tsx` | Draws the lines that tell what a call is about in the apps |
+| `src/app-grid.ts` | Decides how each call uses the width of the pane in the apps |
 | `src/marks.ts` | Holds the icon and the color of each phase of a call |
 | `src/layout.ts` | Names the layouts, and says when cards don't fit |
 | `src/tools.ts` | Says for each tool what its calls are about and what they show |
@@ -76,9 +80,10 @@ A tool that the mod doesn't know shows its input and its answer. To show more fo
 ## Add a layout
 
 1. Add its name to `LAYOUTS` in `src/layout.ts`, and to the options of `layout` in `plugin/.claude-plugin/plugin.json`. Describe it there too.
-2. Write the component that draws a call in it in `src/pane-call.tsx`, and add it to `COLLAPSED_CALLS` in `src/pane-list.tsx`.
-3. If a call takes fewer lines in it than in a card, change `fitLayout` in `src/layout.ts`. That shows rows when the pane is too low for two cards.
-4. Describe it in `README.md`, where the other layouts are.
+2. For terminals, write the component that draws a call in it in `src/pane-call.tsx`, and add it to `COLLAPSED_CALLS` in `src/pane.tsx`.
+3. For the apps, add its spacing and its box to `APP_LAYOUTS` in `src/app-call.tsx`.
+4. If a call takes fewer lines in it than in a card, change `fitLayout` in `src/layout.ts`. In a terminal, that shows rows when the pane is too low for two cards.
+5. Describe it in `README.md`, where the other layouts are.
 
 ## Change the icon
 

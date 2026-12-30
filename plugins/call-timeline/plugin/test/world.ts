@@ -401,6 +401,11 @@ export const mountPane = async (
 
       return texts.find(({ text }) => text === path)?.props;
     },
+    listCode: async () => {
+      const blocks = await pane.findAll({ type: "Code" });
+
+      return blocks.map(({ props }) => props);
+    },
     listEdges: async () => {
       const boxes = await pane.findAll({ type: "Box" });
 
