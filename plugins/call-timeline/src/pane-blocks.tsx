@@ -4,11 +4,13 @@ import type { Block } from "./blocks.ts";
 
 export type DetailParts = Pick<
   Elements["terminal"],
-  "Box" | "Code" | "Image" | "Markdown" | "Text"
+  "Box" | "Code" | "Image" | "Link" | "Markdown" | "Text"
 >;
 
 const CELL_PIXELS = { height: 16, width: 8 };
 const MAX_IMAGE_ROWS = 20;
+const NO_BREAK_SPACE = "\u00A0";
+const OPEN_LABEL = `Open${NO_BREAK_SPACE}picture`;
 
 /**
  * Fits a picture in a room that many columns wide, and keeps its shape. It is
@@ -41,7 +43,7 @@ type DetailProps = {
 export const Detail = ({
   block,
   columns,
-  parts: { Box, Code, Image, Markdown, Text },
+  parts: { Box, Code, Image, Link, Markdown, Text },
 }: DetailProps) => {
   switch (block.kind) {
     case "code": {
@@ -55,14 +57,26 @@ export const Detail = ({
     }
 
     case "image": {
+      const { caption, drawing, href } = block;
+
       return (
         <Box flexDirection="column">
-          <Image
-            {...fitImage(block, columns)}
-            alt={block.alt}
-            source={{ png: block.png }}
-          />
-          <Text dimColor>{block.facts}</Text>
+          {drawing === null ? null : (
+            <Image
+              {...fitImage(drawing, columns)}
+              alt={drawing.alt}
+              source={{ png: drawing.png }}
+            />
+          )}
+          <Text>
+            <Text dimColor>{caption}</Text>
+            {href === null ? null : <Text dimColor> · </Text>}
+            {href === null ? null : (
+              <Link href={href}>
+                <Text color="suggestion">{OPEN_LABEL}</Text>
+              </Link>
+            )}
+          </Text>
         </Box>
       );
     }

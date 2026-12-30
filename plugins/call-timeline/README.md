@@ -30,6 +30,8 @@ Click a call to see what it did, such as the diff of an edit or the output of a 
 - **Esc** goes back to the prompt box.
 - **Ctrl+X**, then **X** closes the timeline.
 
+Below a picture is a link that opens the file. Your terminal decides how to click it. In kitty and WezTerm, hold **Shift**. In Ghostty, hold **Cmd+Shift**, or **Ctrl+Shift** on Linux.
+
 The timeline stays at the newest call. If you scroll up, go to an older call, or expand one, it stays there until you go back to the end.
 
 When subagents work, a line such as `↳ Fix the cart total` says whose calls are below it.

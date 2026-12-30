@@ -1,5 +1,14 @@
 import { count, toLines, toPlain } from "./text.ts";
 
+/** A picture that some terminals draw. */
+export type Drawing = {
+  /** What stands in its place in the others. */
+  readonly alt: string;
+  readonly height: number;
+  readonly png: string;
+  readonly width: number;
+};
+
 /**
  * A part of an expanded call. To show something in a new way, add a kind here,
  * and the type checker points to the one place that draws them.
@@ -16,14 +25,13 @@ export type Block =
     }
   | { readonly kind: "diff"; readonly path: string; readonly source: string }
   | {
-      /** What stands in its place where it can't be drawn. */
-      readonly alt: string;
-      /** What is written below it, drawn or not, so it doesn't repeat `alt`. */
-      readonly facts: string;
-      readonly height: number;
+      /** What is written below it. It doesn't repeat the `alt` of the drawing. */
+      readonly caption: string;
+      /** Null when no terminal can draw it. */
+      readonly drawing: Drawing | null;
+      /** The address of its file. Null when a link can't have it. */
+      readonly href: string | null;
       readonly kind: "image";
-      readonly png: string;
-      readonly width: number;
     }
   | { readonly kind: "note"; readonly text: string }
   | { readonly kind: "output"; readonly text: string }

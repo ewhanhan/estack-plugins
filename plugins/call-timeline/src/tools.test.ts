@@ -95,7 +95,12 @@ describe(findTool, () => {
     const use = createUse({ file_path: "/a/b.jpg" }, { file, type: "image" });
 
     expect(findTool("Read").explain(use)).toStrictEqual([
-      { kind: "note", text: "b.jpg · 1280×720 · 2 KB" },
+      {
+        caption: "b.jpg · 1280×720 · 2 KB",
+        drawing: null,
+        href: "file:///a/b.jpg",
+        kind: "image",
+      },
     ]);
   });
 

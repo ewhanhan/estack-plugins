@@ -33,6 +33,16 @@ const SCREENSHOT = `${ROOT}/wide.png`;
 
 const READ_SCREENSHOT: Input = { file_path: SCREENSHOT, tool: "Read" };
 
+const AS_PNG = succeed({
+  file: {
+    base64: PICTURE,
+    dimensions: { originalHeight: 720, originalWidth: 1280 },
+    originalSize: 86_016,
+    type: "image/png",
+  },
+  type: "image",
+});
+
 const AS_JPEG = succeed({
   file: {
     base64: "/9j/",
@@ -261,23 +271,34 @@ describe("an expanded call", () => {
       tool: "Read",
     };
 
-    const sends = succeed({
-      file: {
-        base64: PICTURE,
-        dimensions: { originalHeight: 720, originalWidth: 1280 },
-        originalSize: 86_016,
-        type: "image/png",
-      },
-      type: "image",
-    });
-
-    await startCall($, world, "read", input, { sends });
+    await startCall($, world, "read", input, { sends: AS_PNG });
     const { find, pressCall, readTexts } = await mountPane($);
     await pressCall("read");
     const image = await find({ type: "Image" });
 
     expect(image?.props["alt"]).toBe("checkout.png");
     expect(await readTexts()).toContain("1280×720 · 84 KB");
+  });
+
+  test("links to a picture, drawn or not", async ($, on) => {
+    const world = createWorld(on);
+    const path = `${ROOT}/Screenshot at 4.22\u202FPM.png`;
+    const input: Input = { file_path: path, tool: "Read" };
+    await startCall($, world, "drawn", input, { sends: AS_PNG });
+    await startCall($, world, "described", input, { sends: AS_JPEG });
+    const { find, pressCall } = await mountPane($);
+    const href = "file:///shop/Screenshot%20at%204.22%E2%80%AFPM.png";
+    await pressCall("drawn");
+    const belowDrawn = await find({ type: "Link" });
+
+    expect(await find({ type: "Image" })).toBeDefined();
+    expect(belowDrawn?.props["href"]).toBe(href);
+
+    await pressCall("described");
+    const belowDescribed = await find({ type: "Link" });
+
+    expect(await find({ type: "Image" })).toBeUndefined();
+    expect(belowDescribed?.props["href"]).toBe(href);
   });
 
   test("draws the PNG file when Claude got it as a JPEG", async ($, on) => {

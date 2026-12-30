@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { Subject } from "../plugin/types/index.d.ts";
 import { code, diff, note, output, prose } from "./blocks.ts";
 import type { Block } from "./blocks.ts";
+import { toFileUrl } from "./file-url.ts";
 import { count, toLines, toOneLine } from "./text.ts";
 import { anyTool, defineTool } from "./tool.ts";
 import type { Tool } from "./tool.ts";
@@ -18,9 +19,9 @@ const MAX_DRAWN_PNG_LENGTH = Math.floor((MAX_PNG_BYTES * 4) / 3);
 const toPath = (text: string) => ({ kind: "path", text }) satisfies Subject;
 const toText = (text: string) => ({ kind: "text", text }) satisfies Subject;
 
-const lineSchema = z
-  .string()
-  .transform((text) => toOneLine(text, MAX_PATH_LENGTH));
+const toLine = (text: string) => toOneLine(text, MAX_PATH_LENGTH);
+
+const lineSchema = z.string().transform(toLine);
 
 const hunksSchema = z.array(
   z.object({
@@ -52,7 +53,7 @@ const explainImage = (
   { base64, dimensions, originalSize }: z.infer<typeof imageSchema>,
   path: string
 ) => {
-  const name = path.slice(path.lastIndexOf("/") + 1);
+  const name = toLine(path.slice(path.lastIndexOf("/") + 1));
 
   const facts = [
     ...(dimensions === undefined
@@ -61,22 +62,28 @@ const explainImage = (
     `${Math.ceil(originalSize / 1024)} KB`,
   ].join(" · ");
 
-  return dimensions === undefined ||
+  const drawing =
+    dimensions === undefined ||
     !base64.startsWith(PNG_HEADER) ||
     base64.length > MAX_DRAWN_PNG_LENGTH
-    ? note(`${name} · ${facts}`)
-    : ({
-        facts,
-        alt: name,
-        height: dimensions.originalHeight,
-        kind: "image",
-        png: base64,
-        width: dimensions.originalWidth,
-      } satisfies Block);
+      ? null
+      : {
+          alt: name,
+          height: dimensions.originalHeight,
+          png: base64,
+          width: dimensions.originalWidth,
+        };
+
+  return {
+    drawing,
+    caption: drawing === null ? `${name} · ${facts}` : facts,
+    href: toFileUrl(path),
+    kind: "image",
+  } satisfies Block;
 };
 
 const read = defineTool({
-  input: z.object({ file_path: lineSchema }),
+  input: z.object({ file_path: z.string() }),
   result: z.discriminatedUnion("type", [
     z.object({
       file: z.object({ content: z.string(), startLine: z.number() }),
@@ -84,7 +91,7 @@ const read = defineTool({
     }),
     z.object({ file: imageSchema, type: z.literal("image") }),
   ]),
-  subject: (input) => toPath(input.file_path),
+  subject: (input) => toPath(toLine(input.file_path)),
   note: (result) =>
     result.type === "text"
       ? count(toLines(result.file.content).length, "line")
@@ -93,7 +100,7 @@ const read = defineTool({
   answered: (result, input) =>
     result.type === "text"
       ? code(result.file.content, {
-          path: input.file_path,
+          path: toLine(input.file_path),
           startLine: result.file.startLine,
         })
       : [explainImage(result.file, input.file_path)],
@@ -237,7 +244,8 @@ const TOOLS: ReadonlyMap<string, Tool> = new Map([
  * Paths, addresses and searches are read as one line without terminal codes, because a
  * single control character keeps the whole pane from being drawn.
  *
- * Terminals draw only PNG, so `Read` describes other pictures in words. It looks
+ * Terminals draw only PNG, so `Read` describes other pictures in words. Every picture
+ * has a link to its file, which needs the path as it came. It looks
  * at the picture itself, because one bad picture keeps the whole pane from being
  * drawn. `Write` shows a new file whole, because it has no changes. An `Agent` in
  * the background has no report to show: that comes later, in the conversation.
