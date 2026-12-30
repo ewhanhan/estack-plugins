@@ -1,4 +1,4 @@
-import type { TextProps } from "claude-code";
+import type { RenderPropsOf, TextProps } from "claude-code";
 
 import type { Row, Suggestion } from "../plugin/types/index.d.ts";
 import {
@@ -16,10 +16,7 @@ import {
 import type { Actions, Parts } from "./row-parts.ts";
 
 /** The room for the row, in columns and rows of the terminal. */
-type Room = {
-  readonly bodyColumns: number;
-  readonly maxRows: number;
-};
+type Room = Pick<RenderPropsOf["AbovePrompt"], "bodyColumns" | "maxRows">;
 
 type Layout = "names" | "cards" | "list";
 

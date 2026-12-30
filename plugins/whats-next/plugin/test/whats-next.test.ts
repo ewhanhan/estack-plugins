@@ -1,4 +1,5 @@
 import type {
+  Args,
   ModelCompleteInput,
   On,
   PluginState,
@@ -85,7 +86,7 @@ type World = {
   isBoxOpen: boolean;
   isResumed: boolean;
   keptRow: PluginState["whats-next"]["row"] | null;
-  readonly logs: { readonly text: string; readonly to: string }[];
+  readonly logs: Args<"ui.log">[];
   modelDelaySeconds: number;
   modelFailure: typeof CUT_OFF | typeof OVERLOADED | null;
   modelRefusal: string | null;

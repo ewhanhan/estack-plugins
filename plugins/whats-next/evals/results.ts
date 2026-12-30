@@ -6,6 +6,7 @@ import type { Suggestion } from "../plugin/types/index.d.ts";
 import type { Count } from "../src/suggestions.ts";
 import type { Rating } from "./judge.ts";
 import type { Reply } from "./mod/hooks/register.ts";
+import type { Turn } from "./play.ts";
 
 const FOLDER = fileURLToPath(new URL("results", import.meta.url));
 
@@ -22,22 +23,20 @@ export type Position = {
  * person sent `next`, or null when `next` is. A turn that is left out isn't in the
  * tables. In any other, `suggestions` is null when the reply couldn't be read.
  */
-export type TurnResult = Position & {
-  readonly answers: readonly {
-    readonly reply: Reply;
-    readonly suggestions: readonly Suggestion[] | null;
-  }[];
-  readonly isClosing: boolean;
-  readonly isLeftOut: boolean;
-  readonly next: string | null;
-  readonly talk: string;
-  readonly verdicts: readonly {
-    readonly isReversed: boolean;
-    readonly judge: string;
-    readonly matches: readonly boolean[] | null;
-    readonly ratings: readonly Rating[];
-  }[];
-};
+export type TurnResult = Position &
+  Readonly<Pick<Turn, "isClosing" | "next" | "talk">> & {
+    readonly answers: readonly {
+      readonly reply: Reply;
+      readonly suggestions: readonly Suggestion[] | null;
+    }[];
+    readonly isLeftOut: boolean;
+    readonly verdicts: readonly {
+      readonly isReversed: boolean;
+      readonly judge: string;
+      readonly matches: readonly boolean[] | null;
+      readonly ratings: readonly Rating[];
+    }[];
+  };
 
 /** `message` is null when the whole conversation is left out. */
 export type LeftOut = Omit<Position, "message"> & {
