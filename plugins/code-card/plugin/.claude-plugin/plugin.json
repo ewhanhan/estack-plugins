@@ -15,6 +15,12 @@
   },
   "types": "./types/index.d.ts",
   "userConfig": {
+    "enabled": {
+      "type": "boolean",
+      "title": "Copy buttons",
+      "description": "Put copy buttons on code blocks. Turn this off to see the blocks as Claude Code draws them.",
+      "default": true
+    },
     "showLabels": {
       "type": "boolean",
       "title": "Button labels",

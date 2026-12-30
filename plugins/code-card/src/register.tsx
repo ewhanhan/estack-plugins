@@ -23,7 +23,11 @@ type Action = {
  * but the state stays. So the start of a session clears it.
  */
 export const register: Register = (on, options) => {
-  const { showLabels } = readSettings(options);
+  const { isEnabled, showLabels } = readSettings(options);
+
+  if (!isEnabled) {
+    return;
+  }
 
   on("session.start", async ($, e, next) => {
     await clearCopied($);

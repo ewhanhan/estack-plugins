@@ -25,7 +25,10 @@ To update the mod, run `claude plugin update code-card@ewhanhan-code-card`. To r
 
 Click a **⧉** button. The one at the top of a card copies the whole block, and the one beside a command copies that command. It turns into **✓** when the text is on your clipboard.
 
-To write `copy`, `copy all` and `copied` beside the icons, run `/config` and turn on **Button labels**.
+To change how the mod works, run `/config`:
+
+- **Copy buttons** turns the mod off and on.
+- **Button labels** writes `copy`, `copy all` and `copied` beside the icons.
 
 You get the code as Claude wrote it, without the frame. A line that wraps on the screen doesn't wrap in what you copy.
 

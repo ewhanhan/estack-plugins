@@ -78,6 +78,18 @@ describe("a block", () => {
   });
 });
 
+test(
+  "with the mod's setting off, every block is left to Claude Code",
+  { options: { enabled: false } },
+  async ($, on) => {
+    createWorld(on);
+    const ui = await draw($, { language: "bash", source: COMMANDS });
+
+    expect(await ui.find({ key: "copy" })).toBeUndefined();
+    expect(await ui.find({ key: "card" })).toBeUndefined();
+  }
+);
+
 describe("a block with several commands", () => {
   test("has a button for each command, and one for all", async ($, on) => {
     const { copies } = createWorld(on);
