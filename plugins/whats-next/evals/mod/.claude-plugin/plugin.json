@@ -1,0 +1,5 @@
+{
+  "name": "next-prompts-eval",
+  "version": "0.0.0",
+  "description": "Asks for suggestions after each turn of a test conversation."
+}

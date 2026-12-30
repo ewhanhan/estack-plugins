@@ -1,0 +1,26 @@
+{
+  "name": "next-prompts",
+  "displayName": "Next prompts",
+  "version": "0.1.0",
+  "description": "Suggests what to ask next, as buttons above the prompt box.",
+  "author": {
+    "name": "ewhanhan",
+    "url": "https://github.com/ewhanhan"
+  },
+  "homepage": "https://github.com/ewhanhan/claude-next-prompts#readme",
+  "repository": "https://github.com/ewhanhan/claude-next-prompts",
+  "license": "MIT",
+  "engines": {
+    "claude-code": ">=2.1.358"
+  },
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "suggestions": {
+      "type": "string",
+      "title": "Suggestions",
+      "description": "How many next prompts to suggest at most.",
+      "options": ["1", "2", "3"],
+      "default": "3"
+    }
+  }
+}

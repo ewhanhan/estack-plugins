@@ -1,0 +1,1101 @@
+import type {
+  ModelCompleteInput,
+  On,
+  PromptOrigin,
+  RenderSurface,
+  TurnCompleteReason,
+} from "claude-code";
+import { describe, expect, mock, test } from "claude-code/testing";
+import type { Engine, MockClock } from "claude-code/testing";
+
+import type { Row } from "../types/index.d.ts";
+
+const SECOND = 1000;
+const RUN = { name: "Run the tests", prompt: "Run the tests in add.test.js." };
+const LIST = "Make add.js handle:\n- negative numbers\n- decimals";
+const HANDLE = { name: "Handle more numbers", prompt: LIST };
+const COMMIT = { name: "Commit this", prompt: "Commit this" };
+const PUSH = { name: "Push it", prompt: "Push the branch." };
+const NAMES = ["Run the tests", "Handle more numbers", "Commit this"];
+const NOTHING: readonly string[] = [];
+const SURFACES = ["terminal", "desktop", "vscode", "mobile"] as const;
+const ROW = { key: "row", plugin: "next-prompts" } as const;
+
+const UNCLEAR = [
+  "task-notification",
+  "auto-continuation",
+  "unclassified",
+] as const;
+
+const usage = {
+  cache_creation_input_tokens: 0,
+  cache_read_input_tokens: 0,
+  input_tokens: 10,
+  output_tokens: 5,
+};
+
+const OVERLOADED = {
+  error: "overloaded",
+  isAnswered: false,
+  reason: "api-error",
+  status: 529,
+} as const;
+
+const CUT_OFF = { isAnswered: false, reason: "aborted" } as const;
+
+const NOTHING_TO_READ =
+  "nothing to read: no request of that conversation is held (host check)";
+
+const nothing = (value?: never) => ({ value });
+
+const replyWith = (...suggestions: readonly (typeof RUN)[]) =>
+  JSON.stringify({ suggestions });
+
+type SimpleOrigin = Exclude<PromptOrigin["kind"], "channel" | "plugin">;
+
+type World = {
+  readonly commands: string[];
+  draft: string;
+  isBoxOpen: boolean;
+  isResumed: boolean;
+  keptRow: Row | null;
+  readonly logs: { readonly text: string; readonly to: string }[];
+  modelDelaySeconds: number;
+  modelFailure: typeof CUT_OFF | typeof OVERLOADED | null;
+  modelRefusal: string | null;
+  modelReply: string;
+  readonly modelRequests: ModelCompleteInput["from"][];
+  readonly saved: Map<string, unknown>;
+  storeDelaySeconds: number;
+  surfaces: readonly RenderSurface[];
+  readonly toasts: string[];
+};
+
+const createWorld = (on: On, options: Partial<World> = {}) => {
+  const clock = mock.clock(on);
+
+  const world: World = {
+    commands: [],
+    draft: "",
+    isBoxOpen: true,
+    isResumed: false,
+    keptRow: null,
+    logs: [],
+    modelDelaySeconds: 0,
+    modelFailure: null,
+    modelRefusal: null,
+    modelReply: replyWith(RUN, HANDLE, COMMIT),
+    modelRequests: [],
+    saved: new Map(),
+    storeDelaySeconds: 0,
+    surfaces: ["terminal"],
+    toasts: [],
+    ...options,
+  };
+
+  on("prompt.submit", (_$, event) => ({ text: event.text }));
+  on("turn.start", (_$, event) => ({ turnId: event.turnId }));
+  on("turn.complete", (_$, event) => ({ text: event.answer }));
+  on("session.start", (_$, { cwd }) => ({ cwd }));
+  on("session.load", () => ({ skip: "A test can't swap the conversation." }));
+  on("session.surfaces", () => ({ value: world.surfaces }));
+  on("command.register", (_$, { name }) => {
+    world.commands.push(name);
+
+    return { value: { command: name } };
+  });
+  on("state.set", ROW, async (_$, event, next) => {
+    const answer = await next(event);
+    world.keptRow = event.lasts === "transcript" ? event.value : null;
+    world.isResumed = false;
+
+    return answer;
+  });
+  on("state.get", ROW, async (_$, event, next) =>
+    world.isResumed
+      ? { value: { value: world.keptRow ?? undefined, version: 0 } }
+      : await next(event)
+  );
+  on("ui.offer", () => ({ isShown: true }));
+  on("ui.log", (_$, { text, to }) => {
+    world.logs.push({ text, to });
+
+    return nothing();
+  });
+  on("ui.toast", (_$, event) => {
+    world.toasts.push(event.text);
+
+    return nothing();
+  });
+  on("store.get", async (_$, event) => {
+    await clock.sleep(world.storeDelaySeconds * SECOND);
+
+    return { value: world.saved.get(event.key) };
+  });
+  on("store.set", (_$, event) => {
+    world.saved.set(event.key, event.value);
+
+    return nothing();
+  });
+  on("model.complete", async (_$, event) => {
+    world.modelRequests.push(event.from);
+    const { modelFailure, modelRefusal, modelReply } = world;
+    await clock.sleep(world.modelDelaySeconds * SECOND);
+
+    if (modelRefusal !== null) {
+      return { deny: modelRefusal };
+    }
+
+    return {
+      value:
+        modelFailure === null
+          ? { isAnswered: true, text: modelReply, usage }
+          : { ...modelFailure, usage },
+    };
+  });
+  on("prompt.fill", (_$, event) => {
+    if (world.isBoxOpen) {
+      world.draft =
+        event.mode === "insert" ? world.draft + event.text : event.text;
+    }
+
+    return { isFilled: world.isBoxOpen };
+  });
+
+  return { clock, world };
+};
+
+const start = async ($: Engine, text: string, agentId?: string) => {
+  await $.turn.start({
+    text,
+    turnId: text,
+    ...(agentId !== undefined && { agentId }),
+  });
+};
+
+const finish = async (
+  $: Engine,
+  answer: string,
+  reason: Exclude<TurnCompleteReason, "refusal"> = "answer",
+  agentId?: string
+) => {
+  await $.turn.complete({
+    answer,
+    reason,
+    durationMs: SECOND,
+    isAborted: reason === "aborted",
+    turnId: answer,
+    ...(agentId !== undefined && { agentId }),
+  });
+};
+
+const show = async (
+  $: Engine,
+  surface: RenderSurface = "terminal",
+  props: {
+    readonly agentId?: string;
+    readonly columns?: number;
+    readonly hasSurvey?: boolean;
+  } = {}
+) => {
+  const { agentId, columns = 80, hasSurvey = false } = props;
+
+  const ui = await $.ui.mount({
+    component: "AbovePrompt",
+    plugin: "next-prompts",
+    props: {
+      hasSurvey,
+      bodyColumns: columns,
+      isCollapsed: false,
+      isWorking: false,
+      maxRows: 20,
+      scroll: { bodyRows: 20, offset: 0 },
+      view: agentId === undefined ? {} : { agentId },
+    },
+    surface,
+  });
+
+  const readButtons = async () => await ui.findAll({ type: "Button" });
+
+  const readNames = async () => {
+    const buttons = await readButtons();
+
+    return buttons
+      .map(({ props: { label } }) => String(label))
+      .filter((label) => !["Dismiss", "Less", "More"].includes(label));
+  };
+
+  const readPrompts = async () => {
+    const blocks = await ui.findAll({ type: "Markdown" });
+
+    return blocks.map(({ props: { text } }) => String(text));
+  };
+
+  const readTopToBottom = async () => {
+    const elements = await ui.findAll({});
+
+    return elements
+      .filter(({ type }) => type === "Button" || type === "Markdown")
+      .map(({ text }) => text.replaceAll(/^> /gmu, ""))
+      .filter((text) => !["Dismiss", "Less", "More"].includes(text));
+  };
+
+  const press = async (label: string) => {
+    const buttons = await readButtons();
+    const button = buttons.find(({ props: drawn }) => drawn["label"] === label);
+
+    if (button?.key === undefined) {
+      throw new Error(`There is no "${label}" button.`);
+    }
+
+    await ui.press({ key: button.key });
+  };
+
+  return { press, readButtons, readNames, readPrompts, readTopToBottom };
+};
+
+const answerOnce = async ($: Engine) => {
+  await start($, "Write add.js");
+  await finish($, "I wrote add.js.");
+};
+
+const startNext = async ($: Engine) =>
+  await $.command.run({
+    args: "",
+    command: "next",
+    origin: { kind: "composer" },
+    presentation: { columns: 80, isFullscreen: false },
+  });
+
+const runNext = async ($: Engine, clock: MockClock) => {
+  const output = startNext($);
+  await clock.settle();
+
+  return await output;
+};
+
+const send = async ($: Engine, kind: SimpleOrigin, turnId?: string) => {
+  await $.prompt.submit({
+    origin: { kind },
+    text: "Write add.js",
+    wait: false,
+    ...(turnId !== undefined && { turnId }),
+  });
+};
+
+const answerTo = async ($: Engine, kind: SimpleOrigin) => {
+  await send($, kind);
+  await answerOnce($);
+};
+
+describe("after Claude answers", () => {
+  for (const surface of SURFACES) {
+    test(`the suggestions are buttons (${surface})`, async ($, on) => {
+      const { clock } = createWorld(on, { surfaces: [surface] });
+      await answerOnce($);
+      await clock.settle();
+      const { readNames } = await show($, surface);
+
+      expect(await readNames()).toEqual(NAMES);
+    });
+  }
+
+  for (const [suggestions, names] of [
+    ["1", NAMES.slice(0, 1)],
+    ["2", NAMES.slice(0, 2)],
+  ] as const) {
+    test(
+      `the setting limits them to ${suggestions}`,
+      { options: { suggestions } },
+      async ($, on) => {
+        const { clock } = createWorld(on);
+        await answerOnce($);
+        await clock.settle();
+        const { readNames } = await show($);
+
+        expect(await readNames()).toEqual(names);
+      }
+    );
+  }
+
+  test("1, 2 and 3 pick a suggestion, 4 hides the full prompts, and 0 dismisses them", async ($, on) => {
+    const { clock } = createWorld(on);
+    await answerOnce($);
+    await clock.settle();
+    const { readButtons } = await show($);
+    const buttons = await readButtons();
+
+    expect(
+      Object.fromEntries(
+        buttons.map(({ props }) => [props["hotkey"], props["label"]])
+      )
+    ).toEqual({
+      0: "Dismiss",
+      1: "Run the tests",
+      2: "Handle more numbers",
+      3: "Commit this",
+      4: "Less",
+    });
+  });
+
+  test("the model is asked once for each answer, at the end of the main conversation", async ($, on) => {
+    const { clock, world } = createWorld(on);
+    await answerOnce($);
+    await clock.settle();
+
+    expect(world.modelRequests).toEqual([{}]);
+
+    await answerOnce($);
+    await clock.settle();
+
+    expect(world.modelRequests).toEqual([{}, {}]);
+  });
+
+  test("they appear in a row that is already on screen", async ($, on) => {
+    const { clock } = createWorld(on, { modelDelaySeconds: 2 });
+    const { readNames } = await show($);
+    await answerOnce($);
+    await clock.advance(SECOND);
+
+    expect(await readNames()).toEqual(NOTHING);
+
+    await clock.advance(SECOND);
+
+    expect(await readNames()).toEqual(NAMES);
+  });
+});
+
+describe("the full prompts", () => {
+  for (const surface of SURFACES) {
+    test(`are shown at first, except one that is the same as its name (${surface})`, async ($, on) => {
+      const { clock } = createWorld(on, { surfaces: [surface] });
+      await answerOnce($);
+      await clock.settle();
+      const { readPrompts } = await show($, surface);
+
+      expect(await readPrompts()).toEqual([
+        "Run the tests in add.test.js.",
+        "Make add.js handle:\n- negative numbers\n- decimals",
+      ]);
+    });
+  }
+
+  for (const surface of SURFACES) {
+    test(`each stand right under their own name (${surface})`, async ($, on) => {
+      const { clock } = createWorld(on, { surfaces: [surface] });
+      await answerOnce($);
+      await clock.settle();
+      const { readTopToBottom } = await show($, surface);
+
+      expect(await readTopToBottom()).toEqual([
+        "Run the tests",
+        "Run the tests in add.test.js.",
+        "Handle more numbers",
+        "Make add.js handle:\n- negative numbers\n- decimals",
+        "Commit this",
+      ]);
+    });
+  }
+
+  for (const surface of ["desktop", "vscode", "mobile"] as const) {
+    test(`stay under their names when the app is narrow (${surface})`, async ($, on) => {
+      const { clock } = createWorld(on, { surfaces: [surface] });
+      await answerOnce($);
+      await clock.settle();
+      const { readTopToBottom } = await show($, surface, { columns: 40 });
+      const lines = await readTopToBottom();
+
+      expect(lines.slice(0, 3)).toEqual([
+        "Run the tests",
+        "Run the tests in add.test.js.",
+        "Handle more numbers",
+      ]);
+    });
+  }
+
+  test("come after all the names in a narrow terminal, so that a short window keeps every number key", async ($, on) => {
+    const { clock } = createWorld(on);
+    await answerOnce($);
+    await clock.settle();
+    const { readTopToBottom } = await show($, "terminal", { columns: 55 });
+
+    expect(await readTopToBottom()).toEqual([
+      ...NAMES,
+      "Run the tests in add.test.js.",
+      "Make add.js handle:\n- negative numbers\n- decimals",
+    ]);
+  });
+
+  test("of only two suggestions stand under their names in that terminal too", async ($, on) => {
+    const { clock } = createWorld(on, { modelReply: replyWith(RUN, HANDLE) });
+    await answerOnce($);
+    await clock.settle();
+    const { readTopToBottom } = await show($, "terminal", { columns: 55 });
+
+    expect(await readTopToBottom()).toEqual([
+      "Run the tests",
+      "Run the tests in add.test.js.",
+      "Handle more numbers",
+      "Make add.js handle:\n- negative numbers\n- decimals",
+    ]);
+  });
+
+  for (const surface of ["terminal", "desktop"] as const) {
+    test(`are hidden by Less and shown again by More, while the names stay (${surface})`, async ($, on) => {
+      const { clock } = createWorld(on, { surfaces: [surface] });
+      await answerOnce($);
+      await clock.settle();
+      const { press, readNames, readPrompts } = await show($, surface);
+      await press("Less");
+
+      expect(await readPrompts()).toEqual(NOTHING);
+      expect(await readNames()).toEqual(NAMES);
+
+      await press("More");
+
+      expect(await readPrompts()).toHaveLength(2);
+      expect(await readNames()).toEqual(NAMES);
+    });
+  }
+
+  test("stay hidden for the next answer, also after the conversation is cleared", async ($, on) => {
+    const { clock } = createWorld(on);
+    await answerOnce($);
+    await clock.settle();
+    const { press, readNames, readPrompts } = await show($);
+    await press("Less");
+    await answerOnce($);
+    await clock.settle();
+
+    expect(await readNames()).toEqual(NAMES);
+    expect(await readPrompts()).toEqual(NOTHING);
+
+    await $.session.load({ messages: [] });
+    await answerOnce($);
+    await clock.settle();
+
+    expect(await readNames()).toEqual(NAMES);
+    expect(await readPrompts()).toEqual(NOTHING);
+  });
+
+  test("are shown for the next answer once More was pressed", async ($, on) => {
+    const { clock } = createWorld(on);
+    await answerOnce($);
+    await clock.settle();
+    const { press, readPrompts } = await show($);
+    await press("Less");
+    await press("More");
+    await answerOnce($);
+    await clock.settle();
+
+    expect(await readPrompts()).toHaveLength(2);
+  });
+
+  for (const surface of ["terminal", "desktop"] as const) {
+    test(`have no Less button when every prompt is the same as its name (${surface})`, async ($, on) => {
+      const { clock } = createWorld(on, {
+        surfaces: [surface],
+        modelReply: replyWith(COMMIT, { name: "Push it", prompt: "Push it" }),
+      });
+
+      await answerOnce($);
+      await clock.settle();
+      const { readButtons, readPrompts } = await show($, surface);
+      const buttons = await readButtons();
+
+      expect(buttons.map(({ props }) => props["label"])).toEqual([
+        "Commit this",
+        "Push it",
+        "Dismiss",
+      ]);
+      expect(await readPrompts()).toEqual(NOTHING);
+    });
+  }
+});
+
+describe("picking a suggestion", () => {
+  test("puts the full prompt in the box, with its line breaks, and hides the row", async ($, on) => {
+    const { clock, world } = createWorld(on);
+    await answerOnce($);
+    await clock.settle();
+    const { press, readNames } = await show($);
+    await press("Handle more numbers");
+
+    expect(world.draft).toBe(
+      "Make add.js handle:\n- negative numbers\n- decimals"
+    );
+    expect(await readNames()).toEqual(NOTHING);
+  });
+
+  test("keeps what was already typed", async ($, on) => {
+    const { clock, world } = createWorld(on, { draft: "First, " });
+    await answerOnce($);
+    await clock.settle();
+    const { press } = await show($);
+    await press("Run the tests");
+
+    expect(world.draft).toBe("First, Run the tests in add.test.js.");
+  });
+
+  test("puts all of a very long one in the box", async ($, on) => {
+    const long = `Add tests for ${"zero, ".repeat(60)}and one`;
+
+    const { clock, world } = createWorld(on, {
+      modelReply: replyWith({ name: "Add tests", prompt: long }),
+    });
+
+    await answerOnce($);
+    await clock.settle();
+    const { press } = await show($);
+    await press("Add tests");
+
+    expect(world.draft).toBe(long);
+  });
+
+  test("says so when the box is not available, and can be tried again", async ($, on) => {
+    const { clock, world } = createWorld(on, { isBoxOpen: false });
+    await answerOnce($);
+    await clock.settle();
+    const { press, readNames } = await show($);
+    await press("Run the tests");
+
+    expect(world.toasts).toHaveLength(1);
+    expect(await readNames()).toEqual(NAMES);
+
+    world.isBoxOpen = true;
+    await press("Run the tests");
+
+    expect(world.draft).toBe("Run the tests in add.test.js.");
+    expect(world.toasts).toHaveLength(1);
+  });
+});
+
+describe("the suggestions go away", () => {
+  for (const surface of SURFACES) {
+    test(`when they are dismissed, without touching the box (${surface})`, async ($, on) => {
+      const { clock, world } = createWorld(on, {
+        draft: "Half a thou",
+        surfaces: [surface],
+      });
+
+      await answerOnce($);
+      await clock.settle();
+      const { press, readNames } = await show($, surface);
+      await press("Dismiss");
+
+      expect(await readNames()).toEqual(NOTHING);
+      expect(world.draft).toBe("Half a thou");
+    });
+  }
+
+  test("when the next turn starts", async ($, on) => {
+    const { clock } = createWorld(on);
+    await answerOnce($);
+    await clock.settle();
+    const { readNames } = await show($);
+    await start($, "Something else");
+
+    expect(await readNames()).toEqual(NOTHING);
+  });
+});
+
+describe("when the conversation is resumed", () => {
+  test("the suggestions come back", async ($, on) => {
+    const { clock, world } = createWorld(on);
+    await answerOnce($);
+    await clock.settle();
+    world.isResumed = true;
+    const { readNames, readPrompts } = await show($);
+
+    expect(await readNames()).toEqual(NAMES);
+    expect(await readPrompts()).toHaveLength(2);
+  });
+
+  test("they come back after the person left it for another conversation", async ($, on) => {
+    const { clock, world } = createWorld(on);
+    await answerOnce($);
+    await clock.settle();
+    await $.session.load({ messages: [] });
+    world.isResumed = true;
+    const { readNames } = await show($);
+
+    expect(await readNames()).toEqual(NAMES);
+  });
+
+  test("they come back without the full prompts after Less", async ($, on) => {
+    const { clock, world } = createWorld(on);
+    await answerOnce($);
+    await clock.settle();
+    const { press } = await show($);
+    await press("Less");
+    world.isResumed = true;
+    const { readNames, readPrompts } = await show($);
+
+    expect(await readNames()).toEqual(NAMES);
+    expect(await readPrompts()).toEqual(NOTHING);
+  });
+
+  for (const { label, name } of [
+    { label: "Dismiss", name: "they were dismissed" },
+    { label: "Run the tests", name: "one of them was picked" },
+  ]) {
+    test(`they stay away once ${name}`, async ($, on) => {
+      const { clock, world } = createWorld(on);
+      await answerOnce($);
+      await clock.settle();
+      const { press } = await show($);
+      await press(label);
+      world.isResumed = true;
+      const { readNames } = await show($);
+
+      expect(await readNames()).toEqual(NOTHING);
+    });
+  }
+
+  test("they stay away once the next turn started", async ($, on) => {
+    const { clock, world } = createWorld(on);
+    await answerOnce($);
+    await clock.settle();
+    await start($, "Something else");
+    world.isResumed = true;
+    const { readNames } = await show($);
+
+    expect(await readNames()).toEqual(NOTHING);
+  });
+});
+
+describe("/next", () => {
+  test("is there once the session starts", async ($, on) => {
+    const { world } = createWorld(on);
+    await $.session.start({
+      cwd: "/work",
+      isInteractive: true,
+      surface: "terminal",
+    });
+
+    expect(world.commands).toEqual(["next"]);
+  });
+
+  test("shows suggestions after a turn that the person didn't start, and prints nothing", async ($, on) => {
+    const { clock } = createWorld(on);
+    await answerTo($, "scheduled-trigger");
+    await clock.settle();
+    const { readNames } = await show($);
+
+    expect(await readNames()).toEqual(NOTHING);
+    expect(await runNext($, clock)).toEqual({});
+    expect(await readNames()).toEqual(NAMES);
+  });
+
+  test("shows suggestions after an interrupted turn, and prints nothing", async ($, on) => {
+    const { clock } = createWorld(on);
+    await start($, "Write add.js");
+    await finish($, "I was about to", "aborted");
+    await clock.settle();
+    const { readNames } = await show($);
+
+    expect(await readNames()).toEqual(NOTHING);
+    expect(await runNext($, clock)).toEqual({});
+    expect(await readNames()).toEqual(NAMES);
+  });
+
+  test("shows suggestions after they were dismissed, and prints nothing", async ($, on) => {
+    const { clock } = createWorld(on);
+    await answerOnce($);
+    await clock.settle();
+    const { press, readNames } = await show($);
+    await press("Dismiss");
+
+    expect(await readNames()).toEqual(NOTHING);
+    expect(await runNext($, clock)).toEqual({});
+    expect(await readNames()).toEqual(NAMES);
+  });
+
+  for (const { name, options, reason } of [
+    {
+      name: "the model has none",
+      options: { modelReply: replyWith() },
+      reason: "the model had none",
+    },
+    {
+      name: "the request fails",
+      options: { modelFailure: OVERLOADED },
+      reason: "api-error (overloaded, status 529)",
+    },
+    {
+      name: "Claude hasn't answered here yet",
+      options: { modelRefusal: NOTHING_TO_READ },
+      reason:
+        "in a new, cleared or resumed conversation, Claude has to answer a prompt first",
+    },
+  ]) {
+    test(`says why there are no new suggestions when ${name}, to the person alone`, async ($, on) => {
+      const { clock } = createWorld(on, options);
+
+      expect(await runNext($, clock)).toEqual({
+        isTextDisplayOnly: true,
+        text: `No new suggestions: ${reason}`,
+      });
+    });
+  }
+
+  test("says why in the words of Claude Code when the request is refused for another reason", async ($, on) => {
+    const { clock } = createWorld(on, {
+      modelRefusal: "the session is moving",
+    });
+
+    const { text } = await runNext($, clock);
+
+    expect(text).toMatch(/^No new suggestions: .*the session is moving/u);
+  });
+
+  test("keeps the suggestions that are there when the request fails", async ($, on) => {
+    const { clock, world } = createWorld(on);
+    await answerOnce($);
+    await clock.settle();
+    const { readNames } = await show($);
+    world.modelFailure = OVERLOADED;
+    await runNext($, clock);
+
+    expect(await readNames()).toEqual(NAMES);
+  });
+
+  test("takes away the suggestions that are there when the model has none", async ($, on) => {
+    const { clock, world } = createWorld(on);
+    await answerOnce($);
+    await clock.settle();
+    const { readNames } = await show($);
+    world.modelReply = replyWith();
+    await runNext($, clock);
+
+    expect(await readNames()).toEqual(NOTHING);
+  });
+
+  test("prints nothing when the next turn starts before the reply comes", async ($, on) => {
+    const { clock } = createWorld(on, { modelDelaySeconds: 5 });
+    const output = startNext($);
+    await clock.advance(SECOND);
+    await start($, "Something else");
+    await clock.advance(10 * SECOND);
+    const { readNames } = await show($);
+
+    expect(await output).toEqual({});
+    expect(await readNames()).toEqual(NOTHING);
+  });
+
+  test("replaces a request that is still under way", async ($, on) => {
+    const { clock, world } = createWorld(on, { modelDelaySeconds: 5 });
+    await answerOnce($);
+    await clock.advance(SECOND);
+    world.modelDelaySeconds = 0;
+    world.modelReply = replyWith(PUSH);
+    await runNext($, clock);
+    await clock.advance(10 * SECOND);
+    const { readNames } = await show($);
+
+    expect(await readNames()).toEqual(["Push it"]);
+  });
+});
+
+describe("a reply that comes too late", () => {
+  test("is not shown in the next turn", async ($, on) => {
+    const { clock, world } = createWorld(on, { modelDelaySeconds: 5 });
+    await answerOnce($);
+    await clock.advance(SECOND);
+    await start($, "Something else");
+    await clock.advance(10 * SECOND);
+    const { readNames } = await show($);
+
+    expect(await readNames()).toEqual(NOTHING);
+
+    world.modelReply = replyWith(PUSH);
+    await finish($, "Done.");
+    await clock.advance(10 * SECOND);
+
+    expect(await readNames()).toEqual(["Push it"]);
+  });
+
+  test("is not shown in a cleared conversation", async ($, on) => {
+    const { clock } = createWorld(on, { modelDelaySeconds: 5 });
+    await answerOnce($);
+    await clock.advance(SECOND);
+    await $.session.load({ messages: [] });
+    await clock.advance(10 * SECOND);
+    const { readNames } = await show($);
+
+    expect(await readNames()).toEqual(NOTHING);
+  });
+});
+
+describe("a subagent", () => {
+  test("neither asks for suggestions nor clears them", async ($, on) => {
+    const { clock, world } = createWorld(on);
+    await answerOnce($);
+    await clock.settle();
+    const { readNames } = await show($);
+    await start($, "Search the code", "agent-1");
+    await finish($, "Found it.", "answer", "agent-1");
+    await clock.settle();
+
+    expect(await readNames()).toEqual(NAMES);
+    expect(world.modelRequests).toHaveLength(1);
+  });
+});
+
+describe("the model is not asked", () => {
+  for (const reason of ["aborted", "error"] as const) {
+    test(`after a turn that ended early (${reason})`, async ($, on) => {
+      const { clock, world } = createWorld(on);
+      await start($, "Write add.js");
+      await finish($, "I was about to", reason);
+      await clock.settle();
+
+      expect(world.modelRequests).toEqual(NOTHING);
+    });
+  }
+
+  for (const kind of [
+    "scheduled-trigger",
+    "peer",
+    "peer-send-message",
+    "coordinator",
+    "observer",
+    "observer-activity",
+    "projects-relay",
+    "slack-ping",
+  ] as const) {
+    test(`after a turn that nobody at the screen started (${kind})`, async ($, on) => {
+      const { clock, world } = createWorld(on);
+      await answerTo($, kind);
+      await clock.settle();
+
+      expect(world.modelRequests).toEqual(NOTHING);
+    });
+  }
+
+  for (const kind of UNCLEAR) {
+    test(`after a turn that doesn't tell who is there, when a schedule started the one before (${kind})`, async ($, on) => {
+      const { clock, world } = createWorld(on);
+      await answerTo($, "scheduled-trigger");
+      await answerTo($, kind);
+      await clock.settle();
+
+      expect(world.modelRequests).toEqual(NOTHING);
+    });
+  }
+
+  test("where there is no screen to show them on", async ($, on) => {
+    const { clock, world } = createWorld(on, { surfaces: [] });
+    await answerOnce($);
+    await clock.settle();
+
+    expect(world.modelRequests).toEqual(NOTHING);
+  });
+});
+
+describe("the model is asked", () => {
+  for (const kind of ["composer", "bridge", "sdk"] as const) {
+    test(`once the person writes again after a scheduled turn (${kind})`, async ($, on) => {
+      const { clock, world } = createWorld(on);
+      await answerTo($, "scheduled-trigger");
+      await answerTo($, kind);
+      await clock.settle();
+
+      expect(world.modelRequests).toHaveLength(1);
+    });
+  }
+
+  for (const kind of UNCLEAR) {
+    test(`after a turn that doesn't tell who is there, when the person started the one before (${kind})`, async ($, on) => {
+      const { clock, world } = createWorld(on);
+      await answerTo($, "composer");
+      await clock.settle();
+      await answerTo($, kind);
+      await clock.settle();
+
+      expect(world.modelRequests).toHaveLength(2);
+    });
+  }
+
+  test("after the person's turn, also when another agent wrote during it", async ($, on) => {
+    const { clock, world } = createWorld(on);
+    await send($, "composer");
+    await start($, "Write add.js");
+    await send($, "peer", "Write add.js");
+    await finish($, "I wrote add.js.");
+    await clock.settle();
+
+    expect(world.modelRequests).toHaveLength(1);
+  });
+
+  test("after a scheduled turn that the person wrote during", async ($, on) => {
+    const { clock, world } = createWorld(on);
+    await send($, "scheduled-trigger");
+    await start($, "Check the build");
+    await send($, "composer", "Check the build");
+    await finish($, "The build passes.");
+    await clock.settle();
+
+    expect(world.modelRequests).toHaveLength(1);
+  });
+});
+
+describe("the debug log", () => {
+  for (const { name, options, reason } of [
+    {
+      name: "nothing can show them",
+      options: { surfaces: [] },
+      reason: "nothing here can show them",
+    },
+    {
+      name: "the model has none",
+      options: { modelReply: replyWith() },
+      reason: "the model had none",
+    },
+    {
+      name: "the API fails",
+      options: { modelFailure: OVERLOADED },
+      reason: "api-error (overloaded, status 529)",
+    },
+    {
+      name: "the request is cut off",
+      options: { modelFailure: CUT_OFF },
+      reason: "the request timed out or was stopped",
+    },
+    {
+      name: "none can be used",
+      options: { modelReply: '{"suggestions":[{"name":"Run"}]}' },
+      reason: "Error: Nothing in the reply has a name and a prompt.",
+    },
+  ]) {
+    test(`says why there are no suggestions when ${name}`, async ($, on) => {
+      const { clock, world } = createWorld(on, options);
+      await answerOnce($);
+      await clock.settle();
+
+      expect(world.logs).toEqual([
+        { text: `No suggestions: ${reason}`, to: "debug" },
+      ]);
+    });
+  }
+
+  test("keeps the reason on one line when the reply has another shape", async ($, on) => {
+    const { clock, world } = createWorld(on, { modelReply: '{"prompts":[]}' });
+    await answerOnce($);
+    await clock.settle();
+
+    expect(world.logs).toHaveLength(1);
+    expect(world.logs[0]?.text).toMatch(/^No suggestions: .*"suggestions".*$/u);
+  });
+
+  test("says that the person didn't start the turn", async ($, on) => {
+    const { clock, world } = createWorld(on);
+    await answerTo($, "scheduled-trigger");
+    await clock.settle();
+
+    expect(world.logs).toEqual([
+      { text: "No suggestions: you didn't start this turn", to: "debug" },
+    ]);
+  });
+
+  test("says that the turn ended early", async ($, on) => {
+    const { clock, world } = createWorld(on);
+    await start($, "Write add.js");
+    await finish($, "I was about to", "aborted");
+    await clock.settle();
+
+    expect(world.logs).toEqual([
+      { text: "No suggestions: the turn ended early (aborted)", to: "debug" },
+    ]);
+  });
+
+  for (const { name, options } of [
+    { name: "the reply came", options: { modelDelaySeconds: 5 } },
+    { name: "the reply was shown", options: { storeDelaySeconds: 5 } },
+  ]) {
+    test(`says that the conversation moved on before ${name}`, async ($, on) => {
+      const { clock, world } = createWorld(on, options);
+      await answerOnce($);
+      await clock.advance(SECOND);
+      await start($, "Something else");
+      await clock.advance(10 * SECOND);
+
+      expect(world.logs).toEqual([
+        { text: "No suggestions: the conversation moved on", to: "debug" },
+      ]);
+    });
+  }
+
+  test("has nothing about an answer with suggestions, or about a subagent", async ($, on) => {
+    const { clock, world } = createWorld(on);
+    await answerOnce($);
+    await start($, "Search the code", "agent-1");
+    await finish($, "I was about to", "aborted", "agent-1");
+    await clock.settle();
+
+    expect(world.logs).toEqual([]);
+  });
+});
+
+describe("Claude Code's own offers", () => {
+  test("of a next prompt are turned down, and others still show", async ($, on) => {
+    createWorld(on);
+
+    expect(
+      await $.ui.offer({
+        id: "prompt-suggestion",
+        kind: "suggestion",
+        place: "prompt",
+      })
+    ).toEqual({ isShown: false });
+
+    expect(
+      await $.ui.offer({ id: "stash-hint", kind: "hint", place: "toast" })
+    ).toEqual({ isShown: true });
+  });
+});
+
+describe("the row stays empty", () => {
+  const replies = [
+    { name: "the model call fails", options: { modelFailure: OVERLOADED } },
+    {
+      name: "the reply isn't JSON",
+      options: { modelReply: "Run the tests next!" },
+    },
+    {
+      name: "the model has no suggestions",
+      options: { modelReply: replyWith() },
+    },
+  ];
+
+  for (const { name, options } of replies) {
+    test(`when ${name}`, async ($, on) => {
+      const { clock, world } = createWorld(on, options);
+      await answerOnce($);
+      await clock.settle();
+      const { readButtons } = await show($);
+
+      expect(world.modelRequests).toHaveLength(1);
+      expect(await readButtons()).toEqual([]);
+      expect(world.toasts).toEqual(NOTHING);
+    });
+  }
+
+  test("while a survey has the space", async ($, on) => {
+    const { clock } = createWorld(on);
+    await answerOnce($);
+    await clock.settle();
+    const { readButtons } = await show($, "terminal", { hasSurvey: true });
+
+    expect(await readButtons()).toEqual([]);
+  });
+
+  test("while a subagent's conversation is open", async ($, on) => {
+    const { clock } = createWorld(on);
+    await answerOnce($);
+    await clock.settle();
+    const { readButtons } = await show($, "terminal", { agentId: "agent-1" });
+
+    expect(await readButtons()).toEqual([]);
+  });
+});
