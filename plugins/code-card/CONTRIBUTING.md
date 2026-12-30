@@ -25,7 +25,15 @@ claude --plugin-dir plugin
 | `src/card-rules.ts` | Decides which blocks get a card |
 | `src/split-commands.ts` | Splits a shell block into its commands |
 | `src/code-card.tsx` | Holds the parts of a card, and how they look |
+| `src/copy-button.tsx` | Holds the copy button, and how it looks |
+| `src/settings.ts` | Reads what people set in `/config` |
 | `plugin/` | What people install. The build adds `hooks/register.js` |
+
+## Add a setting
+
+1. Declare it under `userConfig` in `plugin/.claude-plugin/plugin.json`, with a default. Claude Code then shows it in `/config`.
+2. Read it in `src/settings.ts`.
+3. Pass it in `src/register.tsx` to the part that needs it. A setting for the look of the buttons goes to `src/copy-button.tsx`.
 
 ## Release a version
 

@@ -3,12 +3,12 @@
 A mod for [Claude Code](https://code.claude.com/docs/en/overview) that puts copy buttons on the code blocks in Claude's replies. In a shell block, each command gets its own button.
 
 ```text
-╭─ bash ──────────────────────────────────── ⧉ copy all ─╮
-│  # get the latest main                                 │
-│  git fetch origin                              ⧉ copy  │
-│  git rebase origin/main                      ✓ copied  │
-│  git push --force-with-lease                   ⧉ copy  │
-╰────────────────────────────────────────────────────────╯
+╭─ bash ───────────────────────────────────────── ⧉ ─╮
+│  # get the latest main                             │
+│  git fetch origin                               ⧉  │
+│  git rebase origin/main                         ✓  │
+│  git push --force-with-lease                    ⧉  │
+╰────────────────────────────────────────────────────╯
 ```
 
 ## Install
@@ -23,10 +23,9 @@ To update the mod, run `claude plugin update code-card@ewhanhan-code-card`. To r
 
 ## Use
 
-Click a button:
+Click a **⧉** button. The one at the top of a card copies the whole block, and the one beside a command copies that command. It turns into **✓** when the text is on your clipboard.
 
-- **⧉ copy** copies that command, or the block if it has only one button.
-- **⧉ copy all** copies the whole block.
+To write `copy`, `copy all` and `copied` beside the icons, run `/config` and turn on **Button labels**.
 
 You get the code as Claude wrote it, without the frame. A line that wraps on the screen doesn't wrap in what you copy.
 

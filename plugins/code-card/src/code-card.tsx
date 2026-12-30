@@ -1,5 +1,4 @@
 import type {
-  ButtonProps,
   CodeProps,
   Elements,
   RenderChildren,
@@ -10,7 +9,7 @@ import type {
 import type { Line } from "./split-commands.ts";
 
 /** Claude Code hands over its elements anew for each drawing. */
-type WithElements = {
+export type WithElements = {
   readonly elements: Pick<
     Elements["terminal"],
     "Box" | "Button" | "Code" | "Text"
@@ -33,16 +32,9 @@ type CommandProps = WithElements &
     readonly id: string;
   };
 
-type CopyButtonProps = WithElements &
-  Pick<ButtonProps, "onPress"> & {
-    readonly id: string;
-    readonly label: string;
-  };
-
 const REPLY_INDENT = 2;
 const BORDER = 1;
 const PADDING = 2;
-const COPIED = " ✓ copied ";
 
 /** The columns of a card, and of the reply around it, that hold no code. */
 export const CARD_COLUMNS = REPLY_INDENT + 2 * (BORDER + PADDING);
@@ -97,9 +89,8 @@ export const Source = ({
 );
 
 /**
- * A command with an action at its right. The action always has the width of the
- * "copied" label, so that a long command doesn't wrap anew after a press. Its last
- * space reaches into the padding, which lines it up with the one in the edge.
+ * A command with an action at its right. The last space of the action reaches
+ * into the padding, which lines it up with the one in the edge.
  */
 export const Command = ({
   action,
@@ -120,12 +111,7 @@ export const Command = ({
           wrap="wrap"
         />
       </Box>
-      <Box
-        flexShrink={0}
-        justifyContent="flex-end"
-        marginRight={-1}
-        minWidth={COPIED.length}
-      >
+      <Box flexShrink={0} marginRight={-1}>
         {action}
       </Box>
     </Box>
@@ -137,27 +123,3 @@ export const Note = ({
   elements: { Text },
   text,
 }: WithElements & Pick<Line, "text">) => <Text dimColor>{text || " "}</Text>;
-
-/** Claude Code fills the whole label under the pointer, with its outer spaces. */
-export const CopyButton = ({
-  elements: { Button },
-  id,
-  label,
-  onPress,
-}: CopyButtonProps) => (
-  <Button
-    dimColor
-    hover={{ color: "suggestion", dimColor: false }}
-    key={id}
-    label={` ⧉ ${label} `}
-    onPress={onPress}
-    plain
-  />
-);
-
-/** Takes the place of a pressed button, and is filled as the button was. */
-export const CopiedLabel = ({ elements: { Text } }: WithElements) => (
-  <Text color="success" inverse>
-    {COPIED}
-  </Text>
-);

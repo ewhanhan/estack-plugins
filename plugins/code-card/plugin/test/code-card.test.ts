@@ -91,6 +91,37 @@ describe("a block with several commands", () => {
   });
 });
 
+describe("the buttons", () => {
+  test("show only an icon", async ($, on) => {
+    createWorld(on);
+    const ui = await draw($, { language: "bash", source: COMMANDS });
+
+    expect(await ui.find({ text: /⧉/u })).toBeDefined();
+    expect(await ui.find({ text: /cop(?:y|ied)/u })).toBeUndefined();
+
+    await ui.press({ key: "copy" });
+
+    expect(await ui.find({ text: /✓/u })).toBeDefined();
+    expect(await ui.find({ text: /cop(?:y|ied)/u })).toBeUndefined();
+  });
+
+  test(
+    "also have a label when the setting is on",
+    { options: { showLabels: true } },
+    async ($, on) => {
+      createWorld(on);
+      const ui = await draw($, { language: "bash", source: COMMANDS });
+
+      expect(await ui.find({ text: /⧉ copy all/u })).toBeDefined();
+      expect(await ui.find({ text: /⧉ copy $/u })).toBeDefined();
+
+      await ui.press({ key: "copy" });
+
+      expect(await ui.find({ text: /✓ copied/u })).toBeDefined();
+    }
+  );
+});
+
 describe("after a press", () => {
   test("only that button says so, for a moment", async ($, on) => {
     const { clock } = createWorld(on);
@@ -98,7 +129,7 @@ describe("after a press", () => {
 
     await ui.press({ key: "copy-1" });
 
-    expect(await ui.find({ text: /✓ copied/u })).toBeDefined();
+    expect(await ui.find({ text: /✓/u })).toBeDefined();
     expect(await ui.find({ key: "copy-1" })).toBeUndefined();
     expect(await ui.find({ key: "copy-2" })).toBeDefined();
 

@@ -13,5 +13,13 @@
   "engines": {
     "claude-code": ">=2.1.358"
   },
-  "types": "./types/index.d.ts"
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "showLabels": {
+      "type": "boolean",
+      "title": "Button labels",
+      "description": "Write what each copy button does beside its icon.",
+      "default": false
+    }
+  }
 }

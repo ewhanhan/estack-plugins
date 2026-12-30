@@ -2,15 +2,10 @@ import { read } from "claude-code";
 import type { Register } from "claude-code";
 
 import { getsCard, isPlainText } from "./card-rules.ts";
-import {
-  Card,
-  Command,
-  CopiedLabel,
-  CopyButton,
-  Note,
-  Source,
-} from "./code-card.tsx";
+import { Card, Command, Note, Source } from "./code-card.tsx";
+import { CopyButton } from "./copy-button.tsx";
 import { clearCopied, copiedButton, copy } from "./copy.ts";
+import { readSettings } from "./settings.ts";
 import { splitCommands } from "./split-commands.ts";
 import type { Line } from "./split-commands.ts";
 
@@ -27,7 +22,9 @@ type Action = {
  * When Claude Code loads the mod again, the timer that takes "copied" away stops,
  * but the state stays. So the start of a session clears it.
  */
-export const register: Register = (on) => {
+export const register: Register = (on, options) => {
+  const { showLabels } = readSettings(options);
+
   on("session.start", async ($, e, next) => {
     await clearCopied($);
 
@@ -47,16 +44,16 @@ export const register: Register = (on) => {
     const drawAction = ({ id, label, text }: Action) => {
       const button = `${e.requestId}:${id}`;
 
-      return copied === button ? (
-        <CopiedLabel elements={elements} />
-      ) : (
+      return (
         <CopyButton
           elements={elements}
           id={id}
+          isCopied={copied === button}
           label={label}
           onPress={async ({ surface }) => {
             await copy($, button, { surface, text });
           }}
+          showLabels={showLabels}
         />
       );
     };
