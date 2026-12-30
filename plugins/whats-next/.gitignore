@@ -1,7 +1,6 @@
 node_modules/
 .DS_Store
 plugin/.claude-plugin/types/
-plugin/hooks/register.js
-plugin/hooks/spinner.js
+plugin/hooks/*.js
 evals/previous.ts
 evals/results/

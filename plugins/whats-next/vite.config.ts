@@ -6,11 +6,7 @@ import landmines from "ultracite/oxlint/landmines";
 import vitest from "ultracite/oxlint/vitest";
 import { defineConfig } from "vite-plus";
 
-const generated = [
-  "plugin/hooks/register.js",
-  "plugin/hooks/spinner.js",
-  "plugin/.claude-plugin/types/**",
-];
+const generated = ["plugin/hooks/*.js", "plugin/.claude-plugin/types/**"];
 
 export default defineConfig({
   pack: {
