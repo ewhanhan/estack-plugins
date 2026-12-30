@@ -46,6 +46,7 @@ claude --plugin-dir plugin
 | `src/text.ts` | Removes terminal codes from texts, and shortens them |
 | `src/timing.ts` | Writes durations, and measures their bars |
 | `src/stand-in-pane.ts` | Stands in for Claude Code's pane in the tests of `src/follow.ts` |
+| `src/icon.svg` | The plugin's icon, which `plugin/.claude-plugin/icon.png` is drawn from |
 | `plugin/` | What people install. The build adds `hooks/register.js` |
 
 ## Add a tool or a layout
@@ -53,6 +54,16 @@ claude --plugin-dir plugin
 To show more for a tool, add it to `TOOLS` in `src/tools.ts`. A tool that isn't there shows its input and its answer.
 
 To add a layout, add its name to `LAYOUTS` in `src/layout.ts`, and the component that draws a call in it to `COLLAPSED_CALLS` in `src/pane-list.tsx`.
+
+## Change the icon
+
+Edit `src/icon.svg`, then draw the PNG from it again, and commit both. This needs [resvg](https://github.com/linebender/resvg), for example from `brew install resvg`:
+
+```bash
+pnpm run icon
+```
+
+The plugin directory keeps the icon from the first time the plugin is saved or submitted there. A later change doesn't reach the listing.
 
 ## Check the scrolling in a session
 
