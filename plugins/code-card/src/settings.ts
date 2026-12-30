@@ -1,13 +1,16 @@
 import type { PluginOptions } from "claude-code";
+import * as z from "zod/mini";
 
-/** What people set in `/config`, from the `userConfig` of `plugin.json`. */
-export type Settings = {
-  readonly isEnabled: boolean;
-  readonly showLabels: boolean;
-};
+const settingsSchema = z.object({
+  enabled: z.boolean(),
+  showLabels: z.boolean(),
+});
 
+export type Settings = z.infer<typeof settingsSchema>;
+
+/**
+ * Reads what people set in `/config`. The keys match `userConfig` in
+ * `plugin.json`, whose defaults Claude Code has already filled in.
+ */
 export const readSettings = (options: PluginOptions) =>
-  ({
-    isEnabled: options["enabled"] === true,
-    showLabels: options["showLabels"] === true,
-  }) satisfies Settings;
+  settingsSchema.parse(options);

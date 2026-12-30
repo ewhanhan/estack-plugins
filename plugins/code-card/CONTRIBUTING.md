@@ -32,7 +32,7 @@ claude --plugin-dir plugin
 ## Add a setting
 
 1. Declare it under `userConfig` in `plugin/.claude-plugin/plugin.json`, with a default. Claude Code then shows it in `/config`.
-2. Read it in `src/settings.ts`.
+2. Add it to the schema in `src/settings.ts`, under the same name. A test fails when only one of the two has it.
 3. Pass it in `src/register.tsx` to the part that needs it. A setting for the look of the buttons goes to `src/copy-button.tsx`.
 
 ## Release a version

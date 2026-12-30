@@ -14,7 +14,7 @@ const generated = [
 export default defineConfig({
   pack: {
     clean: false,
-    deps: { alwaysBundle: /^unbash/u, neverBundle: ["claude-code"] },
+    deps: { alwaysBundle: /^(?:unbash|zod)/u, neverBundle: ["claude-code"] },
     dts: false,
     entry: ["src/register.tsx"],
     outDir: "plugin/hooks",

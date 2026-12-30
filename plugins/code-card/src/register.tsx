@@ -23,7 +23,7 @@ type Action = {
  * but the state stays. So the start of a session clears it.
  */
 export const register: Register = (on, options) => {
-  const { isEnabled, showLabels } = readSettings(options);
+  const { enabled: isEnabled, showLabels } = readSettings(options);
 
   if (!isEnabled) {
     return;
