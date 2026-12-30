@@ -8,6 +8,7 @@ import type { DetailParts } from "./pane-blocks.tsx";
 import { callKey } from "./pane-keys.ts";
 import { CUTS, Summary } from "./pane-summary.tsx";
 import type { SummaryProps } from "./pane-summary.tsx";
+import type { Destination } from "./reveal.ts";
 
 type Parts = Pick<Elements["terminal"], "Box" | "Button" | "Text">;
 
@@ -136,14 +137,23 @@ type ExpandedCallProps = Pick<
   "call" | "grid" | "hasAutoFocus" | "now" | "onToggle"
 > & {
   readonly blocks: readonly Block[];
+  readonly destination: Destination;
   readonly onReveal: () => Promise<void>;
   readonly parts: DetailParts & Parts;
 };
 
+const REVEAL_LABELS: Readonly<Record<Destination, string>> = {
+  call: "Show in conversation →",
+  main: "← Back to Claude",
+  start: "Show where it started →",
+  subagent: "Open subagent →",
+};
+
 const RevealButton = ({
+  destination,
   onReveal,
   parts: { Box, Button, Text },
-}: Pick<ExpandedCallProps, "onReveal" | "parts">) => (
+}: Pick<ExpandedCallProps, "destination" | "onReveal" | "parts">) => (
   <Button key="reveal" onPress={onReveal} plain>
     <Box
       borderColor="subtle"
@@ -152,7 +162,7 @@ const RevealButton = ({
       key="reveal-edge"
       paddingX={PADDING_COLUMNS}
     >
-      <Text color="suggestion">Show in conversation →</Text>
+      <Text color="suggestion">{REVEAL_LABELS[destination]}</Text>
     </Box>
   </Button>
 );
@@ -168,6 +178,7 @@ const RevealButton = ({
 export const ExpandedCall = ({
   blocks,
   call,
+  destination,
   grid,
   hasAutoFocus,
   now,
@@ -205,11 +216,13 @@ export const ExpandedCall = ({
           {blocks.map((block) => (
             <Detail block={block} columns={grid.textColumns} parts={parts} />
           ))}
-          {call.agent === null ? (
-            <Box marginLeft={-FOCUS_COLUMNS}>
-              <RevealButton onReveal={onReveal} parts={parts} />
-            </Box>
-          ) : null}
+          <Box marginLeft={-FOCUS_COLUMNS}>
+            <RevealButton
+              destination={destination}
+              onReveal={onReveal}
+              parts={parts}
+            />
+          </Box>
         </Box>
       </Box>
     </Box>

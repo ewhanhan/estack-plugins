@@ -40,6 +40,20 @@ export type Found =
   | { readonly kind: "unreadable" };
 
 /**
+ * The calls of Claude or of a subagent that its conversation has. Null when this session
+ * can't read that conversation.
+ */
+export const readUses = async ($: EngineInterface, agent: Call["agent"]) => {
+  const messages = await $.session.messages(
+    agent === null ? {} : { agentId: agent.id }
+  );
+
+  return "deny" in messages
+    ? null
+    : messages.flatMap(({ toolUses }) => toolUses);
+};
+
+/**
  * Finds the input and the result of a call. One without a result yet isn't remembered,
  * so that the next look finds the result.
  */
@@ -50,17 +64,13 @@ export const findUse = async ($: EngineInterface, { agent, id }: Call) => {
     return { kind: "found", use: known } satisfies Found;
   }
 
-  const messages = await $.session.messages(
-    agent === null ? {} : { agentId: agent.id }
-  );
+  const uses = await readUses($, agent);
 
-  if ("deny" in messages) {
+  if (uses === null) {
     return { kind: "unreadable" } satisfies Found;
   }
 
-  const saved = messages
-    .flatMap(({ toolUses }) => toolUses)
-    .find((use) => use.tool_use_id === id);
+  const saved = uses.find((use) => use.tool_use_id === id);
 
   if (saved === undefined) {
     return { kind: "gone" } satisfies Found;

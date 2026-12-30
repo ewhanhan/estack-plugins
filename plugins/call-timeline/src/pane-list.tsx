@@ -16,6 +16,7 @@ import {
 import type { CallProps } from "./pane-call.tsx";
 import { Caller } from "./pane-caller.tsx";
 import { entryKey } from "./pane-keys.ts";
+import type { Destination } from "./reveal.ts";
 
 const COLLAPSED_CALLS: Readonly<
   Record<Layout, (props: CallProps) => RenderElement>
@@ -23,16 +24,17 @@ const COLLAPSED_CALLS: Readonly<
 
 export type CallListProps = {
   readonly calls: readonly Call[];
-  /** The call that is expanded, with what it shows. */
+  /** The call that is expanded, with what it shows and where its button goes. */
   readonly expanded: {
     readonly blocks: readonly Block[];
+    readonly destination: Destination;
     readonly id: string;
   } | null;
   readonly grid: Grid;
   readonly layout: Layout;
   readonly now: number;
-  /** Shows the call in the conversation. */
-  readonly onReveal: (call: Call) => Promise<void>;
+  /** Goes where the button of the expanded call leads. */
+  readonly onReveal: (call: Call, destination: Destination) => Promise<void>;
   /** Expands the call, or collapses it. */
   readonly onToggle: (call: Call) => Promise<void>;
   readonly parts: DetailParts & Pick<Elements["terminal"], "Button">;
@@ -92,9 +94,10 @@ export const CallList = ({
               <ExpandedCall
                 {...shared}
                 blocks={expanded.blocks}
+                destination={expanded.destination}
                 grid={measureExpanded(call, grid, now)}
                 onReveal={async () => {
-                  await onReveal(call);
+                  await onReveal(call, expanded.destination);
                 }}
               />
             ) : (

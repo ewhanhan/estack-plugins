@@ -89,6 +89,8 @@ type World = {
   /** What each subagent works on, by its id. */
   readonly tasks: Map<string, string>;
   readonly toasts: string[];
+  /** The subagent whose conversation is on screen. Null for the main one. */
+  viewedId: string | null;
 };
 
 const answerSession = (on: On, world: World) => {
@@ -180,6 +182,15 @@ const answerPane = (on: On, world: World) => {
       title: "Timeline",
     })),
   }));
+  on("ui.view", (_$, { agentId = null }) => {
+    if (agentId !== null && !world.tasks.has(agentId)) {
+      return { value: { deny: "no agent under that id" } };
+    }
+
+    world.viewedId = agentId;
+
+    return { value: {} };
+  });
   on("ui.toast", (_$, { text }) => {
     world.toasts.push(text);
 
@@ -265,6 +276,7 @@ export const createWorld = (on: On) => {
     saved: null,
     tasks: new Map(),
     toasts: [],
+    viewedId: null,
   };
 
   answerSession(on, world);
@@ -336,21 +348,28 @@ type Room = {
   readonly columns: number;
   readonly placement: "dock" | "inline";
   readonly rows: number;
+  /** The subagent whose conversation is on screen. */
+  readonly viewedId: string | null;
 };
 
 const describePane = ({
   columns = 80,
   placement = "dock",
   rows = 30,
+  viewedId = null,
 }: Partial<Room>) => ({
   placement,
   bodyColumns: columns,
   isFocused: true,
   scroll: { bodyRows: rows, offset: 0 },
   title: "Timeline",
-  view: {},
+  view: viewedId === null ? {} : { agentId: viewedId },
 });
 
+/**
+ * Draws the pane. The test kit refuses each scroll, so `pressReveal` lets the clock go on
+ * until the mod gives up. The tests of `src/reveal.ts` check where it scrolls.
+ */
 export const mountPane = async (
   $: Engine,
   {
@@ -392,8 +411,10 @@ export const mountPane = async (
     pressCall: async (id: string) => {
       await pane.press({ key: await findKey(id) });
     },
-    pressReveal: async () => {
-      await pane.press({ key: "reveal" });
+    pressReveal: async ({ clock }: World) => {
+      const pressed = pane.press({ key: "reveal" });
+      await clock.advance(SECOND);
+      await pressed;
     },
     readRow: async (id: string) => {
       const row = await pane.find({ key: await findKey(id) });
@@ -409,6 +430,11 @@ export const mountPane = async (
       return texts.flatMap(({ text }) =>
         text === "Claude" || text.startsWith("↳") ? text : []
       );
+    },
+    readReveal: async () => {
+      const button = await pane.find({ key: "reveal" });
+
+      return button?.text;
     },
     readTexts: async () => {
       const texts = await pane.findAll({ type: "Text" });

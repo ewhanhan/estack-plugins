@@ -256,7 +256,7 @@ describe("an expanded call", () => {
 
     expect(world.toasts).toEqual([]);
 
-    await pressReveal();
+    await pressReveal(world);
 
     expect(world.toasts).toEqual([
       "The conversation no longer shows that call.",
@@ -543,6 +543,70 @@ describe("the calls of subagents", () => {
     const { readCallers } = await mountPane($);
 
     expect(await readCallers()).toContain(`↳ ${FIX}`);
+  });
+
+  test("lead to the subagent, and back", async ($, on) => {
+    const world = await startMixed($, on);
+    const { pressCall, pressReveal, readReveal, resize } = await mountPane($);
+    await pressCall("a-1");
+
+    expect(await readReveal()).toBe("Open subagent →");
+
+    await pressReveal(world);
+
+    expect(world.viewedId).toBe("a");
+
+    await resize({ viewedId: "a" });
+
+    expect(await readReveal()).toBe("← Back to Claude");
+
+    await pressReveal(world);
+
+    expect(world.viewedId).toBeNull();
+  });
+
+  test("lead to where the subagent started once it is gone", async ($, on) => {
+    const world = await startMixed($, on);
+    world.tasks.clear();
+    const { pressCall, readReveal } = await mountPane($);
+    await pressCall("a-1");
+
+    expect(await readReveal()).toBe("Show where it started →");
+  });
+
+  test("lead back while the one that started theirs is shown", async ($, on) => {
+    const world = await startMixed($, on);
+    world.tasks.delete("b");
+    world.viewedId = "a";
+
+    const { pressCall, pressReveal, readReveal, resize } = await mountPane($, {
+      viewedId: "a",
+    });
+
+    await pressCall("b-1");
+
+    expect(await readReveal()).toBe("← Back to Claude");
+
+    await pressReveal(world);
+
+    expect(world.viewedId).toBeNull();
+
+    await resize({ viewedId: null });
+
+    expect(await readReveal()).toBe("Show where it started →");
+  });
+
+  test("make way for Claude's own when that is to be shown", async ($, on) => {
+    const world = await startMixed($, on);
+    world.viewedId = "a";
+    const { pressCall, pressReveal, readReveal } = await mountPane($);
+    await pressCall("claude-1");
+
+    expect(await readReveal()).toBe("Show in conversation →");
+
+    await pressReveal(world);
+
+    expect(world.viewedId).toBeNull();
   });
 
   test("are told apart when Claude Code knows no task", async ($, on) => {

@@ -34,7 +34,9 @@ Below a picture is a link that opens the file. Your terminal decides how to clic
 
 The timeline stays at the newest call. If you scroll up, go to an older call, or expand one, it stays there until you go back to the end.
 
-When subagents work, a line such as `↳ Fix the cart total` says whose calls are below it.
+At the end of an expanded call, **Show in conversation** goes to the call in the conversation.
+
+When subagents work, a line such as `↳ Fix the cart total` says whose calls are below it. Their calls have **Open subagent** instead, which shows the subagent's own conversation. Until you go back with **Back to Claude**, what you write in the prompt box goes to that subagent. Claude Code can open a subagent only while it works and, if it works in the background, for about half a minute after. From then on, **Show where it started** goes to the call that started it. If another subagent started it and can still be opened, that one's conversation appears, and **Back to Claude** leads back from there too.
 
 To change these settings, run `/config`:
 

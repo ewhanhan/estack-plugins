@@ -4,11 +4,12 @@ import type { On } from "claude-code";
 import { stopOrphans } from "./calls.ts";
 import { explainCall } from "./explain.ts";
 import { findFlight } from "./flights.ts";
-import { goToEnd, goToToggled, hasMoved } from "./follow.ts";
+import { goToEnd, goToToggled } from "./follow.ts";
 import type { Place } from "./follow.ts";
 import type { Layout } from "./layout.ts";
 import { PANE } from "./pane-keys.ts";
 import { FramedTimeline, Timeline } from "./pane.tsx";
+import { findDestination, goToDestination } from "./reveal.ts";
 import { calls, filter, flights, openedId } from "./state.ts";
 
 export type TimelineOptions = {
@@ -51,6 +52,8 @@ export const drawTimeline = (on: On, { layout, place }: TimelineOptions) => {
     const wantedId = await read($, openedId);
     const opened = listed.find(({ id }) => id === wantedId);
 
+    const { bodyColumns, placement, scroll, view } = e.props;
+
     const expanded =
       opened === undefined
         ? null
@@ -60,10 +63,10 @@ export const drawTimeline = (on: On, { layout, place }: TimelineOptions) => {
               opened,
               findFlight(running, opened.id)
             ),
+            destination: await findDestination($, opened, view),
             id: opened.id,
           };
 
-    const { bodyColumns, placement, scroll } = e.props;
     const hasFrame = e.surface !== "terminal" || placement === "inline";
     const Content = hasFrame ? Timeline : FramedTimeline;
 
@@ -79,14 +82,8 @@ export const drawTimeline = (on: On, { layout, place }: TimelineOptions) => {
           await update($, filter, () => chosen);
           await goToEnd($, place);
         }}
-        onReveal={async ({ id }) => {
-          const isShown = await hasMoved(
-            $.ui.scroll({ block: "center", to: { requestId: id } })
-          );
-
-          if (!isShown) {
-            $.ui.toast("The conversation no longer shows that call.");
-          }
+        onReveal={async (call, destination) => {
+          await goToDestination($, call, destination);
         }}
         onToggle={async ({ id }) => {
           const nowOpen = await update($, openedId, (current) =>

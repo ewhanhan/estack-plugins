@@ -44,6 +44,7 @@ claude --plugin-dir plugin
 | `src/calls.ts`, `src/state.ts` | Hold the list, the filters and what is saved |
 | `src/batch.ts` | Puts changes to the state together, so that many calls at once don't slow each other down. Change the list with `changeCalls` and `changeFlights` from `src/state.ts`, not with `update` |
 | `src/uses.ts` | Finds the input and the result of a call |
+| `src/reveal.ts` | Decides where the button of an expanded call goes, and goes there |
 | `src/file-url.ts` | Writes the address of a file, for a link |
 | `src/original-picture.ts` | Reads a PNG file that Claude got as a JPEG, so that it can be drawn |
 | `src/flights.ts` | Keeps what the mod knows of the calls that run, so that it's still there after a changed setting loads the mod again |
@@ -91,13 +92,17 @@ The plugin directory keeps the icon from the first time the plugin is saved or s
 
 ## Check the scrolling in a session
 
-`claude plugin test` can't see where a mod scrolls. The tests of `src/follow.ts` use a stand-in, `src/stand-in-pane.ts`, which moves the way the pane of Claude Code 2.1.358 does. They can't notice when a new version of Claude Code moves its pane in another way.
+`claude plugin test` can't see where a mod scrolls. The tests of `src/follow.ts` use a stand-in, `src/stand-in-pane.ts`, which moves the way the pane of Claude Code 2.1.358 does. The tests of `src/reveal.ts` have a stand-in for the conversations. Neither can notice when a new version of Claude Code moves in another way.
 
-After you change `src/follow.ts` or update Claude Code, try these in a session with more calls than fit:
+After you change `src/follow.ts` or `src/reveal.ts`, or update Claude Code, try these in a session with more calls than fit:
 
 1. Run `/timeline`, and let Claude make another call. The timeline goes along.
 2. Scroll up, and let Claude make another call. The timeline stays.
 3. Scroll back to the end, and let Claude make another call. The timeline goes along again.
+4. Let a subagent work in the background, expand one of its calls, and press **Open subagent**. The subagent's conversation appears, at that call.
+5. Expand one of Claude's own calls, and press **Show in conversation**. The main conversation appears, at that call.
+6. Wait a minute after the subagent has finished, expand one of its calls, and press **Show where it started**. The main conversation goes to the call that started it.
+7. Let a subagent start another one, and wait for that one to finish while the first still works. Expand a call of the second, and press **Show where it started**. The first subagent's conversation appears, and the button is now **Back to Claude**. Press it. The main conversation appears.
 
 ## Check the output of running commands
 
