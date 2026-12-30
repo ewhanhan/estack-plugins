@@ -1,4 +1,4 @@
-import { read, update } from "claude-code";
+import { read } from "claude-code";
 import type { EngineInterface, On } from "claude-code";
 
 import type { Agent, Phase, Subject } from "../plugin/types/index.d.ts";
@@ -6,7 +6,7 @@ import { addCall, changePhase } from "./calls.ts";
 import { addFlight, findFlight } from "./flights.ts";
 import { isShell, watchCommand } from "./live-output.ts";
 import { readOutcome } from "./outcome.ts";
-import { calls, flights } from "./state.ts";
+import { changeCalls, changeFlights, flights } from "./state.ts";
 import { toOneLine } from "./text.ts";
 import type { Use } from "./tool.ts";
 import { findTool } from "./tools.ts";
@@ -21,9 +21,7 @@ const savePhase = async (
   id: string,
   change: (phase: Phase) => Phase
 ) => {
-  await update($, calls, (all) => changePhase(all, id, change), {
-    lasts: "transcript",
-  });
+  await changeCalls($, (all) => changePhase(all, id, change));
 };
 
 const shortenSubject = ({ kind, text }: Subject, root: string) => {
@@ -73,7 +71,7 @@ export const recordCalls = (on: On, recent: RecentUses) => {
       ...input
     } = e;
 
-    await update($, flights, (all) => addFlight(all, id));
+    await changeFlights($, (all) => addFlight(all, id));
     const use: Use = { answer: null, input };
     rememberUse(recent, id, use);
 
@@ -83,18 +81,14 @@ export const recordCalls = (on: On, recent: RecentUses) => {
       const subject = shortenSubject(findTool(tool).readSubject(use), root);
       const agent = agentId === undefined ? null : await findAgent($, agentId);
 
-      await update(
-        $,
-        calls,
-        (all) =>
-          addCall(all, {
-            phase: { kind: "waiting", since },
-            agent,
-            id,
-            subject,
-            tool,
-          }),
-        { lasts: "transcript" }
+      await changeCalls($, (all) =>
+        addCall(all, {
+          phase: { kind: "waiting", since },
+          agent,
+          id,
+          subject,
+          tool,
+        })
       );
 
       const ran = await next(e);
@@ -109,7 +103,7 @@ export const recordCalls = (on: On, recent: RecentUses) => {
 
       return ran;
     } finally {
-      await update($, flights, (all) => all.filter((one) => one.id !== id));
+      await changeFlights($, (all) => all.filter((one) => one.id !== id));
     }
   });
 

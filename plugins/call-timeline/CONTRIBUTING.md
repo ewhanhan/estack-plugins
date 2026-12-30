@@ -42,6 +42,7 @@ claude --plugin-dir plugin
 | `src/tool.ts`, `src/blocks.ts` | Hold what those descriptions are made of |
 | `src/outcome.ts` | Tells failures, refusals and stopped calls apart |
 | `src/calls.ts`, `src/state.ts` | Hold the list, the filters and what is saved |
+| `src/batch.ts` | Puts changes to the state together, so that many calls at once don't slow each other down. Change the list with `changeCalls` and `changeFlights` from `src/state.ts`, not with `update` |
 | `src/uses.ts` | Finds the input and the result of a call |
 | `src/flights.ts` | Keeps what the mod knows of the calls that run, so that it's still there after a changed setting loads the mod again |
 | `src/live-output.ts` | Reads what a running command has printed |

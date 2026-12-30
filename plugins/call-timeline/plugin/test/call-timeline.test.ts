@@ -109,6 +109,28 @@ describe("a call's row", () => {
   });
 });
 
+describe("many calls at once", () => {
+  test("are all listed, each with how it ended", async ($, on) => {
+    const world = createWorld(on);
+    const ids = Array.from({ length: 90 }, (_, index) => `test-${index}`);
+    const answer = { runSeconds: 1, sends: TEST_FAILED };
+
+    await Promise.all(
+      ids.map(async (id) => {
+        await startCall($, world, id, TEST, answer);
+      })
+    );
+
+    await world.clock.advance(SECOND);
+    const { readRow } = await mountPane($, { rows: 400 });
+    const rows = await Promise.all(ids.map(readRow));
+
+    expect([...new Set(rows)]).toEqual([
+      "✗ Bash npm test exit 1 1.0s ▎ AssertionError: expected 90, received 110",
+    ]);
+  });
+});
+
 describe("an expanded call", () => {
   test("shows what an edit changed, until it is pressed again", async ($, on) => {
     const world = createWorld(on);

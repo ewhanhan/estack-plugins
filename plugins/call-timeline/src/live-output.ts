@@ -1,8 +1,7 @@
-import { update } from "claude-code";
 import type { EngineInterface } from "claude-code";
 
 import { startCommand } from "./flights.ts";
-import { flights } from "./state.ts";
+import { changeFlights } from "./state.ts";
 
 const TAIL_BYTES = 16_384;
 
@@ -48,7 +47,7 @@ export const watchCommand = async ($: EngineInterface, id: string) => {
   const outputs = await listOutputs($);
   const files = outputs.map(({ path }) => path);
 
-  await update($, flights, (all) => startCommand(all, id, files));
+  await changeFlights($, (all) => startCommand(all, id, files));
 };
 
 /**
