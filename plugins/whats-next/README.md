@@ -21,11 +21,13 @@ To update the mod, run `claude plugin update whats-next@ewhanhan-whats-next`. To
 
 ## Use
 
+While the mod waits for suggestions, it shows **Suggesting…** above the prompt box. You can write your next prompt in the meantime.
+
 While the prompt box is empty, press a number:
 
 - **1**, **2**, or **3** puts that suggestion in the prompt box, where you can edit it before you send it.
 - **4** shows only the names, or brings the full prompts back.
-- **0** hides the suggestions.
+- **0** hides the suggestions, or stops waiting for them.
 
 You can also click. In VS Code, that's the only way.
 

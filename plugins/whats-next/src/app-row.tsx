@@ -1,3 +1,5 @@
+import type { RenderElement } from "claude-code";
+
 import type { Row, Suggestion } from "../plugin/types/index.d.ts";
 import {
   cardFrame,
@@ -24,11 +26,15 @@ import type { Actions, Parts } from "./row-parts.ts";
  * make up for. A long name ends in "…" there only with `minWidth` on the Boxes
  * around it. The icon is a Text in the button, because with a Box or an Svg in it,
  * VS Code and phones draw the label alone.
+ *
+ * While the model is asked, `loading` takes the place of the heading, or stands
+ * after the names when they are alone. There may be no suggestions yet.
  */
 export const drawAppRow = (
   { Box, Button, Markdown, Text }: Parts,
   { isExpanded, suggestions }: Row,
-  { dismiss, pick, toggle }: Actions
+  { dismiss, pick, toggle }: Actions,
+  loading: RenderElement | null
 ) => {
   const hasMore = suggestions.some(hasFullPrompt);
   const hasCards = isExpanded && hasMore;
@@ -50,9 +56,11 @@ export const drawAppRow = (
 
   const heading = (
     <Box>
-      <Text size="footnote">
-        <Text color="claude">✻</Text> <Text dimColor>Suggested next</Text>
-      </Text>
+      {loading ?? (
+        <Text size="footnote">
+          <Text color="claude">✻</Text> <Text dimColor>Suggested next</Text>
+        </Text>
+      )}
     </Box>
   );
 
@@ -65,8 +73,9 @@ export const drawAppRow = (
       rowGap="md"
     >
       {hasCards
-        ? heading
+        ? null
         : suggestions.map((suggestion, index) => drawName(suggestion, index))}
+      {hasCards || loading !== null ? heading : null}
       {hasMore ? (
         <Box columnGap="xs" flexGrow={1} justifyContent="flex-end">
           <Button {...toggleProps} dimColor>

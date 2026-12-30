@@ -1,4 +1,4 @@
-import type { RenderPropsOf, TextProps } from "claude-code";
+import type { RenderElement, RenderPropsOf, TextProps } from "claude-code";
 
 import type { Row, Suggestion } from "../plugin/types/index.d.ts";
 import { measureMarkdown, measureText, shareLines } from "./lines.ts";
@@ -131,12 +131,16 @@ const chooseLayout = (room: Room, { isExpanded, suggestions }: Row) => {
  * under the name, not under the icon, to line up with a name that wraps.
  * `dimColor` on a button doesn't reach a text in a Box, so the dim labels have it
  * themselves.
+ *
+ * While the model is asked, `loading` takes the place of the heading, or stands
+ * after the names when they are alone. There may be no suggestions yet.
  */
 export const drawTerminalRow = (
   { Box, Button, Markdown, Text }: Parts,
   room: Room,
   row: Row,
-  { dismiss, pick, toggle }: Actions
+  { dismiss, pick, toggle }: Actions,
+  loading: RenderElement | null
 ) => {
   const { isExpanded, suggestions } = row;
   const layout = chooseLayout(room, row);
@@ -144,9 +148,11 @@ export const drawTerminalRow = (
 
   const heading = (
     <Box minWidth={0} paddingLeft={1}>
-      <Text {...oneLine}>
-        <Text color="claude">✻</Text> <Text dimColor>Suggested next</Text>
-      </Text>
+      {loading ?? (
+        <Text {...oneLine}>
+          <Text color="claude">✻</Text> <Text dimColor>Suggested next</Text>
+        </Text>
+      )}
     </Box>
   );
 
@@ -174,7 +180,8 @@ export const drawTerminalRow = (
     >
       {layout === "names"
         ? suggestions.map((suggestion, index) => drawName(suggestion, index))
-        : heading}
+        : null}
+      {layout !== "names" || loading !== null ? heading : null}
       <Box columnGap={2} flexGrow={1} flexShrink={0} justifyContent="flex-end">
         {suggestions.some(hasFullPrompt) ? (
           <Button {...toggleProps} plain>

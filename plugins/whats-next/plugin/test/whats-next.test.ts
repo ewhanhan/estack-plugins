@@ -66,6 +66,7 @@ const NAMES_WITH_ICONS = [
   "↑ Commit this",
 ];
 
+const LOADING = "Suggesting…";
 const SMALL_BUTTONS = new Set(["Dismiss", "Less", "More"]);
 const NOTHING: readonly string[] = [];
 const ROW = { key: "row", plugin: "whats-next" } as const;
@@ -116,6 +117,7 @@ type World = {
   draft: string;
   isBoxOpen: boolean;
   isResumed: boolean;
+  isScreenReader: boolean;
   keptRow: PluginState["whats-next"]["row"] | null;
   readonly logs: Args<"ui.log">[];
   modelDelaySeconds: number;
@@ -137,6 +139,7 @@ const createWorld = (on: On, options: Partial<World> = {}) => {
     draft: "",
     isBoxOpen: true,
     isResumed: false,
+    isScreenReader: false,
     keptRow: null,
     logs: [],
     modelDelaySeconds: 0,
@@ -156,6 +159,9 @@ const createWorld = (on: On, options: Partial<World> = {}) => {
   on("turn.complete", (_$, event) => ({ text: event.answer }));
   on("session.start", (_$, { cwd }) => ({ cwd }));
   on("session.load", () => ({ skip: "A test can't swap the conversation." }));
+  on("session.info", () => ({
+    value: { isScreenReader: world.isScreenReader, transcriptPath: "" },
+  }));
   on("session.surfaces", () => ({ value: world.surfaces }));
   on("command.register", (_$, { name }) => {
     world.commands.push(name);
@@ -247,32 +253,49 @@ const finish = async (
   });
 };
 
-const show = async (
-  $: Engine,
-  surface: RenderSurface = "terminal",
-  props: {
-    readonly agentId?: string;
-    readonly columns?: number;
-    readonly hasSurvey?: boolean;
-    readonly rows?: number;
-  } = {}
-) => {
-  const { agentId, columns = 80, hasSurvey = false, rows = 20 } = props;
+type RowProps = {
+  readonly agentId?: string;
+  readonly columns?: number;
+  readonly hasSurvey?: boolean;
+  readonly isWorking?: boolean;
+  readonly rows?: number;
+};
 
-  const ui = await $.ui.mount({
+const mountRow = async <Surface extends RenderSurface>(
+  $: Engine,
+  surface: Surface,
+  props: RowProps = {}
+) => {
+  const {
+    agentId,
+    columns = 80,
+    hasSurvey = false,
+    isWorking = false,
+    rows = 20,
+  } = props;
+
+  return await $.ui.mount({
     component: "AbovePrompt",
     plugin: "whats-next",
     props: {
       hasSurvey,
+      isWorking,
       bodyColumns: columns,
       isCollapsed: false,
-      isWorking: false,
       maxRows: rows,
       scroll: { bodyRows: rows, offset: 0 },
       view: agentId === undefined ? {} : { agentId },
     },
     surface,
   });
+};
+
+const show = async (
+  $: Engine,
+  surface: RenderSurface = "terminal",
+  props: RowProps = {}
+) => {
+  const ui = await mountRow($, surface, props);
 
   const readButtons = async () => await ui.findAll({ type: "Button" });
 
@@ -335,6 +358,17 @@ const show = async (
       .filter((text) => !SMALL_BUTTONS.has(text));
   };
 
+  const readLoading = async () => {
+    const spinner = await ui.find({ key: "spinner", type: "Client" });
+
+    const line =
+      spinner === undefined
+        ? await ui.find({ text: LOADING })
+        : await ui.find({ in: "spinner", text: LOADING });
+
+    return line?.text;
+  };
+
   const readPromptLimits = async () => {
     const texts = await ui.findAll({ type: "Text" });
 
@@ -361,6 +395,7 @@ const show = async (
     readColors,
     readDimTexts,
     readHovers,
+    readLoading,
     readNames,
     readPromptLimits,
     readPrompts,
@@ -477,6 +512,233 @@ describe("after Claude answers", () => {
 
     expect(await readNames()).toEqual(NAMES);
   });
+});
+
+describe("while the model is asked", () => {
+  for (const surface of SURFACES) {
+    test(`a line says so until the suggestions are there (${surface})`, async ($, on) => {
+      const { clock } = createWorld(on, {
+        modelDelaySeconds: 5,
+        surfaces: [surface],
+      });
+
+      const { readButtonTexts, readLoading, readNames } = await show(
+        $,
+        surface
+      );
+
+      expect(await readLoading()).toBeUndefined();
+
+      await answerOnce($);
+      await clock.advance(SECOND);
+
+      expect(await readLoading()).toContain(LOADING);
+      expect(await readButtonTexts()).toHaveLength(1);
+
+      await clock.advance(5 * SECOND);
+
+      expect(await readLoading()).toBeUndefined();
+      expect(await readNames()).toEqual(NAMES);
+    });
+
+    test(`Dismiss stops the request (${surface})`, async ($, on) => {
+      const { clock, world } = createWorld(on, {
+        modelDelaySeconds: 5,
+        surfaces: [surface],
+      });
+
+      await answerOnce($);
+      await clock.advance(SECOND);
+      const { press, readButtons, readLoading } = await show($, surface);
+      await press("Dismiss");
+
+      expect(await readLoading()).toBeUndefined();
+
+      await clock.advance(10 * SECOND);
+
+      expect(await readButtons()).toEqual([]);
+      expect(world.logs).toEqual([
+        { text: "No suggestions: you dismissed them", to: "debug" },
+      ]);
+    });
+
+    test(`/whats-next keeps the suggestions that are there (${surface})`, async ($, on) => {
+      const { clock, world } = createWorld(on, { surfaces: [surface] });
+      await answerOnce($);
+      await clock.settle();
+      const { press, readLoading, readNames } = await show($, surface);
+      world.modelDelaySeconds = 5;
+      world.modelReply = replyWith(PUSH);
+      const output = startNext($);
+      await clock.advance(SECOND);
+
+      expect(await readLoading()).toContain(LOADING);
+      expect(await readNames()).toEqual(NAMES);
+
+      await press("Less");
+
+      expect(await readLoading()).toContain(LOADING);
+      expect(await readNames()).toEqual(NAMES);
+
+      await clock.advance(5 * SECOND);
+
+      expect(await output).toEqual({});
+      expect(await readLoading()).toBeUndefined();
+      expect(await readNames()).toEqual(["Push it"]);
+    });
+  }
+
+  for (const surface of ["terminal", "desktop"] as const) {
+    test(`a light runs through the line, except with less motion (${surface})`, async ($, on) => {
+      const { clock } = createWorld(on, {
+        modelDelaySeconds: 5,
+        surfaces: [surface],
+      });
+
+      await answerOnce($);
+      await clock.advance(SECOND);
+
+      const ui = await mountRow($, surface);
+
+      const readLight = async () => {
+        const texts = await ui.findAll({ in: "spinner", type: "Text" });
+
+        return texts
+          .filter(({ props: { color } }) => color === "claudeShimmer")
+          .map(({ text }) => text)
+          .join("");
+      };
+
+      await ui.advance(0.75 * SECOND);
+
+      expect(await readLight()).toBe("ng…");
+
+      await ui.advance(0.24 * SECOND);
+
+      expect(await readLight()).toBe("ing");
+
+      await ui.setMotionReduced(true);
+      const still = await ui.find({ in: "spinner", text: LOADING });
+      const drawn = await ui.drawn({ in: "spinner" });
+      await ui.advance(SECOND);
+
+      expect(still?.text).toBe(`✻ ${LOADING}`);
+      expect(await readLight()).toBe("");
+      expect(await ui.drawn({ in: "spinner" })).toEqual(drawn);
+    });
+  }
+
+  test("the line stands still for a screen reader", async ($, on) => {
+    const { clock } = createWorld(on, {
+      isScreenReader: true,
+      modelDelaySeconds: 5,
+    });
+
+    await answerOnce($);
+    await clock.advance(SECOND);
+    const ui = await mountRow($, "terminal");
+
+    expect(await ui.find({ type: "Client" })).toBeUndefined();
+
+    expect(await ui.find({ text: LOADING, type: "Text" })).toMatchObject({
+      text: `✻ ${LOADING}`,
+    });
+  });
+
+  for (const { name, options } of [
+    { name: "fails", options: { modelFailure: OVERLOADED } },
+    { name: "is refused", options: { modelRefusal: NOTHING_TO_READ } },
+    { name: "has no suggestions", options: { modelReply: replyWith() } },
+    { name: "isn't JSON", options: { modelReply: "Run the tests next!" } },
+  ]) {
+    test(`the line goes away when the reply ${name}`, async ($, on) => {
+      const { clock } = createWorld(on, { modelDelaySeconds: 5, ...options });
+      await answerOnce($);
+      await clock.advance(SECOND);
+      const { readButtons, readLoading } = await show($);
+
+      expect(await readLoading()).toContain(LOADING);
+
+      await clock.advance(5 * SECOND);
+
+      expect(await readLoading()).toBeUndefined();
+      expect(await readButtons()).toEqual([]);
+    });
+  }
+
+  for (const { name, moveOn } of [
+    {
+      name: "the next turn starts",
+      moveOn: async ($: Engine) => {
+        await start($, "Something else");
+      },
+    },
+    {
+      name: "the conversation is cleared",
+      moveOn: async ($: Engine) => {
+        await $.session.load({ messages: [] });
+      },
+    },
+    {
+      name: "the mod is loaded again",
+      moveOn: async ($: Engine) => {
+        await $.session.start({
+          cwd: "/work",
+          isInteractive: true,
+          surface: "terminal",
+        });
+      },
+    },
+  ]) {
+    test(`the line goes away when ${name}`, async ($, on) => {
+      const { clock } = createWorld(on, { modelDelaySeconds: 5 });
+      await answerOnce($);
+      await clock.advance(SECOND);
+      const { readLoading } = await show($);
+
+      expect(await readLoading()).toContain(LOADING);
+
+      await moveOn($);
+
+      expect(await readLoading()).toBeUndefined();
+    });
+  }
+
+  test("the line stays for the next request when the one before it ends", async ($, on) => {
+    const { clock } = createWorld(on, { modelDelaySeconds: 5 });
+    await answerOnce($);
+    await clock.advance(3 * SECOND);
+    const output = startNext($);
+    await clock.advance(3 * SECOND);
+    const { readLoading, readNames } = await show($);
+
+    expect(await readLoading()).toContain(LOADING);
+    expect(await readNames()).toEqual(NOTHING);
+
+    await clock.advance(3 * SECOND);
+
+    expect(await output).toEqual({});
+    expect(await readLoading()).toBeUndefined();
+    expect(await readNames()).toEqual(NAMES);
+  });
+
+  for (const { name, props } of [
+    { name: "a survey has the space", props: { hasSurvey: true } },
+    { name: "Claude Code shows its own", props: { isWorking: true } },
+    {
+      name: "a subagent's conversation is open",
+      props: { agentId: "agent-1" },
+    },
+  ]) {
+    test(`there is no line while ${name}`, async ($, on) => {
+      const { clock } = createWorld(on, { modelDelaySeconds: 5 });
+      await answerOnce($);
+      await clock.advance(SECOND);
+      const { readLoading } = await show($, "terminal", props);
+
+      expect(await readLoading()).toBeUndefined();
+    });
+  }
 });
 
 describe("the full prompts", () => {

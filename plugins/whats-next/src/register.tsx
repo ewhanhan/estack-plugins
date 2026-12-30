@@ -8,12 +8,14 @@ import type {
 import type { Row } from "../plugin/types/index.d.ts";
 import { drawAppRow } from "./app-row.tsx";
 import { isAttendedAfter } from "./attendance.ts";
+import { drawLoading } from "./loading.tsx";
 import type { Actions } from "./row-parts.ts";
 import { readSettings } from "./settings.ts";
 import { parseSuggestions, requestSuggestions } from "./suggestions.ts";
 import type { Count } from "./suggestions.ts";
 import { drawTerminalRow } from "./terminal-row.tsx";
 
+// oxlint-disable-next-line sonarjs/no-duplicate-string -- Claude Code reads the name in an atom from the source, so it has to be written out there.
 const command = "whats-next";
 const empty: Row = { isExpanded: true, suggestions: [] };
 
@@ -21,6 +23,18 @@ const shown = atom({ key: "row", plugin: "whats-next" }, empty, {
   // oxlint-disable-next-line anti-slop/no-shape-in-symbol-names -- Claude Code's own name for it.
   shape: "kinds",
 });
+
+const suggesting = atom({ key: "isSuggesting", plugin: "whats-next" }, false);
+
+const setSuggesting = async (
+  $: EngineInterface,
+  isSuggesting: boolean,
+  signal?: AbortSignal
+) => {
+  await update($, suggesting, (current) =>
+    signal?.aborted === true ? current : isSuggesting
+  );
+};
 
 const clear = async ($: EngineInterface) => {
   await update($, shown, () => empty);
@@ -58,23 +72,19 @@ const explainError = (message: string) =>
     ? "in a new, cleared or resumed conversation, Claude has to answer a prompt first"
     : message.replaceAll(/\s+/gu, " ");
 
-const tryToSuggest = async (
+const askModel = async (
   $: EngineInterface,
   count: Count,
   signal: AbortSignal
 ) => {
+  await setSuggesting($, true, signal);
+
   try {
-    const surfaces = await $.session.surfaces();
-
-    if (surfaces.length === 0) {
-      return "nothing here can show them";
-    }
-
     const reply = await $.model.complete(requestSuggestions(count), { signal });
     const isExpanded = (await $.store.get("isExpanded")) !== false;
 
     if (signal.aborted) {
-      return "the conversation moved on";
+      return String(signal.reason);
     }
 
     if (!reply.isAnswered) {
@@ -91,6 +101,22 @@ const tryToSuggest = async (
     );
 
     return suggestions.length === 0 ? "the model had none" : null;
+  } finally {
+    await setSuggesting($, false, signal);
+  }
+};
+
+const tryToSuggest = async (
+  $: EngineInterface,
+  count: Count,
+  signal: AbortSignal
+) => {
+  try {
+    const surfaces = await $.session.surfaces();
+
+    return surfaces.length === 0
+      ? "nothing here can show them"
+      : await askModel($, count, signal);
   } catch (error) {
     return explainError(String(error));
   }
@@ -128,6 +154,15 @@ const suggest = async (
  * `/whats-next` keeps the old row until the reply comes, because a request that
  * fails has nothing to put in its place.
  *
+ * While the model is asked, a spinner stands where the heading goes, except while
+ * Claude Code shows its own, as it does during `/whats-next`. That isn't
+ * saved with the row, or a resume could bring back a spinner that never ends. A
+ * request turns it off when it is done, but not once it was aborted, so that an
+ * old request can't turn off the spinner of the next one. Whoever aborts one
+ * without starting another turns it off instead.
+ * `session.start` turns it off too, because it also comes after the mod was
+ * loaded again, when what the session keeps is still there but the request isn't.
+ *
  * Claude Code's own suggestion is turned down before it is made, because it
  * would cost a second request for the same thing. That event can't start the
  * mod's request instead: it comes only in the terminal, not after the first
@@ -146,8 +181,8 @@ export const register: Register = (on, options) => {
   let isAttended = true;
   let request = new AbortController();
 
-  const dropRequest = () => {
-    request.abort();
+  const dropRequest = (why = "the conversation moved on") => {
+    request.abort(why);
     request = new AbortController();
   };
 
@@ -160,6 +195,7 @@ export const register: Register = (on, options) => {
   on("turn.start", async ($, e, next) => {
     if (e.agentId === undefined) {
       dropRequest();
+      await setSuggesting($, false);
       await clear($);
     }
 
@@ -183,6 +219,8 @@ export const register: Register = (on, options) => {
   });
 
   on("session.start", async ($, e, next) => {
+    await setSuggesting($, false);
+
     await $.command.register({
       name: command,
       description: "Suggest what to ask next",
@@ -205,18 +243,20 @@ export const register: Register = (on, options) => {
     on("ui.offer", { kind: "suggestion" }, () => ({ isShown: false }));
   }
 
-  on("session.load", async (_$, e, next) => {
+  on("session.load", async ($, e, next) => {
     dropRequest();
+    await setSuggesting($, false);
 
     return await next(e);
   });
 
   on("ui.render", { component: "AbovePrompt" }, async ($, e, next) => {
     const row = await read($, shown);
-    const { hasSurvey, view } = e.props;
+    const { hasSurvey, isWorking, view } = e.props;
+    const isLoading = (await read($, suggesting)) && !isWorking;
 
     if (
-      row.suggestions.length === 0 ||
+      (row.suggestions.length === 0 && !isLoading) ||
       hasSurvey ||
       view.agentId !== undefined
     ) {
@@ -225,6 +265,8 @@ export const register: Register = (on, options) => {
 
     const actions: Actions = {
       dismiss: async () => {
+        dropRequest("you dismissed them");
+        await setSuggesting($, false);
         await clear($);
       },
       pick: async (text) => {
@@ -242,9 +284,10 @@ export const register: Register = (on, options) => {
     };
 
     const parts = $.ui.resolve(e);
+    const loading = isLoading ? await drawLoading($, e) : null;
 
     return e.surface === "terminal"
-      ? drawTerminalRow(parts, e.props, row, actions)
-      : drawAppRow(parts, row, actions);
+      ? drawTerminalRow(parts, e.props, row, actions, loading)
+      : drawAppRow(parts, row, actions, loading);
   });
 };

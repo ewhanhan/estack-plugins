@@ -51,7 +51,7 @@ jobs:
         run: |
           cp LICENSE README.md plugin/
           git rm -r --cached --quiet plugin/test plugin/tsconfig.json
-          git add --force plugin/LICENSE plugin/README.md plugin/hooks/register.js
+          git add --force plugin/LICENSE plugin/README.md plugin/hooks/register.js plugin/hooks/spinner.js
           tree=$(git write-tree --prefix=plugin/)
           parent=()
           if git fetch --depth=1 origin release; then

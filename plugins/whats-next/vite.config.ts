@@ -8,6 +8,7 @@ import { defineConfig } from "vite-plus";
 
 const generated = [
   "plugin/hooks/register.js",
+  "plugin/hooks/spinner.js",
   "plugin/.claude-plugin/types/**",
 ];
 
@@ -19,7 +20,7 @@ export default defineConfig({
       neverBundle: ["claude-code"],
     },
     dts: false,
-    entry: ["src/register.tsx"],
+    entry: ["src/register.tsx", "src/spinner.tsx"],
     outDir: "plugin/hooks",
     outExtensions: () => ({ js: ".js" }),
     platform: "neutral",

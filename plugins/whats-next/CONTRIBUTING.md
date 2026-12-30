@@ -27,9 +27,11 @@ claude --plugin-dir plugin
 | `src/terminal-row.tsx` | Draws them in the terminal |
 | `src/lines.ts` | Counts the lines that a text takes, tells whether they split a word, and shares out the free ones |
 | `src/app-row.tsx` | Draws them in the desktop app, in VS Code and on phones |
+| `src/loading.tsx` | Says that suggestions are on their way, in each app |
+| `src/spinner.tsx` | Moves that line in the terminal and the desktop app |
 | `src/row-parts.ts` | Holds the icons, the buttons and the card frame that both use |
 | `src/icon.svg` | The plugin's icon, which `plugin/.claude-plugin/icon.png` is drawn from |
-| `plugin/` | What people install. The build adds `hooks/register.js` |
+| `plugin/` | What people install. The build adds `hooks/register.js` and `hooks/spinner.js` |
 | `evals/` | Measures how good the suggestions are |
 
 ## Change the icon
