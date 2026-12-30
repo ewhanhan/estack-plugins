@@ -53,8 +53,9 @@ export const setPhase = (calls: readonly Call[], id: string, phase: Phase) =>
   calls.map((call) => (call.id === id ? { ...call, phase } : call));
 
 /**
- * Ends the calls that nothing follows anymore. A call is `followed` by the hook
- * that waits for its result, and that hook is gone after a resume or a reload.
+ * Ends the calls that nothing follows anymore. A call is followed while a hook waits for
+ * its result. After a resume no hook does. After a reload it still does, in the old copy
+ * of the mod.
  */
 export const stopOrphans = (
   calls: readonly Call[],
