@@ -34,6 +34,7 @@ const COMMIT: Suggestion = {
 
 const PUSH = { name: "Push it", prompt: "Push the branch." };
 const NAMES = ["Run the tests", "Handle more numbers", "Commit this"];
+const FULL_PROMPTS = new Set([RUN.prompt, HANDLE.prompt]);
 
 const NAMES_WITH_ICONS = [
   "▶\uFE0E Run the tests",
@@ -221,9 +222,10 @@ const show = async (
     readonly agentId?: string;
     readonly columns?: number;
     readonly hasSurvey?: boolean;
+    readonly rows?: number;
   } = {}
 ) => {
-  const { agentId, columns = 80, hasSurvey = false } = props;
+  const { agentId, columns = 80, hasSurvey = false, rows = 20 } = props;
 
   const ui = await $.ui.mount({
     component: "AbovePrompt",
@@ -233,8 +235,8 @@ const show = async (
       bodyColumns: columns,
       isCollapsed: false,
       isWorking: false,
-      maxRows: 20,
-      scroll: { bodyRows: 20, offset: 0 },
+      maxRows: rows,
+      scroll: { bodyRows: rows, offset: 0 },
       view: agentId === undefined ? {} : { agentId },
     },
     surface,
@@ -289,11 +291,24 @@ const show = async (
     const elements = await ui.findAll({});
 
     return elements
-      .filter(({ type }) => type === "Button" || type === "Markdown")
+      .filter(
+        ({ text, type }) =>
+          type === "Button" ||
+          type === "Markdown" ||
+          (type === "Text" && FULL_PROMPTS.has(text))
+      )
       .map(({ props: { label }, text, type }) =>
-        type === "Button" ? String(label) : text.replaceAll(/^> /gmu, "")
+        type === "Button" ? String(label) : text
       )
       .filter((text) => !SMALL_BUTTONS.has(text));
+  };
+
+  const readPromptLimits = async () => {
+    const texts = await ui.findAll({ type: "Text" });
+
+    return texts
+      .filter(({ text }) => FULL_PROMPTS.has(text))
+      .map(({ props: { maxLines } }) => Number(maxLines));
   };
 
   const press = async (label: string) => {
@@ -315,6 +330,7 @@ const show = async (
     readDimTexts,
     readHovers,
     readNames,
+    readPromptLimits,
     readPrompts,
     readTopToBottom,
   };
@@ -479,17 +495,66 @@ describe("the full prompts", () => {
     });
   }
 
-  test("come after all the names in a narrow terminal, so that a short window keeps every number key", async ($, on) => {
+  test("stand under their own names in a narrow terminal too", async ($, on) => {
     const { clock } = createWorld(on);
     await answerOnce($);
     await clock.settle();
     const { readTopToBottom } = await show($, "terminal", { columns: 55 });
 
     expect(await readTopToBottom()).toEqual([
-      ...NAMES,
-      "Run the tests in add.test.js.",
-      "Make add.js handle:\n- negative numbers\n- decimals",
+      "Run the tests",
+      RUN.prompt,
+      "Handle more numbers",
+      LIST,
+      "Commit this",
     ]);
+  });
+
+  for (const { limits, rows } of [
+    { limits: [8, 8], rows: 20 },
+    { limits: [1, 1], rows: 7 },
+    { limits: [], rows: 5 },
+  ]) {
+    test(`are cut to fit a narrow terminal with room for ${rows} rows, so that every number key works`, async ($, on) => {
+      const { clock } = createWorld(on);
+      await answerOnce($);
+      await clock.settle();
+
+      const { readNames, readPromptLimits, readPrompts } = await show(
+        $,
+        "terminal",
+        { columns: 55, rows }
+      );
+
+      expect(await readNames()).toEqual(NAMES);
+      expect(await readPromptLimits()).toEqual(limits);
+      expect(await readPrompts()).toEqual(NOTHING);
+    });
+  }
+
+  test("are cut to fit a short terminal too, also when it is wide", async ($, on) => {
+    const { clock } = createWorld(on);
+    await answerOnce($);
+    await clock.settle();
+
+    const { readNames, readPromptLimits, readPrompts } = await show(
+      $,
+      "terminal",
+      { columns: 120, rows: 9 }
+    );
+
+    expect(await readNames()).toEqual(NAMES);
+    expect(await readPromptLimits()).toEqual([2, 2]);
+    expect(await readPrompts()).toEqual(NOTHING);
+  });
+
+  test("are shown in full once a wide terminal has room for 10 rows", async ($, on) => {
+    const { clock } = createWorld(on);
+    await answerOnce($);
+    await clock.settle();
+    const { readPrompts } = await show($, "terminal", { rows: 10 });
+
+    expect(await readPrompts()).toEqual([RUN.prompt, LIST]);
   });
 
   test("of only two suggestions stand under their names in that terminal too", async ($, on) => {

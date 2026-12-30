@@ -240,7 +240,7 @@ export const register: Register = (on, options) => {
     const parts = $.ui.resolve(e);
 
     return e.surface === "terminal"
-      ? drawTerminalRow(parts, e.props.bodyColumns, row, actions)
+      ? drawTerminalRow(parts, e.props, row, actions)
       : drawAppRow(parts, row, actions);
   });
 };

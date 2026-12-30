@@ -25,7 +25,7 @@ To make room for Claude's answer, press 4. Only the names and their icons stay, 
 
 The mod remembers this choice for later answers and sessions. If a prompt is the same as its name, only the name is shown.
 
-In a narrow terminal, the names are in the top line and the full prompts are in a list under them.
+In a narrow or short terminal, the suggestions are in a list, each name with its prompt under it. If the window is too short for all of them, long prompts end in "…". You still get the full prompt when you pick one.
 
 Press 0 to hide the suggestions. They also go away when you send your next prompt.
 

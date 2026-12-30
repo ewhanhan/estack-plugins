@@ -3,6 +3,7 @@ import type { TextProps } from "claude-code";
 import type { Row, Suggestion } from "../plugin/types/index.d.ts";
 import {
   CARD_COLUMNS,
+  CARD_ROWS,
   cardFrame,
   cardName,
   dismissButton,
@@ -14,44 +15,59 @@ import {
 } from "./row-parts.ts";
 import type { Actions, Parts } from "./row-parts.ts";
 
-const quote = (text: string) => text.replaceAll(/^/gmu, "> ");
+/** The room for the row, in columns and rows of the terminal. */
+type Room = {
+  readonly bodyColumns: number;
+  readonly maxRows: number;
+};
 
 /**
- * Draws the suggestions in a terminal of that many columns: as cards side by
- * side, each with its name as a button above its full prompt. Minimized, only
- * the names stay, in the top line, where the buttons that minimize and dismiss
- * keep their place. A prompt that is the same as its name isn't repeated.
+ * Draws the suggestions in the terminal: as cards side by side, each with its
+ * name as a button above its full prompt. Minimized, only the names stay, in the
+ * top line, where the buttons that minimize and dismiss keep their place. A
+ * prompt that is the same as its name isn't repeated.
  *
- * A window that is too short for the row cuts off its end, and a number key
- * works only while its button is visible. So the cards never wrap: a terminal
- * that is too narrow for them keeps the names in the top line, and gets the
- * prompts as a numbered list under it.
+ * A row that is taller than its room scrolls, and a number key works only while
+ * its button is in view. So the cards never wrap: a terminal that is too narrow
+ * or too short for them gets the suggestions as a list. There the top line and
+ * each name take one line, and the prompts share the lines that are left. A
+ * prompt that needs more ends in "…", or is left out when there is no line for
+ * it. The prompts are Texts there, because a Markdown can't be cut to a number
+ * of lines. In a card, a prompt that is too long scrolls instead, which keeps the
+ * names in view.
  *
  * The buttons are plain, as in `1: name`, because the terminal doesn't show the
  * key of any other kind. A name is cut off or wraps only inside a Box, which also
  * puts a space before the button. The texts are moved in by the same space, so
  * that everything lines up. The icon has a Box of its own that keeps its width, so
- * that a long name is cut off or wraps beside it. `dimColor` on a button doesn't
+ * that a long name is cut off or wraps beside it. In a card, the prompt starts
+ * under the name, not under the icon, to line up with a name that wraps. `dimColor` on a button doesn't
  * reach a text in a Box, so the dim labels have it themselves.
  */
 export const drawTerminalRow = (
   { Box, Button, Markdown, Text }: Parts,
-  columns: number,
+  { bodyColumns, maxRows }: Room,
   { isExpanded, suggestions }: Row,
   { dismiss, pick, toggle }: Actions
 ) => {
-  const hasMore = suggestions.some(hasFullPrompt);
+  const promptCount = suggestions.filter(hasFullPrompt).length;
+  const hasMore = promptCount > 0;
   const isOpen = isExpanded && hasMore;
-  const hasRoom = columns >= suggestions.length * (CARD_COLUMNS + 1);
-  const hasCards = isOpen && hasRoom;
-  const hasList = isOpen && !hasRoom;
+
+  const hasRoomForCards =
+    bodyColumns >= suggestions.length * (CARD_COLUMNS + 1) &&
+    maxRows > CARD_ROWS;
+
+  const promptLines = Math.floor(
+    (maxRows - 1 - suggestions.length) / promptCount
+  );
+
   const toggleProps = toggleButton(isExpanded, toggle);
 
   const heading = (
-    <Box paddingLeft={1}>
-      <Text color="claude">{"✻ "}</Text>
-      <Text dimColor size="footnote">
-        Suggested next
+    <Box minWidth={0} paddingLeft={1}>
+      <Text {...oneLine}>
+        <Text color="claude">✻</Text> <Text dimColor>Suggested next</Text>
       </Text>
     </Box>
   );
@@ -76,13 +92,18 @@ export const drawTerminalRow = (
   };
 
   const topLine = (
-    <Box alignItems="center" columnGap={2} flexWrap="wrap" minWidth={0}>
-      {hasCards
+    <Box
+      alignItems="center"
+      columnGap={2}
+      flexWrap={isOpen ? "nowrap" : "wrap"}
+      minWidth={0}
+    >
+      {isOpen
         ? heading
         : suggestions.map((suggestion, index) =>
             drawName(suggestion, index, oneLine)
           )}
-      <Box columnGap={2} flexGrow={1} justifyContent="flex-end">
+      <Box columnGap={2} flexGrow={1} flexShrink={0} justifyContent="flex-end">
         {hasMore ? (
           <Button {...toggleProps} plain>
             <Box>
@@ -111,7 +132,7 @@ export const drawTerminalRow = (
             {drawName(suggestion, index, { ...cardName, weight: "semibold" })}
           </Box>
           {hasFullPrompt(suggestion) ? (
-            <Box flexDirection="column" paddingLeft={4} paddingRight={1}>
+            <Box flexDirection="column" paddingLeft={6} paddingRight={1}>
               <Markdown dimColor text={suggestion.prompt} />
             </Box>
           ) : null}
@@ -121,25 +142,31 @@ export const drawTerminalRow = (
   );
 
   const list = (
-    <Box flexDirection="column" rowGap={1}>
-      {suggestions.map((suggestion, index) =>
-        hasFullPrompt(suggestion) ? (
-          <Box columnGap={2} key={`prompt-${index}`} paddingLeft={1}>
-            <Text dimColor>{String(index + 1)}</Text>
-            <Box flexShrink={1} minWidth={0}>
-              <Markdown dimColor text={quote(suggestion.prompt)} />
+    <Box flexDirection="column">
+      {suggestions.map((suggestion, index) => (
+        <Box flexDirection="column" key={`item-${index}`} minWidth={0}>
+          {drawName(suggestion, index, {
+            ...oneLine,
+            ...cardName,
+            weight: "semibold",
+          })}
+          {hasFullPrompt(suggestion) && promptLines > 0 ? (
+            <Box paddingLeft={4} paddingRight={1}>
+              <Text dimColor maxLines={promptLines}>
+                {suggestion.prompt}
+              </Text>
             </Box>
-          </Box>
-        ) : null
-      )}
+          ) : null}
+        </Box>
+      ))}
     </Box>
   );
 
   return (
     <Box flexDirection="column" minWidth={0}>
       {topLine}
-      {hasCards ? cards : null}
-      {hasList ? list : null}
+      {isOpen && hasRoomForCards ? cards : null}
+      {isOpen && !hasRoomForCards ? list : null}
     </Box>
   );
 };
