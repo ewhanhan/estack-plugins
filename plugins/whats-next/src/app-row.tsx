@@ -1,15 +1,13 @@
-import type { TextProps } from "claude-code";
-
 import type { Row, Suggestion } from "../plugin/types/index.d.ts";
 import {
   cardFrame,
-  cardName,
   dismissButton,
   hasFullPrompt,
   KIND_ICONS,
   oneLine,
   pickButton,
   toggleButton,
+  underlineOnHover,
 } from "./row-parts.ts";
 import type { Actions, Parts } from "./row-parts.ts";
 
@@ -34,20 +32,17 @@ export const drawAppRow = (
 ) => {
   const hasMore = suggestions.some(hasFullPrompt);
   const hasCards = isExpanded && hasMore;
+  const nameStyle = hasCards ? underlineOnHover : {};
   const toggleProps = toggleButton(isExpanded, toggle);
 
-  const drawName = (
-    suggestion: Suggestion,
-    index: number,
-    style: TextProps = {}
-  ) => {
+  const drawName = (suggestion: Suggestion, index: number) => {
     const { color, icon } = KIND_ICONS[suggestion.kind];
 
     return (
       <Button {...pickButton(suggestion, index, pick)}>
         <Text {...oneLine}>
           <Text color={color}>{icon}</Text>{" "}
-          <Text {...style}>{suggestion.name}</Text>
+          <Text {...nameStyle}>{suggestion.name}</Text>
         </Text>
       </Button>
     );
@@ -74,7 +69,7 @@ export const drawAppRow = (
         : suggestions.map((suggestion, index) => drawName(suggestion, index))}
       {hasMore ? (
         <Box columnGap="xs" flexGrow={1} justifyContent="flex-end">
-          <Button {...toggleProps}>
+          <Button {...toggleProps} dimColor>
             <Text {...oneLine}>{toggleProps.label}</Text>
           </Button>
         </Box>
@@ -93,7 +88,7 @@ export const drawAppRow = (
           paddingX="md"
           rowGap="sm"
         >
-          <Box minWidth={0}>{drawName(suggestion, index, cardName)}</Box>
+          <Box minWidth={0}>{drawName(suggestion, index)}</Box>
           {hasFullPrompt(suggestion) ? (
             <Box flexDirection="column">
               <Markdown text={suggestion.prompt} />
@@ -110,7 +105,7 @@ export const drawAppRow = (
         {topLine}
         {hasCards ? cards : null}
       </Box>
-      <Button {...dismissButton(dismiss)}>
+      <Button {...dismissButton(dismiss)} dimColor>
         <Text {...oneLine}>Dismiss</Text>
       </Button>
     </Box>

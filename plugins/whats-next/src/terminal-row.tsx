@@ -5,13 +5,13 @@ import {
   CARD_COLUMNS,
   CARD_ROWS,
   cardFrame,
-  cardName,
   dismissButton,
   hasFullPrompt,
   KIND_ICONS,
   oneLine,
   pickButton,
   toggleButton,
+  underlineOnHover,
 } from "./row-parts.ts";
 import type { Actions, Parts } from "./row-parts.ts";
 
@@ -19,6 +19,29 @@ import type { Actions, Parts } from "./row-parts.ts";
 type Room = {
   readonly bodyColumns: number;
   readonly maxRows: number;
+};
+
+type Layout = "names" | "cards" | "list";
+
+const NAME_STYLES: Readonly<Record<Layout, TextProps>> = {
+  names: oneLine,
+  cards: { ...underlineOnHover, weight: "semibold" },
+  list: { ...oneLine, ...underlineOnHover, weight: "semibold" },
+};
+
+const chooseLayout = (
+  { bodyColumns, maxRows }: Room,
+  { isExpanded, suggestions }: Row
+) => {
+  if (!isExpanded || !suggestions.some(hasFullPrompt)) {
+    return "names";
+  }
+
+  const hasRoomForCards =
+    bodyColumns >= suggestions.length * (CARD_COLUMNS + 1) &&
+    maxRows > CARD_ROWS;
+
+  return hasRoomForCards ? "cards" : "list";
 };
 
 /**
@@ -41,27 +64,18 @@ type Room = {
  * puts a space before the button. The texts are moved in by the same space, so
  * that everything lines up. The icon has a Box of its own that keeps its width, so
  * that a long name is cut off or wraps beside it. In a card, the prompt starts
- * under the name, not under the icon, to line up with a name that wraps. `dimColor` on a button doesn't
- * reach a text in a Box, so the dim labels have it themselves.
+ * under the name, not under the icon, to line up with a name that wraps.
+ * `dimColor` on a button doesn't reach a text in a Box, so the dim labels have it
+ * themselves.
  */
 export const drawTerminalRow = (
   { Box, Button, Markdown, Text }: Parts,
-  { bodyColumns, maxRows }: Room,
-  { isExpanded, suggestions }: Row,
+  room: Room,
+  row: Row,
   { dismiss, pick, toggle }: Actions
 ) => {
-  const promptCount = suggestions.filter(hasFullPrompt).length;
-  const hasMore = promptCount > 0;
-  const isOpen = isExpanded && hasMore;
-
-  const hasRoomForCards =
-    bodyColumns >= suggestions.length * (CARD_COLUMNS + 1) &&
-    maxRows > CARD_ROWS;
-
-  const promptLines = Math.floor(
-    (maxRows - 1 - suggestions.length) / promptCount
-  );
-
+  const { isExpanded, suggestions } = row;
+  const layout = chooseLayout(room, row);
   const toggleProps = toggleButton(isExpanded, toggle);
 
   const heading = (
@@ -72,11 +86,7 @@ export const drawTerminalRow = (
     </Box>
   );
 
-  const drawName = (
-    suggestion: Suggestion,
-    index: number,
-    style: TextProps
-  ) => {
+  const drawName = (suggestion: Suggestion, index: number) => {
     const { color, icon } = KIND_ICONS[suggestion.kind];
 
     return (
@@ -85,7 +95,7 @@ export const drawTerminalRow = (
           <Box flexShrink={0}>
             <Text color={color}>{icon}</Text>
           </Box>
-          <Text {...style}>{suggestion.name}</Text>
+          <Text {...NAME_STYLES[layout]}>{suggestion.name}</Text>
         </Box>
       </Button>
     );
@@ -95,16 +105,14 @@ export const drawTerminalRow = (
     <Box
       alignItems="center"
       columnGap={2}
-      flexWrap={isOpen ? "nowrap" : "wrap"}
+      flexWrap={layout === "names" ? "wrap" : "nowrap"}
       minWidth={0}
     >
-      {isOpen
-        ? heading
-        : suggestions.map((suggestion, index) =>
-            drawName(suggestion, index, oneLine)
-          )}
+      {layout === "names"
+        ? suggestions.map((suggestion, index) => drawName(suggestion, index))
+        : heading}
       <Box columnGap={2} flexGrow={1} flexShrink={0} justifyContent="flex-end">
-        {hasMore ? (
+        {suggestions.some(hasFullPrompt) ? (
           <Button {...toggleProps} plain>
             <Box>
               <Text {...oneLine} dimColor>
@@ -124,12 +132,12 @@ export const drawTerminalRow = (
     </Box>
   );
 
-  const cards = (
+  const drawCards = () => (
     <Box flexWrap="wrap" gap={1}>
       {suggestions.map((suggestion, index) => (
         <Box {...cardFrame} key={`card-${index}`}>
           <Box minWidth={0} paddingRight={1}>
-            {drawName(suggestion, index, { ...cardName, weight: "semibold" })}
+            {drawName(suggestion, index)}
           </Box>
           {hasFullPrompt(suggestion) ? (
             <Box flexDirection="column" paddingLeft={6} paddingRight={1}>
@@ -141,32 +149,37 @@ export const drawTerminalRow = (
     </Box>
   );
 
-  const list = (
-    <Box flexDirection="column">
-      {suggestions.map((suggestion, index) => (
-        <Box flexDirection="column" key={`item-${index}`} minWidth={0}>
-          {drawName(suggestion, index, {
-            ...oneLine,
-            ...cardName,
-            weight: "semibold",
-          })}
-          {hasFullPrompt(suggestion) && promptLines > 0 ? (
-            <Box paddingLeft={4} paddingRight={1}>
-              <Text dimColor maxLines={promptLines}>
-                {suggestion.prompt}
-              </Text>
-            </Box>
-          ) : null}
-        </Box>
-      ))}
-    </Box>
-  );
+  const drawList = () => {
+    const promptCount = suggestions.filter(hasFullPrompt).length;
+    const topLineAndNames = 1 + suggestions.length;
+
+    const promptLines = Math.floor(
+      (room.maxRows - topLineAndNames) / promptCount
+    );
+
+    return (
+      <Box flexDirection="column">
+        {suggestions.map((suggestion, index) => (
+          <Box flexDirection="column" key={`item-${index}`} minWidth={0}>
+            {drawName(suggestion, index)}
+            {hasFullPrompt(suggestion) && promptLines > 0 ? (
+              <Box paddingLeft={4} paddingRight={1}>
+                <Text dimColor maxLines={promptLines}>
+                  {suggestion.prompt}
+                </Text>
+              </Box>
+            ) : null}
+          </Box>
+        ))}
+      </Box>
+    );
+  };
 
   return (
     <Box flexDirection="column" minWidth={0}>
       {topLine}
-      {isOpen && hasRoomForCards ? cards : null}
-      {isOpen && !hasRoomForCards ? list : null}
+      {layout === "cards" ? drawCards() : null}
+      {layout === "list" ? drawList() : null}
     </Box>
   );
 };

@@ -68,10 +68,11 @@ export const cardFrame = {
 } as const;
 
 /**
- * Underlines the name in a card while the mouse is over the card, because only
- * the name can be clicked. Claude Code refuses it outside a card.
+ * Underlines a name while the mouse is over the Box around it and its prompt,
+ * because only the name can be clicked. Claude Code refuses it when no Box around
+ * the name has a `key`.
  */
-export const cardName = { hover: { underline: true } } as const;
+export const underlineOnHover = { hover: { underline: true } } as const;
 
 /** Keeps a label on one line. A label that is too long ends in "…". */
 export const oneLine = {
@@ -102,7 +103,6 @@ export const toggleButton = (
   isExpanded: boolean,
   toggle: Actions["toggle"]
 ) => ({
-  dimColor: true,
   hotkey: "4",
   key: "toggle",
   label: isExpanded ? "Less" : "More",
@@ -112,7 +112,6 @@ export const toggleButton = (
 /** The button that hides the suggestions. */
 export const dismissButton = (dismiss: Actions["dismiss"]) =>
   ({
-    dimColor: true,
     hotkey: "0",
     key: "dismiss",
     label: "Dismiss",
