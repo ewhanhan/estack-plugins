@@ -2,6 +2,8 @@ import type { Rating } from "./judge.ts";
 
 export const OUTCOMES = ["better", "worse", "split", "even"] as const;
 
+type Outcome = (typeof OUTCOMES)[number];
+
 /**
  * Compares two versions on the same turn, from the places that the judges gave
  * them, with the judges in the same order in both. `ours` is better or worse
@@ -17,12 +19,12 @@ export const compare = (
   );
 
   if (leads.includes(1) && leads.includes(-1)) {
-    return "split";
+    return "split" satisfies Outcome;
   }
 
   if (leads.length === 0 || leads.includes(0)) {
-    return "even";
+    return "even" satisfies Outcome;
   }
 
-  return leads.includes(1) ? "better" : "worse";
+  return (leads.includes(1) ? "better" : "worse") satisfies Outcome;
 };

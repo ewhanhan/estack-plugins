@@ -54,7 +54,13 @@ const replySchema = z.discriminatedUnion("isAnswered", [
 
 const turnEndSchema = z.discriminatedUnion("reason", [
   z.object({ reason: z.literal("answer"), replies: z.array(replySchema) }),
-  z.object({ reason: z.enum(["aborted", "error", "refusal"]) }),
+  z.object({
+    reason: z.enum({
+      aborted: "aborted",
+      error: "error",
+      refusal: "refusal",
+    } satisfies { [Reason in Exclude<TurnEnd["reason"], "answer">]: Reason }),
+  }),
 ]) satisfies z.ZodMiniType<TurnEnd>;
 
 const converse = async (
