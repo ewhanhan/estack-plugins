@@ -51,6 +51,14 @@ describe(shareLines, () => {
     expect(shareLines([9, 1, 2], 7)).toStrictEqual([4, 1, 2]);
   });
 
+  it("leaves no line empty while a text is cut", () => {
+    expect(shareLines([3, 1, 2], 4)).toStrictEqual([2, 1, 1]);
+  });
+
+  it("gives an odd line to the first of the texts that need it", () => {
+    expect(shareLines([5, 5, 5], 8)).toStrictEqual([3, 3, 2]);
+  });
+
   it("shares what nobody needs, in case a text takes more than was counted", () => {
     expect(shareLines([3, 1, 2], 12)).toStrictEqual([5, 3, 4]);
   });
