@@ -177,13 +177,15 @@ const webSearch = defineTool({
   subject: (input) => toText(input.query),
   note: (result) => count(result.results.flat().length, "result"),
   asked: (input) => [note(input.query)],
-  answered: (result) =>
-    output(
+  answered: (result, input) => [
+    note(input.query),
+    ...output(
       result.results
         .flat()
         .map(({ title, url }) => `${title}\n${url}`)
         .join("\n\n")
     ),
+  ],
 });
 
 const agent = defineTool({

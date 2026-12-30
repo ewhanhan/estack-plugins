@@ -42,6 +42,14 @@ A card takes three lines and a row takes one. To see more calls at once, choose 
 
 Your choice stays for later sessions. Other sessions that are open follow it too.
 
+## In a small terminal
+
+The timeline adapts to the room it has:
+
+- **Narrow**: it leaves out the bar first, then the fact, then the time, so that you can still read the file name or the command. Expand a call to see its whole path.
+- **Low**: it shows rows where fewer than two cards fit, even if you chose cards.
+- **Less than 110 columns, or not in full screen**: Claude Code puts it above the prompt box, in a frame of its own.
+
 ## Open and close it
 
 The timeline opens by itself at Claude's first tool call, if Claude Code uses the [full screen](https://code.claude.com/docs/en/fullscreen) and the terminal is at least 144 columns wide. When you close it, it stays closed.
@@ -135,8 +143,9 @@ The tests can't press arrow keys or see what is scrolled into view. After you ch
 | `src/pane-header.tsx` | Draws the filter and the totals |
 | `src/pane-call.tsx` | Draws a call: as a card, as a row, and expanded |
 | `src/pane-blocks.tsx` | Draws what an expanded call shows |
+| `src/grid.ts` | Decides which columns fit, and how wide they are |
 | `src/marks.ts` | Holds the icon and the color of each phase of a call |
-| `src/layout.ts` | Names the layouts, and keeps the one you chose |
+| `src/layout.ts` | Names the layouts, keeps the one you chose, and says when cards don't fit |
 | `src/tools.ts` | Says for each tool what its calls are about and what they show |
 | `src/tool.ts`, `src/blocks.ts` | Hold what those descriptions are made of |
 | `src/outcome.ts` | Tells failures, refusals and stopped calls apart |

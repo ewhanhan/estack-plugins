@@ -18,6 +18,8 @@ const SECOND = 1000;
 const PICTURE =
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
 
+const FRAME = "subtle";
+
 const nothing = (value?: never) => ({ value });
 
 type Input = Parameters<Engine["tool"]["call"]>[0];
@@ -208,18 +210,36 @@ const startCall = async (
   await clock.settle();
 };
 
-const mountPane = async ($: Engine, surface: RenderSurface = "terminal") => {
+type Room = {
+  readonly columns: number;
+  readonly placement: "dock" | "inline";
+  readonly rows: number;
+};
+
+const describePane = ({
+  columns = 80,
+  placement = "dock",
+  rows = 30,
+}: Partial<Room>) => ({
+  placement,
+  bodyColumns: columns,
+  isFocused: true,
+  scroll: { bodyRows: rows, offset: 0 },
+  title: "Timeline",
+  view: {},
+});
+
+const mountPane = async (
+  $: Engine,
+  {
+    surface = "terminal",
+    ...room
+  }: Partial<Room & { surface: RenderSurface }> = {}
+) => {
   const pane = await $.ui.mount({
     component: "Pane",
     plugin: PANE,
-    props: {
-      bodyColumns: 80,
-      isFocused: true,
-      placement: "dock",
-      scroll: { bodyRows: 30, offset: 0 },
-      title: "Timeline",
-      view: {},
-    },
+    props: describePane(room),
     requestId: PANE,
     surface,
   });
@@ -235,6 +255,11 @@ const mountPane = async ($: Engine, surface: RenderSurface = "terminal") => {
       await pane.select({ key: "filter", value });
     },
     find: pane.find,
+    findPath: async (path: string) => {
+      const texts = await pane.findAll({ type: "Text" });
+
+      return texts.find(({ text }) => text === path)?.props;
+    },
     listEdges: async () => {
       const boxes = await pane.findAll({ type: "Box" });
 
@@ -247,6 +272,9 @@ const mountPane = async ($: Engine, surface: RenderSurface = "terminal") => {
       const row = await pane.find({ key: await findKey(id) });
 
       return row?.text ?? null;
+    },
+    resize: async (resized: Partial<Room>) => {
+      await pane.redraw(describePane(resized));
     },
     readTexts: async () => {
       const texts = await pane.findAll({ type: "Text" });
@@ -484,6 +512,69 @@ describe("the layout", () => {
   });
 });
 
+describe("a small pane", () => {
+  test("drops the bar, then the fact, then the duration", async ($, on) => {
+    const world = createWorld(on);
+    await startCall($, world, "edit", EDIT, { sends: EDITED });
+    await startCall($, world, "test", TEST, { runSeconds: 5, sends: TESTED });
+    await world.clock.advance(5 * SECOND);
+    const { readRow, resize } = await mountPane($, { columns: 71 });
+
+    expect(await readRow("edit")).toBe("✓ Edit src/cart/total.ts +1 −1");
+    expect(await readRow("test")).toBe("✓ Bash npm test ━━━━━━ 5.0s");
+
+    await resize({ columns: 46 });
+
+    expect(await readRow("edit")).toBe("✓ Edit src/cart/total.ts +1 −1");
+    expect(await readRow("test")).toBe("✓ Bash npm test 5.0s");
+
+    await resize({ columns: 39 });
+
+    expect(await readRow("edit")).toBe("✓ Edit src/cart/total.ts");
+    expect(await readRow("test")).toBe("✓ Bash npm test 5.0s");
+
+    await resize({ columns: 32 });
+
+    expect(await readRow("test")).toBe("✓ Bash npm test");
+  });
+
+  test("lists rows where there is no room for two cards", async ($, on) => {
+    const world = createWorld(on);
+    await startCall($, world, "edit", EDIT, { sends: EDITED });
+    const { listEdges, resize } = await mountPane($, { rows: 13 });
+
+    expect(await listEdges()).toEqual([FRAME, "subtle"]);
+
+    await resize({ rows: 12 });
+
+    expect(await listEdges()).toEqual([FRAME]);
+  });
+
+  test("has no frame where Claude Code draws one", async ($, on) => {
+    const world = createWorld(on);
+    await startCall($, world, "test", TEST, { sends: TEST_FAILED });
+    const inline = await mountPane($, { placement: "inline" });
+    const desktop = await mountPane($, { surface: "desktop" });
+
+    expect(await inline.listEdges()).toEqual(["error"]);
+    expect(await desktop.listEdges()).toEqual(["error"]);
+  });
+
+  test("shows the whole path of an expanded call", async ($, on) => {
+    const world = createWorld(on);
+    await startCall($, world, "edit", EDIT, { sends: EDITED });
+    const { findPath, pressCall } = await mountPane($, { columns: 32 });
+
+    expect(await findPath("src/cart/total.ts")).toMatchObject({
+      wrap: "truncate-start",
+    });
+
+    await pressCall("edit");
+
+    expect(await findPath("src/cart/total.ts")).not.toHaveProperty("wrap");
+  });
+});
+
 describe("the pane", () => {
   test("lists only the calls that the filter lets through", async ($, on) => {
     const world = createWorld(on);
@@ -541,7 +632,7 @@ describe("the pane", () => {
 
     const rows = await Promise.all(
       (["desktop", "vscode", "mobile"] as const).map(async (surface) => {
-        const { readRow } = await mountPane($, surface);
+        const { readRow } = await mountPane($, { surface });
 
         return await readRow("edit");
       })

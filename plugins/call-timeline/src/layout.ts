@@ -9,6 +9,9 @@ export const LAYOUTS = ["cards", "rows"] as const;
 
 export type Layout = (typeof LAYOUTS)[number];
 
+const TALLEST_CARD_ROWS = 4;
+const MIN_CARDS = 2;
+
 const savedLayoutSchema = z.enum(LAYOUTS).catch("cards");
 
 /** Finds the layout with that name, or gives null when there is none. */
@@ -21,6 +24,13 @@ export const findLayout = (name: string) =>
  */
 export const readLayout = async ($: EngineInterface) =>
   savedLayoutSchema.parse(await $.store.get("layout"));
+
+/**
+ * Gives the layout for a list that many lines high. Where not even two cards fit, it
+ * is rows, because one card at a time is no list.
+ */
+export const fitLayout = (chosen: Layout, listRows: number) =>
+  listRows < MIN_CARDS * TALLEST_CARD_ROWS ? "rows" : chosen;
 
 /** Keeps the layout for this session and later ones. */
 export const saveLayout = async ($: EngineInterface, layout: Layout) => {

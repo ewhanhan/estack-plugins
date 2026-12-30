@@ -50,7 +50,7 @@ export const Header = ({
         }))}
         value={filter}
       />
-      <Text>
+      <Text wrap="truncate-end">
         <Text dimColor>{formatDuration(total)}</Text>
         {counts.map(({ amount, kind }) => (
           <Text color={MARKS[kind].color}>{` · ${amount} ${kind}`}</Text>

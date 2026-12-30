@@ -7,7 +7,7 @@ import { FILTERS, isFilter, stopOrphans } from "./calls.ts";
 import { findLayout, LAYOUTS, readLayout, saveLayout } from "./layout.ts";
 import { readLiveOutput } from "./live-output.ts";
 import { callKey, expandedKey } from "./pane-call.tsx";
-import { Timeline } from "./pane.tsx";
+import { FramedTimeline, Timeline } from "./pane.tsx";
 import type { Flights } from "./recording.ts";
 import { calls, filter, isDismissed, openedId } from "./state.ts";
 import { findTool } from "./tools.ts";
@@ -126,6 +126,9 @@ export type TimelineOptions = {
  *
  * Expanding a call puts the focus on it again. Claude Code keeps the focus at its
  * place in the list, and that changes when an expanded call above it collapses.
+ *
+ * The apps draw a frame around the pane, and so does the terminal when the pane is
+ * above the prompt. Beside the conversation it has none, so there it gets one here.
  *
  * While a call runs, the pane is drawn again each second, for its duration and,
  * when it is expanded, for its output.
@@ -252,10 +255,14 @@ export const showTimeline = (
             id: opened.id,
           };
 
+    const { bodyColumns, placement, scroll } = e.props;
+    const isFramed = e.surface !== "terminal" || placement === "inline";
+    const Content = isFramed ? Timeline : FramedTimeline;
+
     return (
-      <Timeline
+      <Content
         calls={listed}
-        columns={e.props.bodyColumns}
+        columns={bodyColumns}
         expanded={expanded}
         filter={await read($, filter)}
         layout={await readLayout($)}
@@ -296,6 +303,7 @@ export const showTimeline = (
           );
         }}
         parts={$.ui.resolve(e)}
+        rows={scroll.bodyRows}
       />
     );
   });

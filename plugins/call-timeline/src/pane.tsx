@@ -3,19 +3,23 @@ import type { Elements, RenderElement } from "claude-code";
 import type { Call, Filter } from "../plugin/types/index.d.ts";
 import type { Block } from "./blocks.ts";
 import { FILTERS } from "./calls.ts";
+import { measureGrid } from "./grid.ts";
+import { fitLayout } from "./layout.ts";
 import type { Layout } from "./layout.ts";
 import type { DetailParts } from "./pane-blocks.tsx";
 import {
   CallCard,
   CallRow,
+  EDGE_COLUMNS,
   ExpandedCall,
   INDENT_COLUMNS,
-  measureGrid,
 } from "./pane-call.tsx";
 import type { CallProps } from "./pane-call.tsx";
 import { Header } from "./pane-header.tsx";
 
-const FRAME_COLUMNS = 1;
+const FRAME_WIDTH = 1;
+const HEADER_ROWS = 2;
+const MORE_ROWS = 1;
 const SCROLLBAR_COLUMNS = 1;
 
 const COLLAPSED_CALLS: Readonly<
@@ -31,6 +35,7 @@ type TimelineProps = {
     readonly id: string;
   } | null;
   readonly filter: Filter;
+  /** The layout that the person chose. A low pane shows rows all the same. */
   readonly layout: Layout;
   readonly now: number;
   readonly onFilter: (value: string) => Promise<void>;
@@ -39,11 +44,12 @@ type TimelineProps = {
   /** Expands the call, or collapses it. */
   readonly onToggle: (call: Call) => Promise<void>;
   readonly parts: DetailParts & Pick<Elements["terminal"], "Button" | "Select">;
+  readonly rows: number;
 };
 
 /**
- * All that the pane shows, in a frame: the filter and the totals, which stay in
- * place, above the calls, which scroll.
+ * All that the pane shows: the filter and the totals, which stay in place, above the
+ * calls, which scroll.
  */
 export const Timeline = ({
   calls,
@@ -56,21 +62,18 @@ export const Timeline = ({
   onReveal,
   onToggle,
   parts,
+  rows,
 }: TimelineProps) => {
   const { Box, Text } = parts;
   const { none, test } = FILTERS[filter];
   const shown = calls.filter(test);
-  const innerColumns = Math.max(1, columns - 2 * FRAME_COLUMNS);
-  const grid = measureGrid(shown, innerColumns - SCROLLBAR_COLUMNS, now);
-  const CollapsedCall = COLLAPSED_CALLS[layout];
+  const textColumns = Math.max(1, columns - SCROLLBAR_COLUMNS - EDGE_COLUMNS);
+  const grid = measureGrid(shown, textColumns, now);
+  const listRows = rows - HEADER_ROWS - MORE_ROWS;
+  const CollapsedCall = COLLAPSED_CALLS[fitLayout(layout, listRows)];
 
   return (
-    <Box
-      borderColor="subtle"
-      borderStyle="round"
-      flexDirection="column"
-      width={columns}
-    >
+    <Box flexDirection="column" width={columns}>
       <Box paddingLeft={INDENT_COLUMNS}>
         <Header
           calls={calls}
@@ -81,7 +84,7 @@ export const Timeline = ({
         />
       </Box>
       <Text color="subtle" maxLines={1}>
-        {"─".repeat(innerColumns)}
+        {"─".repeat(columns)}
       </Text>
       <Box
         flexDirection="column"
@@ -118,6 +121,32 @@ export const Timeline = ({
           );
         })}
       </Box>
+    </Box>
+  );
+};
+
+/** The timeline in a frame, for where nothing around it has one. */
+export const FramedTimeline = ({
+  columns,
+  parts,
+  rows,
+  ...rest
+}: TimelineProps) => {
+  const { Box } = parts;
+
+  return (
+    <Box
+      borderColor="subtle"
+      borderStyle="round"
+      flexDirection="column"
+      width={columns}
+    >
+      <Timeline
+        {...rest}
+        columns={Math.max(1, columns - 2 * FRAME_WIDTH)}
+        parts={parts}
+        rows={rows - 2 * FRAME_WIDTH}
+      />
     </Box>
   );
 };
