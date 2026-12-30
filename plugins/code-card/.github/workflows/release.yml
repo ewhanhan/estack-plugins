@@ -1,0 +1,61 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+concurrency: release
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 12.31.0
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+
+      - name: Check that the tag matches the mod's version
+        run: |
+          version=$(node -p 'require("./plugin/.claude-plugin/plugin.json").version')
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::The tag is $GITHUB_REF_NAME, but plugin.json says $version."
+            exit 1
+          fi
+
+      - name: Install the packages and Claude Code
+        run: |
+          pnpm install --frozen-lockfile
+          npm install --global @anthropic-ai/claude-code@2.1.358
+
+      - name: Build and test
+        run: |
+          pnpm run types
+          pnpm run verify
+
+      - name: Push the built mod to the release branch
+        env:
+          GIT_AUTHOR_NAME: github-actions[bot]
+          GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          GIT_COMMITTER_NAME: github-actions[bot]
+          GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+        run: |
+          cp LICENSE README.md plugin/
+          git rm -r --cached --quiet plugin/test plugin/tsconfig.json
+          git add --force plugin/LICENSE plugin/README.md plugin/hooks/register.js
+          tree=$(git write-tree --prefix=plugin/)
+          parent=()
+          if git fetch --depth=1 origin release; then
+            parent=(-p FETCH_HEAD)
+          fi
+          commit=$(git commit-tree "$tree" "${parent[@]}" -m "Release $GITHUB_REF_NAME")
+          git push origin "$commit:refs/heads/release"

@@ -1,0 +1,56 @@
+# Code card
+
+A mod for [Claude Code](https://code.claude.com/docs/en/overview) that puts copy buttons on the code blocks in Claude's replies. In a shell block, each command gets its own button.
+
+```text
+╭─ bash ──────────────────────────────────── ⧉ copy all ─╮
+│  # get the latest main                                 │
+│  git fetch origin                              ⧉ copy  │
+│  git rebase origin/main                      ✓ copied  │
+│  git push --force-with-lease                   ⧉ copy  │
+╰────────────────────────────────────────────────────────╯
+```
+
+## Install
+
+You need Claude Code 2.1.358 or newer. Run this command, then start a new session:
+
+```bash
+claude plugin install code-card --marketplace ewhanhan/claude-code-card
+```
+
+To update the mod, run `claude plugin update code-card@ewhanhan-code-card`. To remove it, run the same command with `uninstall` instead of `update`.
+
+## Use
+
+Click a button:
+
+- **⧉ copy** copies that command, or the block if it has only one button.
+- **⧉ copy all** copies the whole block.
+
+You get the code as Claude wrote it, without the frame. A line that wraps on the screen doesn't wrap in what you copy.
+
+The mod works only in the terminal, with [fullscreen rendering](https://code.claude.com/docs/en/fullscreen). To turn that on, run `/tui fullscreen`.
+
+## Privacy
+
+The mod asks no model, uses no network and saves no files. It writes to your clipboard only when you click a button.
+
+## If a block has no button
+
+That's normal for two kinds of blocks:
+
+- Code inside a list or a quote, because Claude Code doesn't offer it to mods.
+- Plain text that is too wide for the window. It is often a diagram, which a card would break.
+
+To copy one of those, run `/copy`.
+
+A shell block that sets a variable or an option, or defines a function, has one button for the whole block, because its other commands might not work alone. A command after `cd` still has its own button, so check which folder you're in before you run it.
+
+## Contribute
+
+See [CONTRIBUTING.md](https://github.com/ewhanhan/claude-code-card/blob/main/CONTRIBUTING.md).
+
+## License
+
+[MIT](LICENSE). Claude is made by Anthropic, which did not make or endorse this mod.

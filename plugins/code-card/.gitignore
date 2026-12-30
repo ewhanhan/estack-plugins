@@ -1,0 +1,4 @@
+node_modules/
+.DS_Store
+plugin/.claude-plugin/types/
+plugin/hooks/register.js

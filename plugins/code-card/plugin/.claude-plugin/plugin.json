@@ -1,0 +1,17 @@
+{
+  "name": "code-card",
+  "displayName": "Code card",
+  "version": "0.1.0",
+  "description": "Puts a copy button on each code block, and on each command in it.",
+  "author": {
+    "name": "ewhanhan",
+    "url": "https://github.com/ewhanhan"
+  },
+  "homepage": "https://github.com/ewhanhan/claude-code-card#readme",
+  "repository": "https://github.com/ewhanhan/claude-code-card",
+  "license": "MIT",
+  "engines": {
+    "claude-code": ">=2.1.358"
+  },
+  "types": "./types/index.d.ts"
+}
