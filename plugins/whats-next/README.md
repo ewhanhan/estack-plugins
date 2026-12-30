@@ -1,10 +1,10 @@
-# Next prompts
+# What's next
 
 A mod for [Claude Code](https://code.claude.com/docs/en/overview) that suggests what to ask next.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ewhanhan/claude-next-prompts/main/.github/images/suggestions-dark.png">
-  <img alt="Claude answers that a dark mode switch isn't finished. Above the prompt box are three cards: Finish dark mode, Add the dark styles, and Remember the choice. Pressing 1 puts the full prompt of the first card in the prompt box." src="https://raw.githubusercontent.com/ewhanhan/claude-next-prompts/main/.github/images/suggestions-light.png">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ewhanhan/claude-whats-next/main/.github/images/suggestions-dark.png">
+  <img alt="Claude answers that a dark mode switch isn't finished. Above the prompt box are three cards: Finish dark mode, Add the dark styles, and Remember the choice. Pressing 1 puts the full prompt of the first card in the prompt box." src="https://raw.githubusercontent.com/ewhanhan/claude-whats-next/main/.github/images/suggestions-light.png">
 </picture>
 
 When Claude finishes an answer, up to three suggestions appear above the prompt box. Each is a card with an icon, a short name and the full text of the prompt.
@@ -14,8 +14,8 @@ Click a name, or press its number while the prompt box is empty. The full prompt
 To make room for Claude's answer, press 4. Only the names and their icons stay, and 4 brings the full text back:
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ewhanhan/claude-next-prompts/main/.github/images/names-only-dark.png">
-  <img alt="The same three suggestions in one line above the prompt box, with only their icons and names." src="https://raw.githubusercontent.com/ewhanhan/claude-next-prompts/main/.github/images/names-only-light.png">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ewhanhan/claude-whats-next/main/.github/images/names-only-dark.png">
+  <img alt="The same three suggestions in one line above the prompt box, with only their icons and names." src="https://raw.githubusercontent.com/ewhanhan/claude-whats-next/main/.github/images/names-only-light.png">
 </picture>
 
 The mod remembers this choice for later answers and sessions. If a prompt is the same as its name, only the name is shown.
@@ -26,7 +26,7 @@ Press 0 to hide the suggestions. They also go away when you send your next promp
 
 When you resume a conversation, its suggestions come back, unless you hid them or picked one.
 
-To ask for suggestions yourself, run `/next`. This helps after a `/loop` or another turn that you didn't start, after you interrupt Claude, and after you hide the suggestions. If there are none, `/next` says why.
+To ask for suggestions yourself, run `/whats-next`. This helps after a `/loop` or another turn that you didn't start, after you interrupt Claude, and after you hide the suggestions. If there are none, `/whats-next` says why.
 
 In the Claude desktop app, the names are the app's own buttons, and an ✕ hides the suggestions. In VS Code, buttons have no number keys, so click them.
 
@@ -56,7 +56,7 @@ You need Claude Code 2.1.358 or newer.
 1. Run this command in a terminal:
 
    ```bash
-   claude plugin install next-prompts --marketplace ewhanhan/claude-next-prompts
+   claude plugin install whats-next --marketplace ewhanhan/claude-whats-next
    ```
 
 2. Start a new session.
@@ -64,13 +64,13 @@ You need Claude Code 2.1.358 or newer.
 To get a newer version, run this command, then start a new session:
 
 ```bash
-claude plugin update next-prompts@ewhanhan-next-prompts
+claude plugin update whats-next@ewhanhan-whats-next
 ```
 
 To remove the mod:
 
 ```bash
-claude plugin uninstall next-prompts@ewhanhan-next-prompts
+claude plugin uninstall whats-next@ewhanhan-whats-next
 ```
 
 ## Change how many suggestions you get
@@ -79,15 +79,15 @@ Run `/config`, and set **Suggestions** to 1, 2 or 3. The change applies from Cla
 
 ## What it sends, and what it costs
 
-After each answer, and each time you run `/next`, the mod asks the model that your session uses what you could ask next. It sends the whole conversation again, with its question at the end, through the account that you use for Claude Code. The question and the reply don't become part of your conversation. The suggestions are saved in the conversation's file on your computer, so that they can come back, but Claude isn't sent them.
+After each answer, and each time you run `/whats-next`, the mod asks the model that your session uses what you could ask next. It sends the whole conversation again, with its question at the end, through the account that you use for Claude Code. The question and the reply don't become part of your conversation. The suggestions are saved in the conversation's file on your computer, so that they can come back, but Claude isn't sent them.
 
-This counts toward your usage. After an answer, Claude Code has just sent the same conversation, so most of it usually comes from the [prompt cache](https://code.claude.com/docs/en/prompt-caching), at a lower price. If you run `/next` much later, the cache may have expired, and the request costs more. A longer conversation or a larger model also costs more.
+This counts toward your usage. After an answer, Claude Code has just sent the same conversation, so most of it usually comes from the [prompt cache](https://code.claude.com/docs/en/prompt-caching), at a lower price. If you run `/whats-next` much later, the cache may have expired, and the request costs more. A longer conversation or a larger model also costs more.
 
 The mod asks for nothing when you run `claude -p`, when you interrupt Claude, or when a subagent finishes.
 
 It also asks for nothing after turns that you didn't start, such as a `/loop`, a scheduled task or a message from another agent. It starts again when you send your next prompt. When a background command from your own turn finishes, you still get suggestions.
 
-After an interruption, or a turn that you didn't start, `/next` still asks.
+After an interruption, or a turn that you didn't start, `/whats-next` still asks.
 
 ## Claude Code's own suggestion
 
@@ -95,7 +95,7 @@ In a terminal, Claude Code can show one suggestion of its own, as gray text in t
 
 ## If no suggestions appear
 
-Sometimes there is nothing useful to suggest, and then nothing appears. To ask again and see why there are none, run `/next`. If you never see any after Claude's answers, start Claude Code with `claude --debug-file next-prompts.log` and look for "No suggestions" in that file. The rest of the line says why.
+Sometimes there is nothing useful to suggest, and then nothing appears. To ask again and see why there are none, run `/whats-next`. If you never see any after Claude's answers, start Claude Code with `claude --debug-file whats-next.log` and look for "No suggestions" in that file. The rest of the line says why.
 
 ## Development
 

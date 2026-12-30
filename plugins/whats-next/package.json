@@ -1,5 +1,5 @@
 {
-  "name": "claude-next-prompts",
+  "name": "claude-whats-next",
   "private": true,
   "description": "Suggested next prompts, as buttons above the Claude Code prompt box.",
   "license": "MIT",

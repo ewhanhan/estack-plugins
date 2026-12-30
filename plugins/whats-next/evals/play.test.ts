@@ -27,7 +27,7 @@ const playMessages = async (...messages: readonly string[]) => {
 };
 
 const playAll = async () => {
-  const folder = await mkdtemp(path.join(tmpdir(), "next-prompts-test-"));
+  const folder = await mkdtemp(path.join(tmpdir(), "whats-next-test-"));
   vi.stubEnv("PATH", folder);
 
   try {

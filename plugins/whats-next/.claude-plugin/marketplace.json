@@ -1,5 +1,5 @@
 {
-  "name": "ewhanhan-next-prompts",
+  "name": "ewhanhan-whats-next",
   "owner": {
     "name": "ewhanhan",
     "url": "https://github.com/ewhanhan"
@@ -7,13 +7,13 @@
   "description": "Suggested next prompts for Claude Code.",
   "plugins": [
     {
-      "name": "next-prompts",
-      "displayName": "Next prompts",
+      "name": "whats-next",
+      "displayName": "What's next",
       "description": "Suggests what to ask next, as buttons above the prompt box.",
-      "homepage": "https://github.com/ewhanhan/claude-next-prompts#readme",
+      "homepage": "https://github.com/ewhanhan/claude-whats-next#readme",
       "source": {
         "source": "url",
-        "url": "https://github.com/ewhanhan/claude-next-prompts.git",
+        "url": "https://github.com/ewhanhan/claude-whats-next.git",
         "ref": "release"
       }
     }

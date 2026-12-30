@@ -45,7 +45,7 @@ describe("what a judge gets", () => {
   let folder = "";
 
   beforeEach(async () => {
-    folder = await mkdtemp(path.join(tmpdir(), "next-prompts-test-"));
+    folder = await mkdtemp(path.join(tmpdir(), "whats-next-test-"));
     vi.stubEnv("PATH", folder);
 
     await writeFile(

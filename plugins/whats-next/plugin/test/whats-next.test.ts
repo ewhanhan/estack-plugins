@@ -45,7 +45,7 @@ const NAMES_WITH_ICONS = [
 const SMALL_BUTTONS = new Set(["Dismiss", "Less", "More"]);
 const NOTHING: readonly string[] = [];
 const SURFACES = ["terminal", "desktop", "vscode", "mobile"] as const;
-const ROW = { key: "row", plugin: "next-prompts" } as const;
+const ROW = { key: "row", plugin: "whats-next" } as const;
 
 const UNCLEAR = [
   "task-notification",
@@ -84,7 +84,7 @@ type World = {
   draft: string;
   isBoxOpen: boolean;
   isResumed: boolean;
-  keptRow: PluginState["next-prompts"]["row"] | null;
+  keptRow: PluginState["whats-next"]["row"] | null;
   readonly logs: { readonly text: string; readonly to: string }[];
   modelDelaySeconds: number;
   modelFailure: typeof CUT_OFF | typeof OVERLOADED | null;
@@ -229,7 +229,7 @@ const show = async (
 
   const ui = await $.ui.mount({
     component: "AbovePrompt",
-    plugin: "next-prompts",
+    plugin: "whats-next",
     props: {
       hasSurvey,
       bodyColumns: columns,
@@ -344,7 +344,7 @@ const answerOnce = async ($: Engine) => {
 const startNext = async ($: Engine) =>
   await $.command.run({
     args: "",
-    command: "next",
+    command: "whats-next",
     origin: { kind: "composer" },
     presentation: { columns: 80, isFullscreen: false },
   });
@@ -908,7 +908,7 @@ describe("when the conversation is resumed", () => {
   });
 });
 
-describe("/next", () => {
+describe("/whats-next", () => {
   test("is there once the session starts", async ($, on) => {
     const { world } = createWorld(on);
     await $.session.start({
@@ -917,7 +917,7 @@ describe("/next", () => {
       surface: "terminal",
     });
 
-    expect(world.commands).toEqual(["next"]);
+    expect(world.commands).toEqual(["whats-next"]);
   });
 
   test("shows suggestions after a turn that the person didn't start, and prints nothing", async ($, on) => {

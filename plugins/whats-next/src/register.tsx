@@ -17,9 +17,10 @@ import {
 import type { Count } from "./suggestions.ts";
 import { drawTerminalRow } from "./terminal-row.tsx";
 
+const command = "whats-next";
 const empty: Row = { isExpanded: true, suggestions: [] };
 
-const shown = atom({ key: "row", plugin: "next-prompts" }, empty, {
+const shown = atom({ key: "row", plugin: "whats-next" }, empty, {
   // oxlint-disable-next-line anti-slop/no-shape-in-symbol-names -- Claude Code's own name for it.
   shape: "kinds",
 });
@@ -114,11 +115,12 @@ const suggest = async (
 
 /**
  * Asks for suggestions when Claude finishes an answer to the person, and when
- * they run `/next`. The suggestions stay until the next turn starts, or until
- * the person picks one or dismisses them. A new turn, another conversation and
- * another `/next` each abort the `request` before them, so that a late reply is
- * never shown. Nothing is asked for where nothing can be drawn, as in
- * `claude -p`. Where nobody is there to see it, only `/next` asks.
+ * they run `/whats-next`. The suggestions stay until the next turn starts, or
+ * until the person picks one or dismisses them. A new turn, another
+ * conversation and another `/whats-next` each abort the `request` before them,
+ * so that a late reply is never shown. Nothing is asked for where nothing can
+ * be drawn, as in `claude -p`. Where nobody is there to see it, only
+ * `/whats-next` asks.
  *
  * The row is saved with the conversation, and Claude Code swaps it when the
  * conversation changes: `/clear` starts without one, and a resume or a rewind
@@ -126,8 +128,8 @@ const suggest = async (
  * comes back. That is why `clear` has none, and why `session.load` must not
  * clear: it would be the last write to the conversation that is being left.
  *
- * `/next` keeps the old row until the reply comes, because a request that fails
- * has nothing to put in its place.
+ * `/whats-next` keeps the old row until the reply comes, because a request that
+ * fails has nothing to put in its place.
  *
  * Claude Code's own suggestion is turned down before it is made, because it
  * would cost a second request for the same thing. That event can't start the
@@ -182,14 +184,14 @@ export const register: Register = (on, options) => {
 
   on("session.start", async ($, e, next) => {
     await $.command.register({
-      name: "next",
+      name: command,
       description: "Suggest what to ask next",
     });
 
     return await next(e);
   });
 
-  on("command.run", { command: "next" }, async ($, _e, next) => {
+  on("command.run", { command }, async ($, _e, next) => {
     dropRequest();
     const { signal } = request;
     const whyNone = await suggest($, count, signal);

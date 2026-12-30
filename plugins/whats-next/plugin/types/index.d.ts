@@ -41,6 +41,6 @@ declare module "claude-code" {
   // oxlint-disable-next-line typescript/consistent-type-definitions -- Only an interface can add to Claude Code's own.
   interface PluginState {
     // oxlint-disable-next-line anti-slop/no-shape-in-symbol-names -- Claude Code's own name for it.
-    "next-prompts": { row: Shaped<Row> };
+    "whats-next": { row: Shaped<Row> };
   }
 }
