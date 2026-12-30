@@ -45,8 +45,16 @@ const NAMES_WITH_ICONS = [
 
 const SMALL_BUTTONS = new Set(["Dismiss", "Less", "More"]);
 const NOTHING: readonly string[] = [];
-const SURFACES = ["terminal", "desktop", "vscode", "mobile"] as const;
 const ROW = { key: "row", plugin: "whats-next" } as const;
+
+const SURFACES = Object.values({
+  terminal: "terminal",
+  desktop: "desktop",
+  vscode: "vscode",
+  mobile: "mobile",
+} satisfies { [Surface in RenderSurface]: Surface });
+
+const APPS = SURFACES.filter((surface) => surface !== "terminal");
 
 const UNCLEAR = [
   "task-notification",
@@ -480,7 +488,7 @@ describe("the full prompts", () => {
     });
   }
 
-  for (const surface of ["desktop", "vscode", "mobile"] as const) {
+  for (const surface of APPS) {
     test(`stay under their names when the app is narrow (${surface})`, async ($, on) => {
       const { clock } = createWorld(on, { surfaces: [surface] });
       await answerOnce($);
@@ -725,7 +733,7 @@ describe("the look", () => {
     expect(await readDimTexts()).toEqual(["▾ More", "✕ Dismiss"]);
   });
 
-  for (const surface of ["desktop", "vscode", "mobile"] as const) {
+  for (const surface of APPS) {
     test(`the small buttons have no marks in the apps, and the prompts aren't dim (${surface})`, async ($, on) => {
       const { clock } = createWorld(on, { surfaces: [surface] });
       await answerOnce($);
