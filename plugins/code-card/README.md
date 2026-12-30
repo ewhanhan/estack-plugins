@@ -2,14 +2,10 @@
 
 A mod for [Claude Code](https://code.claude.com/docs/en/overview) that puts copy buttons on the code blocks in Claude's replies. In a shell block, each command gets its own button.
 
-```text
-╭─ bash ───────────────────────────────────────── ⧉ ─╮
-│  # get the latest main                             │
-│  git fetch origin                               ⧉  │
-│  git rebase origin/main                         ✓  │
-│  git push --force-with-lease                    ⧉  │
-╰────────────────────────────────────────────────────╯
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ewhanhan/claude-code-card/main/.github/images/card-dark.png">
+  <img alt="Claude answers with three git commands in a card. Each command has a copy button at its right, and one in the top edge copies them all. The pointer is on the button of the second command. After a click, that button is a check mark." src="https://raw.githubusercontent.com/ewhanhan/claude-code-card/main/.github/images/card-light.png">
+</picture>
 
 ## Install
 
@@ -18,6 +14,8 @@ You need Claude Code 2.1.358 or newer. Run this command, then start a new sessio
 ```bash
 claude plugin install code-card --marketplace ewhanhan/claude-code-card
 ```
+
+During the installation, Claude Code warns that a hook may approve or rewrite every tool call. It says so because it can't check the mod's code. The mod has no hooks on tool calls.
 
 To update the mod, run `claude plugin update code-card@ewhanhan-code-card`. To remove it, run the same command with `uninstall` instead of `update`.
 
