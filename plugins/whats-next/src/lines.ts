@@ -1,32 +1,47 @@
 import wrapAnsi from "wrap-ansi";
 
-const sum = (numbers: readonly number[]) =>
-  numbers.reduce((total, number) => total + number, 0);
-
 const LIST_MARKER = /^ *(?:[*+-]|\d+[).]) /u;
 
-/**
- * How many lines a Text takes when it wraps at that many columns. Claude Code
- * can't measure a text before it is drawn, but `wrap-ansi` wraps it at the same
- * places. The tests hold it to lines that Claude Code drew.
- */
-export const countLines = (text: string, columns: number) =>
-  wrapAnsi(text, Math.max(columns, 1), { hard: true, trim: false }).split("\n")
-    .length;
+const UNSPACED = String.raw`[\p{scx=Han}\p{scx=Hira}\p{scx=Kana}\p{scx=Thai}\p{scx=Lao}\p{scx=Khmer}\p{scx=Myanmar}]`;
+
+const SPLIT_WORD = new RegExp(
+  String.raw`(?!${UNSPACED})[\p{L}\p{M}\p{N}]\n(?!${UNSPACED})[\p{L}\p{N}]`,
+  "u"
+);
+
+const wrap = (line: string, columns: number) =>
+  wrapAnsi(line, Math.max(columns, 1), { hard: true, trim: false });
+
+const measure = (wrappedLines: readonly string[]) => ({
+  lines: wrappedLines.join("\n").split("\n").length,
+  splitsWord: wrappedLines.some((line) => SPLIT_WORD.test(line)),
+});
 
 /**
- * How many lines a Markdown takes. There the lines of a list item all start after
- * its marker, which a Text doesn't do.
+ * How many lines a Text takes when it wraps at that many columns, and whether
+ * that splits a word. Claude Code can't measure a text before it is drawn, but
+ * `wrap-ansi` wraps it at the same places. The tests hold it to lines that Claude
+ * Code drew.
+ *
+ * A word is split when a line ends between two of its letters or digits. A path
+ * that continues after a slash isn't, and neither is a text in a language that is
+ * written without spaces, such as Japanese, where any line can end that way.
  */
-export const countMarkdownLines = (text: string, columns: number) => {
-  const lines = text.split("\n").map((line) => {
-    const marker = LIST_MARKER.exec(line)?.[0] ?? "";
+export const measureText = (text: string, columns: number) =>
+  measure(text.split("\n").map((line) => wrap(line, columns)));
 
-    return countLines(line.slice(marker.length), columns - marker.length);
-  });
+/**
+ * The same for a Markdown. There the lines of a list item all start after its
+ * marker, which a Text doesn't do.
+ */
+export const measureMarkdown = (text: string, columns: number) =>
+  measure(
+    text.split("\n").map((line) => {
+      const marker = LIST_MARKER.exec(line)?.[0] ?? "";
 
-  return sum(lines);
-};
+      return wrap(line.slice(marker.length), columns - marker.length);
+    })
+  );
 
 /**
  * Shares the free lines between texts that need that many. They are dealt out

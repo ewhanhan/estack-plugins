@@ -1,7 +1,7 @@
 import type { RenderPropsOf, TextProps } from "claude-code";
 
 import type { Row, Suggestion } from "../plugin/types/index.d.ts";
-import { countLines, countMarkdownLines, shareLines } from "./lines.ts";
+import { measureMarkdown, measureText, shareLines } from "./lines.ts";
 import {
   CARD_COLUMNS,
   cardFrame,
@@ -31,27 +31,61 @@ const FRAME = 2;
 const PROMPT_INDENT = { cards: 6, list: 4 } as const;
 const PROMPT_END = 1;
 
-const fitInCards = (
+const measureCard = (suggestion: Suggestion, cardColumns: number) => {
+  const textColumns = cardColumns - FRAME - PROMPT_INDENT.cards - PROMPT_END;
+  const name = measureText(suggestion.name, textColumns);
+
+  if (!hasFullPrompt(suggestion)) {
+    return name;
+  }
+
+  const prompt = measureMarkdown(suggestion.prompt, textColumns);
+
+  return {
+    lines: name.lines + prompt.lines,
+    splitsWord: name.splitsWord || prompt.splitsWord,
+  };
+};
+
+const measureCards = (
   { bodyColumns, maxRows }: Room,
   suggestions: Row["suggestions"]
 ) => {
   const gaps = suggestions.length - 1;
-  const cardColumns = Math.floor((bodyColumns - gaps) / suggestions.length);
-  const textColumns = cardColumns - FRAME - PROMPT_INDENT.cards - PROMPT_END;
+  const share = (bodyColumns - gaps) / suggestions.length;
+  const cardWidths = [Math.floor(share), Math.ceil(share)];
 
-  const textLines = suggestions.map((suggestion) => {
-    const { name, prompt } = suggestion;
-    const nameLines = countLines(name, textColumns);
-
-    return hasFullPrompt(suggestion)
-      ? nameLines + countMarkdownLines(prompt, textColumns)
-      : nameLines;
-  });
-
-  return (
-    bodyColumns >= suggestions.length * (CARD_COLUMNS + 1) &&
-    maxRows >= TOP_LINE + FRAME + Math.max(...textLines)
+  const cards = suggestions.flatMap((suggestion) =>
+    cardWidths.map((columns) => measureCard(suggestion, columns))
   );
+
+  return {
+    canFit:
+      bodyColumns >= suggestions.length * (CARD_COLUMNS + 1) &&
+      cards.every(({ lines }) => maxRows >= TOP_LINE + FRAME + lines),
+    splitsWord: cards.some(({ splitsWord }) => splitsWord),
+  };
+};
+
+const measureList = (
+  { bodyColumns, maxRows }: Room,
+  suggestions: Row["suggestions"]
+) => {
+  const textColumns = bodyColumns - PROMPT_INDENT.list - PROMPT_END;
+
+  const needs = suggestions.map((suggestion) =>
+    hasFullPrompt(suggestion)
+      ? measureText(suggestion.prompt, textColumns).lines
+      : 0
+  );
+
+  const free = maxRows - TOP_LINE - suggestions.length;
+  const promptLines = shareLines(needs, free);
+
+  return {
+    cutsPrompt: needs.some((need, index) => need > (promptLines[index] ?? 0)),
+    promptLines,
+  };
 };
 
 const chooseLayout = (room: Room, { isExpanded, suggestions }: Row) => {
@@ -59,7 +93,15 @@ const chooseLayout = (room: Room, { isExpanded, suggestions }: Row) => {
     return "names";
   }
 
-  return fitInCards(room, suggestions) ? "cards" : "list";
+  const { canFit, splitsWord } = measureCards(room, suggestions);
+
+  if (!canFit) {
+    return "list";
+  }
+
+  return splitsWord && !measureList(room, suggestions).cutsPrompt
+    ? "list"
+    : "cards";
 };
 
 /**
@@ -75,6 +117,11 @@ const chooseLayout = (room: Room, { isExpanded, suggestions }: Row) => {
  * left. A prompt that needs more ends in "…", or is left out when there is no
  * line for it. The prompts are Texts there, because a Markdown can't be cut to a
  * number of lines.
+ *
+ * Cards that fit can still split a word, such as a folder in a path. Then the
+ * list is easier to read, so it is used instead, but only when it shows every
+ * prompt in full. When the width can't be shared evenly, some cards are a column
+ * wider than others, so each is measured at both widths.
  *
  * The buttons are plain, as in `1: name`, because the terminal doesn't show the
  * key of any other kind. A name is cut off or wraps only inside a Box, which also
@@ -171,14 +218,7 @@ export const drawTerminalRow = (
   );
 
   const drawList = () => {
-    const textColumns = room.bodyColumns - PROMPT_INDENT.list - PROMPT_END;
-
-    const needs = suggestions.map((suggestion) =>
-      hasFullPrompt(suggestion) ? countLines(suggestion.prompt, textColumns) : 0
-    );
-
-    const free = room.maxRows - TOP_LINE - suggestions.length;
-    const promptLines = shareLines(needs, free);
+    const { promptLines } = measureList(room, suggestions);
 
     return (
       <Box flexDirection="column">

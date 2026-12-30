@@ -25,7 +25,7 @@ claude --plugin-dir plugin
 | `src/suggestions.ts` | Holds the request to the model, and reads the reply |
 | `src/attendance.ts` | Tells whether someone is there to see suggestions |
 | `src/terminal-row.tsx` | Draws them in the terminal |
-| `src/lines.ts` | Counts the lines that a text takes, and shares out the free ones |
+| `src/lines.ts` | Counts the lines that a text takes, tells whether they split a word, and shares out the free ones |
 | `src/app-row.tsx` | Draws them in the desktop app, in VS Code and on phones |
 | `src/row-parts.ts` | Holds the icons, the buttons and the card frame that both use |
 | `src/icon.svg` | The plugin's icon, which `plugin/.claude-plugin/icon.png` is drawn from |

@@ -631,15 +631,44 @@ describe("the full prompts", () => {
   });
 
   for (const { cards, columns, layout, rows } of [
-    { cards: [], columns: 99, layout: "a list", rows: 7 },
     {
       cards: [FIX_PATH.prompt, REMEMBER.prompt, TEST_PATH.prompt],
+      columns: 99,
+      layout: "cards when their lines end at a slash",
+      rows: 8,
+    },
+    {
+      cards: [],
+      columns: 99,
+      layout: "a list when a card would be a line too tall",
+      rows: 7,
+    },
+    {
+      cards: [],
       columns: 85,
-      layout: "cards",
-      rows: 9,
+      layout: "a list when a card would split a word",
+      rows: 20,
+    },
+    {
+      cards: [],
+      columns: 103,
+      layout: "a list when only the wider cards would split a word",
+      rows: 20,
+    },
+    {
+      cards: [],
+      columns: 135,
+      layout: "a list as soon as it has room for every prompt",
+      rows: 7,
+    },
+    {
+      cards: [FIX_PATH.prompt, REMEMBER.prompt, TEST_PATH.prompt],
+      columns: 135,
+      layout: "cards that split a word when a list would hide the prompts",
+      rows: 6,
     },
   ]) {
-    test(`with long paths are in ${layout} at ${columns} by ${rows}, where Claude Code draws that without scrolling`, async ($, on) => {
+    test(`with long paths are in ${layout}`, async ($, on) => {
       const { clock } = createWorld(on, {
         modelReply: replyWith(FIX_PATH, REMEMBER, TEST_PATH),
       });
@@ -647,6 +676,27 @@ describe("the full prompts", () => {
       await answerOnce($);
       await clock.settle();
       const { readPrompts } = await show($, "terminal", { columns, rows });
+
+      expect(await readPrompts()).toEqual(cards);
+    });
+  }
+
+  for (const { cards, layout, rows } of [
+    { cards: [], layout: "a list when that shows every line", rows: 9 },
+    {
+      cards: [LIST, REMEMBER.prompt, TEST_PATH.prompt],
+      layout: "cards that split a word when a list would cut the longest",
+      rows: 8,
+    },
+  ]) {
+    test(`with several lines are in ${layout}`, async ($, on) => {
+      const { clock } = createWorld(on, {
+        modelReply: replyWith(HANDLE, REMEMBER, TEST_PATH),
+      });
+
+      await answerOnce($);
+      await clock.settle();
+      const { readPrompts } = await show($, "terminal", { columns: 103, rows });
 
       expect(await readPrompts()).toEqual(cards);
     });
