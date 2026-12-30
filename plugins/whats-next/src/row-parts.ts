@@ -47,12 +47,6 @@ export const KIND_ICONS: Readonly<
 export const CARD_COLUMNS = 24;
 
 /**
- * The least height of a card, to fit its frame, a name of two lines and five
- * lines of its prompt.
- */
-export const CARD_ROWS = 9;
-
-/**
  * The frame of a card, which lights up under the mouse. Cards beside each other
  * share the width evenly.
  */

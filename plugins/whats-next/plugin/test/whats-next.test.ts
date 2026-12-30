@@ -35,7 +35,14 @@ const COMMIT: Suggestion = {
 
 const PUSH = { name: "Push it", prompt: "Push the branch." };
 const NAMES = ["Run the tests", "Handle more numbers", "Commit this"];
-const FULL_PROMPTS = new Set([RUN.prompt, HANDLE.prompt]);
+
+const FINISH = {
+  name: "Finish dark mode",
+  prompt:
+    "Finish the dark mode switch: add the missing CSS, save the choice, and add the test and README entry. Then run the tests, and tell me what you couldn't check.",
+};
+
+const FULL_PROMPTS = new Set([RUN.prompt, HANDLE.prompt, FINISH.prompt]);
 
 const NAMES_WITH_ICONS = [
   "▶\uFE0E Run the tests",
@@ -520,8 +527,8 @@ describe("the full prompts", () => {
   });
 
   for (const { limits, rows } of [
-    { limits: [8, 8], rows: 20 },
-    { limits: [1, 1], rows: 7 },
+    { limits: [5, 7], rows: 20 },
+    { limits: [1, 2], rows: 7 },
     { limits: [], rows: 5 },
   ]) {
     test(`are cut to fit a narrow terminal with room for ${rows} rows, so that every number key works`, async ($, on) => {
@@ -549,21 +556,62 @@ describe("the full prompts", () => {
     const { readNames, readPromptLimits, readPrompts } = await show(
       $,
       "terminal",
-      { columns: 120, rows: 9 }
+      { columns: 120, rows: 6 }
     );
 
     expect(await readNames()).toEqual(NAMES);
-    expect(await readPromptLimits()).toEqual([2, 2]);
+    expect(await readPromptLimits()).toEqual([1, 1]);
     expect(await readPrompts()).toEqual(NOTHING);
   });
 
-  test("are shown in full once a wide terminal has room for 10 rows", async ($, on) => {
+  test("are in cards as soon as a wide terminal has room for the tallest card", async ($, on) => {
     const { clock } = createWorld(on);
     await answerOnce($);
     await clock.settle();
-    const { readPrompts } = await show($, "terminal", { rows: 10 });
+
+    const { readPrompts } = await show($, "terminal", {
+      columns: 120,
+      rows: 7,
+    });
 
     expect(await readPrompts()).toEqual([RUN.prompt, LIST]);
+  });
+
+  test("are in a list when one is too long for its card, and the long one gets the lines that the others don't need", async ($, on) => {
+    const { clock } = createWorld(on, {
+      modelReply: replyWith(FINISH, RUN, PUSH),
+    });
+
+    await answerOnce($);
+    await clock.settle();
+
+    const { readPromptLimits, readPrompts } = await show($, "terminal", {
+      columns: 75,
+      rows: 9,
+    });
+
+    expect(await readPrompts()).toEqual(NOTHING);
+    expect(await readPromptLimits()).toEqual([3, 1]);
+  });
+
+  test("are in cards again once the terminal has room for the long one", async ($, on) => {
+    const { clock } = createWorld(on, {
+      modelReply: replyWith(FINISH, RUN, PUSH),
+    });
+
+    await answerOnce($);
+    await clock.settle();
+
+    const { readPrompts } = await show($, "terminal", {
+      columns: 75,
+      rows: 20,
+    });
+
+    expect(await readPrompts()).toEqual([
+      FINISH.prompt,
+      RUN.prompt,
+      PUSH.prompt,
+    ]);
   });
 
   test("of only two suggestions stand under their names in that terminal too", async ($, on) => {

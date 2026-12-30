@@ -1,9 +1,9 @@
 import type { RenderPropsOf, TextProps } from "claude-code";
 
 import type { Row, Suggestion } from "../plugin/types/index.d.ts";
+import { countLines, shareLines } from "./lines.ts";
 import {
   CARD_COLUMNS,
-  CARD_ROWS,
   cardFrame,
   dismissButton,
   hasFullPrompt,
@@ -26,19 +26,40 @@ const NAME_STYLES: Readonly<Record<Layout, TextProps>> = {
   list: { ...oneLine, ...underlineOnHover, weight: "semibold" },
 };
 
-const chooseLayout = (
+const TOP_LINE = 1;
+const FRAME = 2;
+const PROMPT_INDENT = { cards: 6, list: 4 } as const;
+const PROMPT_END = 1;
+
+const fitInCards = (
   { bodyColumns, maxRows }: Room,
-  { isExpanded, suggestions }: Row
+  suggestions: Row["suggestions"]
 ) => {
+  const gaps = suggestions.length - 1;
+  const cardColumns = Math.floor((bodyColumns - gaps) / suggestions.length);
+  const textColumns = cardColumns - FRAME - PROMPT_INDENT.cards - PROMPT_END;
+
+  const textLines = suggestions.map((suggestion) => {
+    const { name, prompt } = suggestion;
+    const nameLines = countLines(name, textColumns);
+
+    return hasFullPrompt(suggestion)
+      ? nameLines + countLines(prompt, textColumns)
+      : nameLines;
+  });
+
+  return (
+    bodyColumns >= suggestions.length * (CARD_COLUMNS + 1) &&
+    maxRows >= TOP_LINE + FRAME + Math.max(...textLines)
+  );
+};
+
+const chooseLayout = (room: Room, { isExpanded, suggestions }: Row) => {
   if (!isExpanded || !suggestions.some(hasFullPrompt)) {
     return "names";
   }
 
-  const hasRoomForCards =
-    bodyColumns >= suggestions.length * (CARD_COLUMNS + 1) &&
-    maxRows > CARD_ROWS;
-
-  return hasRoomForCards ? "cards" : "list";
+  return fitInCards(room, suggestions) ? "cards" : "list";
 };
 
 /**
@@ -48,13 +69,12 @@ const chooseLayout = (
  * prompt that is the same as its name isn't repeated.
  *
  * A row that is taller than its room scrolls, and a number key works only while
- * its button is in view. So the cards never wrap: a terminal that is too narrow
- * or too short for them gets the suggestions as a list. There the top line and
- * each name take one line, and the prompts share the lines that are left. A
- * prompt that needs more ends in "…", or is left out when there is no line for
- * it. The prompts are Texts there, because a Markdown can't be cut to a number
- * of lines. In a card, a prompt that is too long scrolls instead, which keeps the
- * names in view.
+ * its button is in view. So the suggestions are in cards only when all of the
+ * cards fit, with their full prompts. Otherwise they are in a list. There the top
+ * line and each name take one line, and the prompts share the lines that are
+ * left. A prompt that needs more ends in "…", or is left out when there is no
+ * line for it. The prompts are Texts there, because a Markdown can't be cut to a
+ * number of lines.
  *
  * The buttons are plain, as in `1: name`, because the terminal doesn't show the
  * key of any other kind. A name is cut off or wraps only inside a Box, which also
@@ -137,7 +157,11 @@ export const drawTerminalRow = (
             {drawName(suggestion, index)}
           </Box>
           {hasFullPrompt(suggestion) ? (
-            <Box flexDirection="column" paddingLeft={6} paddingRight={1}>
+            <Box
+              flexDirection="column"
+              paddingLeft={PROMPT_INDENT.cards}
+              paddingRight={PROMPT_END}
+            >
               <Markdown dimColor text={suggestion.prompt} />
             </Box>
           ) : null}
@@ -147,27 +171,33 @@ export const drawTerminalRow = (
   );
 
   const drawList = () => {
-    const promptCount = suggestions.filter(hasFullPrompt).length;
-    const topLineAndNames = 1 + suggestions.length;
+    const textColumns = room.bodyColumns - PROMPT_INDENT.list - PROMPT_END;
 
-    const promptLines = Math.floor(
-      (room.maxRows - topLineAndNames) / promptCount
+    const needs = suggestions.map((suggestion) =>
+      hasFullPrompt(suggestion) ? countLines(suggestion.prompt, textColumns) : 0
     );
+
+    const free = room.maxRows - TOP_LINE - suggestions.length;
+    const promptLines = shareLines(needs, free);
 
     return (
       <Box flexDirection="column">
-        {suggestions.map((suggestion, index) => (
-          <Box flexDirection="column" key={`item-${index}`} minWidth={0}>
-            {drawName(suggestion, index)}
-            {hasFullPrompt(suggestion) && promptLines > 0 ? (
-              <Box paddingLeft={4} paddingRight={1}>
-                <Text dimColor maxLines={promptLines}>
-                  {suggestion.prompt}
-                </Text>
-              </Box>
-            ) : null}
-          </Box>
-        ))}
+        {suggestions.map((suggestion, index) => {
+          const maxLines = promptLines[index] ?? 0;
+
+          return (
+            <Box flexDirection="column" key={`item-${index}`} minWidth={0}>
+              {drawName(suggestion, index)}
+              {hasFullPrompt(suggestion) && maxLines > 0 ? (
+                <Box paddingLeft={PROMPT_INDENT.list} paddingRight={PROMPT_END}>
+                  <Text dimColor maxLines={maxLines}>
+                    {suggestion.prompt}
+                  </Text>
+                </Box>
+              ) : null}
+            </Box>
+          );
+        })}
       </Box>
     );
   };
