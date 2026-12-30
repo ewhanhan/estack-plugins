@@ -26,7 +26,7 @@ claude --plugin-dir plugin
 | `src/opening.ts` | Opens the pane by itself or for `/timeline`, and keeps it closed when you close it |
 | `src/timeline.tsx` | Draws the pane, and handles what you do in it |
 | `src/explain.ts` | Finds what an expanded call shows |
-| `src/settings.ts` | Reads what people set in `/config`, and changes it for `/timeline`. A new setting needs an entry under `userConfig` in `plugin/.claude-plugin/plugin.json`, and a line in this file |
+| `src/settings.ts` | Reads what people set in `/config`, and changes it for `/timeline` |
 | `src/pane.tsx` | Draws the frame, the header and the list, and picks cards or rows |
 | `src/pane-header.tsx` | Draws the filter and the totals |
 | `src/pane-list.tsx` | Draws the calls, and says who made them |
@@ -53,11 +53,29 @@ claude --plugin-dir plugin
 | `src/icon.svg` | The plugin's icon, which `plugin/.claude-plugin/icon.png` is drawn from |
 | `plugin/` | What people install. The build adds `hooks/register.js` |
 
-## Add a tool or a layout
+## Add a tool
 
-To show more for a tool, add it to `TOOLS` in `src/tools.ts`. A tool that isn't there shows its input and its answer.
+A tool that the mod doesn't know shows its input and its answer. To show more for it:
 
-To add a layout, add its name to `LAYOUTS` in `src/layout.ts` and to the options of `layout` in `plugin/.claude-plugin/plugin.json`, and the component that draws a call in it to `COLLAPSED_CALLS` in `src/pane-list.tsx`.
+1. Look up its input and its result in `plugin/.claude-plugin/types/claude-code-tools/index.d.ts`. Claude Code writes that file when you start a session with your copy.
+2. Describe it with `defineTool` in `src/tools.ts`, and add it to `TOOLS`. For a path, an address or a search, use `lineSchema`.
+3. Add an example to the first test in `src/tools.test.ts`.
+4. If it runs commands in a shell, add its name to `SHELLS` in `src/live-output.ts`.
+5. Let Claude use it in a session, and expand the call. No check notices a field with a wrong name. The call then looks like one of a tool that the mod doesn't know.
+
+## Add a setting
+
+1. Add it under `userConfig` in `plugin/.claude-plugin/plugin.json`, with a default.
+2. Add it to `settingsSchema` in `src/settings.ts`, with the same name and the same choices. If they differ, the mod doesn't load. `src/settings.test.ts` checks that for every setting.
+3. In `src/register.tsx`, pass it to the part that needs it.
+4. Describe it in `README.md`, where the other settings are.
+
+## Add a layout
+
+1. Add its name to `LAYOUTS` in `src/layout.ts`, and to the options of `layout` in `plugin/.claude-plugin/plugin.json`. Describe it there too.
+2. Write the component that draws a call in it in `src/pane-call.tsx`, and add it to `COLLAPSED_CALLS` in `src/pane-list.tsx`.
+3. If a call takes fewer lines in it than in a card, change `fitLayout` in `src/layout.ts`. That shows rows when the pane is too low for two cards.
+4. Describe it in `README.md`, where the other layouts are.
 
 ## Change the icon
 
