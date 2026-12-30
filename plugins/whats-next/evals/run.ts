@@ -9,6 +9,7 @@ import { compare, OUTCOMES } from "./compare.ts";
 import { requestSuggestions as requestControl } from "./control.ts";
 import { conversations } from "./conversations.ts";
 import { judge, matchNext } from "./judge.ts";
+import type { Rating } from "./judge.ts";
 import { play } from "./play.ts";
 import type { Turn } from "./play.ts";
 import { readReplies } from "./replies.ts";
@@ -17,7 +18,20 @@ import type { LeftOut, Position, TurnResult } from "./results.ts";
 
 const JUDGES = ["opus", "sonnet"];
 const SESSIONS_AT_ONCE = 9;
-const PROBLEMS = ["wrong", "extra", "unclear"] as const;
+
+type QuoteFields = {
+  [
+    Field in keyof Rating as Rating[Field] extends readonly string[]
+      ? Field
+      : never
+  ]: { readonly field: Field; readonly label: string };
+};
+
+const PROBLEMS = Object.values({
+  wrong: { field: "wrong", label: "Wrong or already done" },
+  extra: { field: "extra", label: "Not asked for" },
+  unclear: { field: "unclear", label: "Unclear" },
+} satisfies QuoteFields);
 
 const { values: options } = parseArgs({
   options: {
@@ -133,8 +147,8 @@ type Result = ReturnType<typeof resultsOf>[number];
 const middle = (numbers: readonly number[]) =>
   numbers.toSorted((a, b) => a - b)[Math.floor(numbers.length / 2)] ?? 0;
 
-const isAgreed = ({ ratings }: Result, problem: (typeof PROBLEMS)[number]) =>
-  ratings.every((rating) => rating[problem].length > 0);
+const isAgreed = ({ ratings }: Result, field: keyof QuoteFields) =>
+  ratings.every((rating) => rating[field].length > 0);
 
 const summarize = (results: readonly Result[]) => {
   const open = results.filter(({ isClosing }) => !isClosing);
@@ -163,11 +177,12 @@ const summarize = (results: readonly Result[]) => {
     "Offers what they sent next": countOf(followed, ({ matches }) =>
       matches.every(Boolean)
     ),
-    "Wrong or already done": countOf(open, (result) =>
-      isAgreed(result, "wrong")
+    ...Object.fromEntries(
+      PROBLEMS.map(({ field, label }) => [
+        label,
+        countOf(open, (result) => isAgreed(result, field)),
+      ])
     ),
-    "Not asked for": countOf(open, (result) => isAgreed(result, "extra")),
-    Unclear: countOf(open, (result) => isAgreed(result, "unclear")),
     "Characters in a prompt": String(middle(lengths)),
     "Seconds to wait": (middle(results.map(({ ms }) => ms)) / 1000).toFixed(1),
   };
@@ -241,10 +256,10 @@ for (const { name, results } of summaries) {
       console.log(`  [${suggestion.name}] ${suggestion.prompt}`);
     }
 
-    for (const problem of PROBLEMS) {
+    for (const { field } of PROBLEMS) {
       for (const [seat, rating] of result.ratings.entries()) {
-        for (const quote of rating[problem]) {
-          console.log(`  ${problem}, says ${JUDGES[seat]}: ${quote}`);
+        for (const quote of rating[field]) {
+          console.log(`  ${field}, says ${JUDGES[seat]}: ${quote}`);
         }
       }
     }
