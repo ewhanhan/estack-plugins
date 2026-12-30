@@ -31,19 +31,24 @@ You can also click. In VS Code, that's the only way.
 
 To ask for suggestions yourself, run `/whats-next`. If there are none, it says why.
 
-To get fewer suggestions, run `/config` and set **Suggestions** to 1 or 2.
+To change these settings, run `/config`:
+
+- **Suggestions** is the most that you get at a time: 1, 2, or 3.
+- **Suggest after each answer** is on at first. Turn it off to get suggestions only when you run `/whats-next`.
 
 ## Cost and privacy
 
 After each answer, the mod sends your whole conversation to your session's model again, through your Claude Code account. This counts toward your usage. Most of it usually comes from the [prompt cache](https://code.claude.com/docs/en/prompt-caching), at a lower price.
 
+To stop these requests, turn off **Suggest after each answer** in `/config`. Then only `/whats-next` sends the conversation.
+
 The suggestions are saved with the conversation on your computer. Claude isn't sent them.
 
-The mod turns off Claude Code's own suggestion, the gray text in the prompt box, so that you don't pay for both.
+The mod turns off Claude Code's own suggestion, the gray text in the prompt box, so that you don't pay for both. When **Suggest after each answer** is off, that one can come back. To turn it off too, use **Prompt suggestions** in `/config`.
 
 ## If no suggestions appear
 
-That's normal when there's nothing useful to suggest, after you interrupt Claude, and after a turn that you didn't start, such as a `/loop`.
+That's normal when **Suggest after each answer** is off, when there's nothing useful to suggest, after you interrupt Claude, and after a turn that you didn't start, such as a `/loop`.
 
 If you never see any, start Claude Code with `claude --debug-file whats-next.log` and look for "No suggestions" in that file. The rest of the line says why.
 

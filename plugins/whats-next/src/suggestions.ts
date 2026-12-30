@@ -2,7 +2,7 @@ import * as z from "zod/mini";
 
 import type { Kind, Suggestion } from "../plugin/types/index.d.ts";
 
-/** How many suggestions to show at most: the choices of the mod's setting. */
+/** How many to show at most: the choices of the `suggestions` setting. */
 export const countSchema = z.enum(["1", "2", "3"]);
 
 export type Count = z.infer<typeof countSchema>;

@@ -21,6 +21,7 @@ claude --plugin-dir plugin
 | File | What it does |
 | --- | --- |
 | `src/register.tsx` | Decides when to ask for suggestions, show or hide them |
+| `src/settings.ts` | Reads what people set in `/config`. A new setting needs an entry under `userConfig` in `plugin/.claude-plugin/plugin.json`, and a line in this file |
 | `src/suggestions.ts` | Holds the request to the model, and reads the reply |
 | `src/attendance.ts` | Tells whether someone is there to see suggestions |
 | `src/terminal-row.tsx` | Draws them in the terminal |

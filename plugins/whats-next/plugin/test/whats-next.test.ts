@@ -1356,6 +1356,71 @@ describe("Claude Code's own offers", () => {
   });
 });
 
+describe("when suggestions after each answer are turned off", () => {
+  const log = {
+    text: 'No suggestions: "Suggest after each answer" is off in /config',
+    to: "debug",
+  };
+
+  test(
+    "the model isn't asked after an answer, and the debug log says why",
+    { options: { automatic: false } },
+    async ($, on) => {
+      const { clock, world } = createWorld(on);
+      await answerOnce($);
+      await clock.settle();
+
+      expect(world.modelRequests).toEqual(NOTHING);
+      expect(world.logs).toEqual([log]);
+    }
+  );
+
+  test(
+    "the debug log gives that reason also for a scheduled turn that ended early",
+    { options: { automatic: false } },
+    async ($, on) => {
+      const { clock, world } = createWorld(on);
+      await send($, "scheduled-trigger");
+      await start($, "Write add.js");
+      await finish($, "I was about to", "aborted");
+      await clock.settle();
+
+      expect(world.logs).toEqual([log]);
+    }
+  );
+
+  test(
+    "/whats-next still shows as many as the other setting allows",
+    { options: { automatic: false, suggestions: "2" } },
+    async ($, on) => {
+      const { clock } = createWorld(on);
+      await answerOnce($);
+      await clock.settle();
+      const { readNames } = await show($);
+
+      expect(await readNames()).toEqual(NOTHING);
+      expect(await runNext($, clock)).toEqual({});
+      expect(await readNames()).toEqual(NAMES.slice(0, 2));
+    }
+  );
+
+  test(
+    "Claude Code's own offer of a next prompt still shows",
+    { options: { automatic: false } },
+    async ($, on) => {
+      createWorld(on);
+
+      expect(
+        await $.ui.offer({
+          id: "prompt-suggestion",
+          kind: "suggestion",
+          place: "prompt",
+        })
+      ).toEqual({ isShown: true });
+    }
+  );
+});
+
 describe("the row stays empty", () => {
   const replies = [
     { name: "the model call fails", options: { modelFailure: OVERLOADED } },

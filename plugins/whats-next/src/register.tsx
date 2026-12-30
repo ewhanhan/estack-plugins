@@ -9,11 +9,8 @@ import type { Row } from "../plugin/types/index.d.ts";
 import { drawAppRow } from "./app-row.tsx";
 import { isAttendedAfter } from "./attendance.ts";
 import type { Actions } from "./row-parts.ts";
-import {
-  countSchema,
-  parseSuggestions,
-  requestSuggestions,
-} from "./suggestions.ts";
+import { readSettings } from "./settings.ts";
+import { parseSuggestions, requestSuggestions } from "./suggestions.ts";
 import type { Count } from "./suggestions.ts";
 import { drawTerminalRow } from "./terminal-row.tsx";
 
@@ -119,8 +116,8 @@ const suggest = async (
  * until the person picks one or dismisses them. A new turn, another
  * conversation and another `/whats-next` each abort the `request` before them,
  * so that a late reply is never shown. Nothing is asked for where nothing can
- * be drawn, as in `claude -p`. Where nobody is there to see it, only
- * `/whats-next` asks.
+ * be drawn, as in `claude -p`. Where nobody is there to see it, or when the
+ * `automatic` setting is off, only `/whats-next` asks.
  *
  * The row is saved with the conversation, and Claude Code swaps it when the
  * conversation changes: `/clear` starts without one, and a resume or a rewind
@@ -134,7 +131,8 @@ const suggest = async (
  * Claude Code's own suggestion is turned down before it is made, because it
  * would cost a second request for the same thing. That event can't start the
  * mod's request instead: it comes only in the terminal, not after the first
- * answer, and also when nobody is there.
+ * answer, and also when nobody is there. When `automatic` is off, there is no
+ * second request, so that suggestion is left to the person's own setting.
  *
  * The row starts expanded. After that it opens the way the person last left it,
  * in this session or another. That choice is read again for each answer, because
@@ -144,7 +142,7 @@ const suggest = async (
  * person has started.
  */
 export const register: Register = (on, options) => {
-  const count = countSchema.parse(options["suggestions"]);
+  const { automatic: isAutomatic, suggestions: count } = readSettings(options);
   let isAttended = true;
   let request = new AbortController();
 
@@ -170,7 +168,9 @@ export const register: Register = (on, options) => {
 
   on("turn.complete", async ($, e, next) => {
     if (e.agentId === undefined) {
-      if (e.reason !== "answer") {
+      if (!isAutomatic) {
+        logNone($, '"Suggest after each answer" is off in /config');
+      } else if (e.reason !== "answer") {
         logNone($, `the turn ended early (${e.reason})`);
       } else if (isAttended) {
         void suggest($, count, request.signal);
@@ -201,7 +201,9 @@ export const register: Register = (on, options) => {
       : { isTextDisplayOnly: true, text: `No new suggestions: ${whyNone}` };
   });
 
-  on("ui.offer", { kind: "suggestion" }, () => ({ isShown: false }));
+  if (isAutomatic) {
+    on("ui.offer", { kind: "suggestion" }, () => ({ isShown: false }));
+  }
 
   on("session.load", async (_$, e, next) => {
     dropRequest();

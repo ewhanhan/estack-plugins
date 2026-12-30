@@ -1,12 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import manifest from "../plugin/.claude-plugin/plugin.json" with { type: "json" };
 import { KIND_ICONS } from "./row-parts.ts";
-import {
-  countSchema,
-  parseSuggestions,
-  requestSuggestions,
-} from "./suggestions.ts";
+import { parseSuggestions, requestSuggestions } from "./suggestions.ts";
 
 const RUN = {
   name: "Run the tests",
@@ -32,14 +27,6 @@ const KINDS = Object.keys(KIND_ICONS);
 
 const replyWith = (...suggestions: readonly unknown[]) =>
   JSON.stringify({ suggestions });
-
-describe("the setting", () => {
-  it("accepts exactly the choices that /config offers", () => {
-    const { options } = manifest.userConfig.suggestions;
-
-    expect(countSchema.options).toStrictEqual(options);
-  });
-});
 
 describe(parseSuggestions, () => {
   it("reads the suggestions in the order they were made", () => {

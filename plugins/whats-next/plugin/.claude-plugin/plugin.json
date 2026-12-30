@@ -21,6 +21,12 @@
       "description": "How many next prompts to suggest at most.",
       "options": ["1", "2", "3"],
       "default": "3"
+    },
+    "automatic": {
+      "type": "boolean",
+      "title": "Suggest after each answer",
+      "description": "Turn this off to get suggestions only when you run /whats-next.",
+      "default": true
     }
   }
 }
