@@ -2,6 +2,7 @@ import { read } from "claude-code";
 import type { Args, EngineInterface, On, ToolCallResult } from "claude-code";
 import { describe, expect, it } from "vite-plus/test";
 
+import { measure } from "./calls.ts";
 import { recordCalls } from "./recording.ts";
 import { calls } from "./state.ts";
 
@@ -84,6 +85,11 @@ const createSession = () => {
 
       return call?.phase;
     },
+    readTime: async () => {
+      const [call] = await read($, calls);
+
+      return call === undefined ? null : measure(call, now);
+    },
     wait: (seconds: number) => {
       now += seconds * SECOND;
     },
@@ -91,6 +97,27 @@ const createSession = () => {
 };
 
 describe(recordCalls, () => {
+  it("doesn't time the hooks that run after a call", async () => {
+    const { loadMod, readTime, wait } = createSession();
+    const { raise } = loadMod();
+
+    await raise("tool.call", async () => {
+      await raise("tool.run", async () => {
+        wait(2);
+
+        return await Promise.resolve(FAILED);
+      });
+
+      wait(5);
+
+      await expect(readTime()).resolves.toBe(2 * SECOND);
+
+      return FAILED;
+    });
+
+    await expect(readTime()).resolves.toBe(2 * SECOND);
+  });
+
   it("follows a call that waits for permission while a setting changes", async () => {
     const { loadMod, readPhase, wait } = createSession();
     const before = loadMod();
@@ -102,6 +129,7 @@ describe(recordCalls, () => {
       await after.raise("tool.run", async () => {
         await expect(readPhase()).resolves.toStrictEqual({
           kind: "running",
+          ms: null,
           since: 30 * SECOND,
         });
 

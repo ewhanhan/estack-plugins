@@ -119,7 +119,7 @@ const answerSession = (on: On, world: World) => {
       : {
           value: {
             // oxlint-disable-next-line anti-slop/no-shape-in-symbol-names -- Claude Code's own name for it.
-            value: { shape: "calls-2", value: world.saved },
+            value: { shape: "calls-3", value: world.saved },
             version: 1,
           },
         }

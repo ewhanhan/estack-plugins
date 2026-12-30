@@ -11,7 +11,12 @@ export type Ending = "denied" | "done" | "failed" | "stopped";
  * or by the person, and only then runs. A call that is refused never runs.
  */
 export type Phase =
-  | { readonly kind: "running"; readonly since: number }
+  | {
+      readonly kind: "running";
+      /** How long it ran. Null until the run is over. Then hooks can still follow. */
+      readonly ms: number | null;
+      readonly since: number;
+    }
   | { readonly kind: "waiting"; readonly since: number }
   | {
       readonly kind: Ending;
@@ -48,8 +53,6 @@ export type Flight = {
   readonly earlierFiles: readonly string[] | null;
   readonly id: string;
   readonly isRunningCommand: boolean;
-  /** How long it ran. Null until it has. */
-  readonly ms: number | null;
 };
 
 export type Filter = "active" | "all" | "failed";

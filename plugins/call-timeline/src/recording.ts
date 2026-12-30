@@ -2,8 +2,8 @@ import { read, update } from "claude-code";
 import type { EngineInterface, On } from "claude-code";
 
 import type { Agent, Phase, Subject } from "../plugin/types/index.d.ts";
-import { addCall, setPhase } from "./calls.ts";
-import { addFlight, endRun, findFlight } from "./flights.ts";
+import { addCall, changePhase } from "./calls.ts";
+import { addFlight, findFlight } from "./flights.ts";
 import { isShell, watchCommand } from "./live-output.ts";
 import { readOutcome } from "./outcome.ts";
 import { calls, flights } from "./state.ts";
@@ -16,8 +16,12 @@ import type { RecentUses } from "./uses.ts";
 const MAX_SUBJECT_LENGTH = 200;
 const MAX_TASK_LENGTH = 100;
 
-const savePhase = async ($: EngineInterface, id: string, phase: Phase) => {
-  await update($, calls, (all) => setPhase(all, id, phase), {
+const savePhase = async (
+  $: EngineInterface,
+  id: string,
+  change: (phase: Phase) => Phase
+) => {
+  await update($, calls, (all) => changePhase(all, id, change), {
     lasts: "transcript",
   });
 };
@@ -53,8 +57,7 @@ const findAgent = async ($: EngineInterface, id: string) => {
  *
  * A changed setting loads the mod again, and the hooks that wait for a call go on in
  * the old one. So what they know of the call is kept in the session's state, where the
- * new one finds it. At the end of a call it is read with `update`, because `read`
- * gives a hook what was there when the hook began.
+ * new one finds it.
  *
  * The list is saved with the conversation, so it is there after a resume. The
  * input and the result of a call aren't in it: they can be megabytes, and the
@@ -95,12 +98,14 @@ export const recordCalls = (on: On, recent: RecentUses) => {
       );
 
       const ran = await next(e);
-      const now = await update($, flights, (all) => all);
-      const ms = findFlight(now, id)?.ms ?? null;
       const answer = toAnswer(ran);
       const isAborted = next.signal.aborted;
       rememberUse(recent, id, { answer, input });
-      await savePhase($, id, readOutcome(answer, { isAborted, ms, tool }));
+      await savePhase($, id, (phase) => {
+        const ms = phase.kind === "running" ? phase.ms : null;
+
+        return readOutcome(answer, { isAborted, ms, tool });
+      });
 
       return ran;
     } finally {
@@ -121,13 +126,13 @@ export const recordCalls = (on: On, recent: RecentUses) => {
     }
 
     const since = await $.clock.now();
-    await savePhase($, id, { kind: "running", since });
+    await savePhase($, id, () => ({ kind: "running", ms: null, since }));
 
     try {
       return await next(e);
     } finally {
       const ms = (await $.clock.now()) - since;
-      await update($, flights, (all) => endRun(all, id, ms));
+      await savePhase($, id, () => ({ kind: "running", ms, since }));
     }
   });
 };

@@ -99,7 +99,7 @@ describe("a call's row", () => {
     const world = createWorld(on);
 
     world.saved = [
-      { ...SAVED, id: "old", phase: { kind: "running", since: 0 } },
+      { ...SAVED, id: "old", phase: { kind: "running", ms: null, since: 0 } },
     ];
 
     const { readRow } = await mountPane($);
@@ -341,10 +341,11 @@ describe("a call that runs while a setting changes, which reloads the mod", () =
         earlierFiles: [earlier],
         id: "saved",
         isRunningCommand: true,
-        ms: null,
       },
     ];
-    world.saved = [{ ...SAVED, phase: { kind: "running", since: 995_000 } }];
+    world.saved = [
+      { ...SAVED, phase: { kind: "running", ms: null, since: 995_000 } },
+    ];
     world.conversation = [RUNNING];
 
     return world;

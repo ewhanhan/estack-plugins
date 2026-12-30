@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import type { Flight } from "../plugin/types/index.d.ts";
-import { addFlight, endRun, startCommand } from "./flights.ts";
+import { addFlight, startCommand } from "./flights.ts";
 
 const FILES = ["/tasks/earlier.output"];
 
@@ -22,13 +22,5 @@ describe(startCommand, () => {
     const both = startCommand(first, "two", FILES);
 
     expect(listFiles(both)).toStrictEqual([null, null]);
-  });
-});
-
-describe(endRun, () => {
-  it("keeps the duration of that call alone", () => {
-    const flights = endRun(WAITING, "two", 5);
-
-    expect(flights.map(({ ms }) => ms)).toStrictEqual([null, 5]);
   });
 });

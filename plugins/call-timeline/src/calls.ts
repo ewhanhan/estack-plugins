@@ -49,8 +49,14 @@ const keepNewest = (calls: readonly Call[]) => {
 export const addCall = (calls: readonly Call[], call: Call) =>
   keepNewest([...calls.filter(({ id }) => id !== call.id), call]);
 
-export const setPhase = (calls: readonly Call[], id: string, phase: Phase) =>
-  calls.map((call) => (call.id === id ? { ...call, phase } : call));
+export const changePhase = (
+  calls: readonly Call[],
+  id: string,
+  change: (phase: Phase) => Phase
+) =>
+  calls.map((call) =>
+    call.id === id ? { ...call, phase: change(call.phase) } : call
+  );
 
 /**
  * Ends the calls that nothing follows anymore. A call is followed while a hook waits for
@@ -83,5 +89,5 @@ export const measure = ({ phase }: Call, now: number) => {
     return 0;
   }
 
-  return phase.kind === "running" ? now - phase.since : (phase.ms ?? 0);
+  return phase.ms ?? (phase.kind === "running" ? now - phase.since : 0);
 };

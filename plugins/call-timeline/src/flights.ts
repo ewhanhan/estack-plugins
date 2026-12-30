@@ -7,7 +7,7 @@ export const findFlight = (flights: readonly Flight[], id: string) =>
 /** Adds a call that the mod waits for from now on. */
 export const addFlight = (flights: readonly Flight[], id: string) => [
   ...flights,
-  { id, earlierFiles: null, isRunningCommand: false, ms: null },
+  { id, earlierFiles: null, isRunningCommand: false },
 ];
 
 /**
@@ -28,7 +28,3 @@ export const startCommand = (
       : { ...flight, earlierFiles: null }
   );
 };
-
-/** Keeps how long a call ran. */
-export const endRun = (flights: readonly Flight[], id: string, ms: number) =>
-  flights.map((flight) => (flight.id === id ? { ...flight, ms } : flight));

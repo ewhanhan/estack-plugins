@@ -3,10 +3,10 @@ import { describe, expect, it } from "vite-plus/test";
 import type { Call, Phase } from "../plugin/types/index.d.ts";
 import {
   addCall,
+  changePhase,
   changesCaller,
   isFilter,
   measure,
-  setPhase,
   stopOrphans,
 } from "./calls.ts";
 
@@ -51,7 +51,7 @@ describe(addCall, () => {
   });
 });
 
-describe(setPhase, () => {
+describe(changePhase, () => {
   it("changes only that call", () => {
     const calls = [
       createCall("a", { kind: "waiting", since: 0 }),
@@ -59,7 +59,7 @@ describe(setPhase, () => {
     ];
 
     expect(
-      setPhase(calls, "b", DONE).map(({ phase }) => phase.kind)
+      changePhase(calls, "b", () => DONE).map(({ phase }) => phase.kind)
     ).toStrictEqual(["waiting", "done"]);
   });
 });
@@ -67,8 +67,8 @@ describe(setPhase, () => {
 describe(stopOrphans, () => {
   it("ends the calls that nothing waits for, and leaves the others", () => {
     const calls = [
-      createCall("lost", { kind: "running", since: 0 }),
-      createCall("followed", { kind: "running", since: 0 }),
+      createCall("lost", { kind: "running", ms: null, since: 0 }),
+      createCall("followed", { kind: "running", ms: null, since: 0 }),
       createCall("finished"),
     ];
 
@@ -83,10 +83,11 @@ describe(stopOrphans, () => {
 describe(measure, () => {
   it("doesn't count the wait for permission", () => {
     const waiting = createCall("a", { kind: "waiting", since: 1000 });
-    const running = createCall("a", { kind: "running", since: 1000 });
+    const running: Phase = { kind: "running", ms: null, since: 1000 };
 
     expect(measure(waiting, 5000)).toBe(0);
-    expect(measure(running, 5000)).toBe(4000);
+    expect(measure(createCall("a", running), 5000)).toBe(4000);
+    expect(measure(createCall("a", { ...running, ms: 1500 }), 5000)).toBe(1500);
     expect(measure(createCall("a"), 5000)).toBe(1200);
   });
 });
