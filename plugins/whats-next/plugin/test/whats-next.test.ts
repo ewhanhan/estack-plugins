@@ -377,6 +377,17 @@ const show = async (
       .map(({ props: { maxLines } }) => Number(maxLines));
   };
 
+  const readWrap = async () => {
+    const boxes = await ui.findAll({ type: "Box" });
+    const labels = await readButtonTexts();
+
+    const innermost = boxes.findLast(({ text }) =>
+      labels.every((label) => text.includes(label))
+    );
+
+    return innermost?.props["flexWrap"];
+  };
+
   const press = async (label: string) => {
     const buttons = await readButtons();
     const button = buttons.find(({ props: drawn }) => drawn["label"] === label);
@@ -400,6 +411,7 @@ const show = async (
     readPromptLimits,
     readPrompts,
     readTopToBottom,
+    readWrap,
   };
 };
 
@@ -983,6 +995,108 @@ describe("the full prompts", () => {
     });
   }
 
+  for (const { cards, columns, layout, name, rows } of [
+    {
+      cards: [REMEMBER.prompt, RUN.prompt, PUSH.prompt],
+      columns: 99,
+      layout: "cards when it fits on one line",
+      name: "Remember the choice",
+      rows: 7,
+    },
+    {
+      cards: [],
+      columns: 99,
+      layout: "a list when its second line makes the card too tall",
+      name: "Remember the choice after a reload",
+      rows: 7,
+    },
+    {
+      cards: [REMEMBER.prompt, RUN.prompt, PUSH.prompt],
+      columns: 99,
+      layout: "cards when there is room for its second line",
+      name: "Remember the choice after a reload",
+      rows: 8,
+    },
+    {
+      cards: [],
+      columns: 99,
+      layout: "a list when a card would split a word of it",
+      name: "Test useSuspenseInfiniteQuery",
+      rows: 20,
+    },
+    {
+      cards: [REMEMBER.prompt, RUN.prompt, PUSH.prompt],
+      columns: 120,
+      layout: "cards when they are wide enough for its longest word",
+      name: "Test useSuspenseInfiniteQuery",
+      rows: 20,
+    },
+  ]) {
+    test(`under a long name are in ${layout}`, async ($, on) => {
+      const { clock } = createWorld(on, {
+        modelReply: replyWith({ name, prompt: REMEMBER.prompt }, RUN, PUSH),
+      });
+
+      await answerOnce($);
+      await clock.settle();
+      const { readPrompts } = await show($, "terminal", { columns, rows });
+
+      expect(await readPrompts()).toEqual(cards);
+    });
+  }
+
+  for (const { cards, columns, suggestions } of [
+    { cards: [RUN.prompt], columns: 25, suggestions: [RUN] },
+    {
+      cards: [RUN.prompt, LIST],
+      columns: 50,
+      suggestions: [RUN, HANDLE],
+    },
+    {
+      cards: [RUN.prompt, LIST],
+      columns: 75,
+      suggestions: [RUN, HANDLE, COMMIT],
+    },
+  ]) {
+    test(`of ${suggestions.length} are in cards from ${columns} columns on, and in a list in a narrower terminal`, async ($, on) => {
+      const { clock } = createWorld(on, {
+        modelReply: replyWith(...suggestions),
+      });
+
+      await answerOnce($);
+      await clock.settle();
+      const wide = await show($, "terminal", { columns });
+      const narrow = await show($, "terminal", { columns: columns - 1 });
+
+      expect(await wide.readPrompts()).toEqual(cards);
+      expect(await wide.readPromptLimits()).toEqual([]);
+      expect(await narrow.readPrompts()).toEqual(NOTHING);
+      expect(await narrow.readPromptLimits()).toHaveLength(cards.length);
+    });
+  }
+
+  for (const { limits, suggestions } of [
+    { limits: [4], suggestions: [FINISH] },
+    { limits: [1, 2], suggestions: [RUN, HANDLE] },
+  ]) {
+    test(`of ${suggestions.length} are in a list when the terminal is a line too short for cards`, async ($, on) => {
+      const { clock } = createWorld(on, {
+        modelReply: replyWith(...suggestions),
+      });
+
+      await answerOnce($);
+      await clock.settle();
+      const tall = await show($, "terminal", { rows: 7 });
+      const short = await show($, "terminal", { rows: 6 });
+
+      expect(await tall.readPrompts()).toEqual(
+        suggestions.map(({ prompt }) => prompt)
+      );
+      expect(await short.readPrompts()).toEqual(NOTHING);
+      expect(await short.readPromptLimits()).toEqual(limits);
+    });
+  }
+
   test("of only two suggestions stand under their names in that terminal too", async ($, on) => {
     const { clock } = createWorld(on, { modelReply: replyWith(RUN, HANDLE) });
     await answerOnce($);
@@ -1148,6 +1262,21 @@ describe("the look", () => {
     await press("Less");
 
     expect(await readDimTexts()).toEqual(["▾ More", "✕ Dismiss"]);
+  });
+
+  test("without the full prompts, the buttons go on to the next line in a narrow terminal, so that none is cut off", async ($, on) => {
+    const { clock } = createWorld(on);
+    await answerOnce($);
+    await clock.settle();
+
+    const { press, readNames, readWrap } = await show($, "terminal", {
+      columns: 40,
+    });
+
+    await press("Less");
+
+    expect(await readNames()).toEqual(NAMES);
+    expect(await readWrap()).toBe("wrap");
   });
 
   for (const surface of APPS) {
