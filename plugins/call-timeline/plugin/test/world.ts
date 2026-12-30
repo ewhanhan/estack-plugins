@@ -16,6 +16,9 @@ const TEMPORARY = "/temporary";
 export const OUTPUTS = `${TEMPORARY}/claude-501/-shop/session-1/tasks`;
 export const SECOND = 1000;
 
+/** How many seconds a call takes that a test wants to see running. */
+export const LONG_RUN = 10;
+
 const nothing = (value?: never) => ({ value });
 
 export type Input = Parameters<Engine["tool"]["call"]>[0];
@@ -269,6 +272,11 @@ export const createWorld = (on: On) => {
   return world;
 };
 
+/**
+ * Starts a call, and waits until nothing more happens before the clock moves on. A test
+ * that ends while the call runs has to `finishCalls`. The test kit cuts off the others
+ * after some seconds, and then they change what the test of that moment sees.
+ */
 export const startCall = async (
   $: Engine,
   { answers, clock }: World,
@@ -279,6 +287,10 @@ export const startCall = async (
   answers.set(id, answer);
   void $.tool.call({ ...input, tool_use_id: id });
   await clock.settle();
+};
+
+export const finishCalls = async ({ clock }: World) => {
+  await clock.advance(LONG_RUN * SECOND);
 };
 
 /** Ends a turn: Claude's own, or a subagent's. */

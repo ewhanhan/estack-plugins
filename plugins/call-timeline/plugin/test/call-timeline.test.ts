@@ -5,6 +5,7 @@ import type { Engine } from "claude-code/testing";
 import {
   EDIT,
   EDITED,
+  LONG_RUN,
   OUTPUTS,
   ROOT,
   SECOND,
@@ -17,6 +18,7 @@ import {
   drawPrompt,
   endTurn,
   fail,
+  finishCalls,
   mountPane,
   runTimeline,
   startCall,
@@ -117,17 +119,25 @@ describe("a call's row", () => {
 describe("a call that nothing waits for anymore", () => {
   test("ends with the turn", async ($, on) => {
     const world = createWorld(on);
-    await startCall($, world, "test", TEST, { runSeconds: 60, sends: TESTED });
+    await startCall($, world, "test", TEST, {
+      runSeconds: LONG_RUN,
+      sends: TESTED,
+    });
     const { readRow } = await mountPane($);
     await endTurn($);
 
     expect(await readRow("test")).toBe("■ Bash npm test");
+
+    await finishCalls(world);
   });
 
   test("ends with the turn of the subagent that made it", async ($, on) => {
     const world = createWorld(on);
     const input = { ...TEST, agentId: "a" };
-    await startCall($, world, "test", input, { runSeconds: 60, sends: TESTED });
+    await startCall($, world, "test", input, {
+      runSeconds: LONG_RUN,
+      sends: TESTED,
+    });
     const { readRow } = await mountPane($);
     await endTurn($);
 
@@ -136,6 +146,8 @@ describe("a call that nothing waits for anymore", () => {
     await endTurn($, { agentId: "a" });
 
     expect(await readRow("test")).toBe("■ Bash npm test");
+
+    await finishCalls(world);
   });
 });
 
@@ -166,25 +178,30 @@ describe("each call", () => {
 });
 
 describe("many calls at once", () => {
-  test("are all listed, each with how it ended", async ($, on) => {
-    const world = createWorld(on);
-    const ids = Array.from({ length: 90 }, (_, index) => `test-${index}`);
-    const answer = { runSeconds: 1, sends: TEST_FAILED };
+  test(
+    "are all listed, each with how it ended",
+    { timeoutMs: 30_000 },
+    async ($, on) => {
+      const world = createWorld(on);
+      const ids = Array.from({ length: 90 }, (_, index) => `test-${index}`);
 
-    await Promise.all(
-      ids.map(async (id) => {
-        await startCall($, world, id, TEST, answer);
-      })
-    );
+      const calls = ids.map(async (id) => {
+        world.answers.set(id, { runSeconds: 1, sends: TEST_FAILED });
 
-    await world.clock.advance(SECOND);
-    const { readRow } = await mountPane($, { rows: 400 });
-    const rows = await Promise.all(ids.map(readRow));
+        return await $.tool.call({ ...TEST, tool_use_id: id });
+      });
 
-    expect([...new Set(rows)]).toEqual([
-      "✗ Bash npm test exit 1 1.0s ▎ AssertionError: expected 90, received 110",
-    ]);
-  });
+      await world.clock.settle();
+      await world.clock.advance(SECOND);
+      await Promise.all(calls);
+      const { readRow } = await mountPane($, { rows: 400 });
+      const rows = await Promise.all(ids.map(readRow));
+
+      expect([...new Set(rows)]).toEqual([
+        "✗ Bash npm test exit 1 1.0s ▎ AssertionError: expected 90, received 110",
+      ]);
+    }
+  );
 });
 
 describe("an expanded call", () => {
@@ -236,7 +253,10 @@ describe("an expanded call", () => {
   test("shows what a command has printed so far", async ($, on) => {
     const world = createWorld(on);
     world.files.set(`${OUTPUTS}/earlier.output`, "from another command");
-    await startCall($, world, "test", TEST, { runSeconds: 60, sends: TESTED });
+    await startCall($, world, "test", TEST, {
+      runSeconds: LONG_RUN,
+      sends: TESTED,
+    });
     const { pressCall, readTexts } = await mountPane($);
     await pressCall("test");
 
@@ -251,11 +271,16 @@ describe("an expanded call", () => {
     await world.clock.advance(SECOND);
 
     expect(await readTexts()).toContain("1 passed so far");
+
+    await finishCalls(world);
   });
 
   test("shows the end of what a command has printed so far", async ($, on) => {
     const world = createWorld(on);
-    await startCall($, world, "test", TEST, { runSeconds: 60, sends: TESTED });
+    await startCall($, world, "test", TEST, {
+      runSeconds: LONG_RUN,
+      sends: TESTED,
+    });
     const printed = `${"earlier\n".repeat(5000)}newest`;
     world.files.set(`${OUTPUTS}/now.output`, printed);
     const { pressCall, readTexts } = await mountPane($);
@@ -263,28 +288,40 @@ describe("an expanded call", () => {
     const texts = await readTexts();
 
     expect(texts.some((text) => text.endsWith("newest"))).toBe(true);
+
+    await finishCalls(world);
   });
 
   test("shows what the next command prints once one is over", async ($, on) => {
     const world = createWorld(on);
     await startCall($, world, "one", TEST, { sends: TESTED });
-    await startCall($, world, "two", TEST, { runSeconds: 60, sends: TESTED });
+    await startCall($, world, "two", TEST, {
+      runSeconds: LONG_RUN,
+      sends: TESTED,
+    });
     world.files.set(`${OUTPUTS}/now.output`, "from two");
     const { pressCall, readTexts } = await mountPane($);
     await pressCall("two");
 
     expect(await readTexts()).toContain("from two");
+
+    await finishCalls(world);
   });
 
   test("shows no output when two files could have it", async ($, on) => {
     const world = createWorld(on);
-    await startCall($, world, "test", TEST, { runSeconds: 60, sends: TESTED });
+    await startCall($, world, "test", TEST, {
+      runSeconds: LONG_RUN,
+      sends: TESTED,
+    });
     world.files.set(`${OUTPUTS}/one.output`, "whose is this?");
     world.files.set(`${OUTPUTS}/two.output`, "and this?");
     const { pressCall, readTexts } = await mountPane($);
     await pressCall("test");
 
     expect(await readTexts()).toContain(EXPLAINED_LATER);
+
+    await finishCalls(world);
   });
 
   test("is drawn with a control character in its input", async ($, on) => {
