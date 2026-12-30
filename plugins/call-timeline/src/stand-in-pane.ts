@@ -1,0 +1,269 @@
+import { read, update } from "claude-code";
+import type { Args, EngineInterface, On, ResultOf } from "claude-code";
+
+import type { Call, Filter } from "../plugin/types/index.d.ts";
+import { FILTERS } from "./calls.ts";
+import { goToToggled } from "./follow.ts";
+import type { Place } from "./follow.ts";
+import { callKey, entryKey, PANE } from "./pane-keys.ts";
+import { calls, filter, openedId } from "./state.ts";
+
+const BODY_ROWS = 9;
+const CARD_ROWS = 3;
+const EXPANDED_ROWS = 7;
+
+type Raised = "command.run" | "ui.focus" | "ui.key" | "ui.scroll";
+
+type Finish<E extends Raised> = (e: Args<E>) => Promise<ResultOf[E]>;
+
+type Hook<E extends Raised> = (
+  $: EngineInterface,
+  e: Args<E>,
+  next: Finish<E>
+) => Promise<ResultOf[E]>;
+
+type Origin = Args<"ui.scroll">["origin"];
+
+const BY_PERSON: Origin = { kind: "person" };
+const BY_MOD: Origin = { kind: "plugin", name: PANE };
+const SITE = { component: "Pane", requestId: PANE } as const;
+const MOVES = { down: "abovePrompt:next", up: "abovePrompt:previous" } as const;
+
+/**
+ * Stands in for Claude Code and its pane, because `claude plugin test` has no way to
+ * see where a mod scrolls. The pane shows nine rows, and a call takes three, or seven
+ * when it is expanded. It moves the way a pane of Claude Code 2.1.358 does:
+ *
+ * - After the mod scrolls to the end, the pane stays there while the list grows. Any
+ *   other move ends that, even when the person scrolls to the end.
+ * - `/timeline` puts the focus on the newest call, after the mod scrolled. Without calls
+ *   there is nothing to focus.
+ * - A click leaves the keyboard in the prompt box, and then the mod can't move the focus.
+ * - While there is more than fits, the up and down keys scroll, unless the mod says
+ *   otherwise.
+ *
+ * `readMore` gives the lines out of view, as the pane says it: `↑ 3 more · ↓ 6 more`.
+ */
+export const createPane = async (register: (on: On, place: Place) => void) => {
+  const hooks: { [E in Raised]?: Hook<E> } = {};
+  const running = new Set<Raised>();
+  const place: Place = { isAtEnd: true };
+  let focused: string | null = null;
+  let hasKeyboard = false;
+  let position: number | "end" = 0;
+
+  const layOut = async () => {
+    const expandedId = await read($, openedId);
+    const { test } = FILTERS[await read($, filter)];
+    const recorded = await read($, calls);
+    let rows = 0;
+
+    const entries = recorded.filter(test).map(({ id }) => {
+      const isExpanded = id === expandedId;
+      const top = rows;
+      rows += isExpanded ? EXPANDED_ROWS : CARD_ROWS;
+
+      return {
+        id,
+        button: { key: callKey(id, isExpanded), rows: 1, top: top + 1 },
+        entry: { key: entryKey(id, isExpanded), rows: rows - top, top },
+      };
+    });
+
+    const end = Math.max(0, rows - BODY_ROWS);
+    const offset = position === "end" ? end : Math.min(position, end);
+
+    return { end, entries, offset, rows };
+  };
+
+  const raise = async <E extends Raised>(
+    event: E,
+    e: Args<E>,
+    finish: Finish<E>
+  ) => {
+    const hook = hooks[event];
+
+    if (hook === undefined || running.has(event)) {
+      return await finish(e);
+    }
+
+    running.add(event);
+    const result = await hook($, e, finish);
+    running.delete(event);
+
+    return result;
+  };
+
+  const scroll = async (to: number | "end", origin: Origin) => {
+    const { end, offset, rows } = await layOut();
+    const wanted = to === "end" ? end : Math.max(0, Math.min(to, end));
+
+    return await raise(
+      "ui.scroll",
+      {
+        ...SITE,
+        origin,
+        bodyRows: BODY_ROWS,
+        by: wanted - offset,
+        contentRows: rows,
+        offset: wanted,
+      },
+      async () => {
+        position = to === "end" ? to : wanted;
+
+        return await Promise.resolve({});
+      }
+    );
+  };
+
+  const reveal = async (key: string) => {
+    const { entries, offset } = await layOut();
+
+    const area = entries
+      .flatMap(({ button, entry }) => [button, entry])
+      .find((one) => one.key === key);
+
+    if (area === undefined) {
+      return { deny: `Nothing in the pane has the key ${key}.` };
+    }
+
+    const lowest = area.top + area.rows - BODY_ROWS;
+
+    return await scroll(Math.min(area.top, Math.max(offset, lowest)), BY_MOD);
+  };
+
+  const focus = async (element: string, origin: Origin) =>
+    await raise(
+      "ui.focus",
+      { ...SITE, element, origin, plugin: PANE },
+      async () => {
+        const { offset } = await layOut();
+        position = offset;
+        focused = element;
+
+        return {};
+      }
+    );
+
+  const ui: Pick<EngineInterface["ui"], "focus" | "open" | "scroll"> = {
+    focus: async ({ key }) =>
+      hasKeyboard
+        ? await focus(key, BY_MOD)
+        : { deny: "The prompt box has the keyboard." },
+    open: async () => await Promise.resolve({ isPlaced: true }),
+    scroll: async ({ to }) => {
+      if (to === "end" || to === "start") {
+        return await scroll(to === "end" ? to : 0, BY_MOD);
+      }
+
+      return "key" in to
+        ? await reveal(to.key)
+        : { deny: "The stand-in has no conversation." };
+    },
+  };
+
+  // SAFETY: The hooks under test call nothing else. Another call fails the test.
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- See above.
+  const $ = { ui } as EngineInterface;
+
+  const on = <E extends Raised>(
+    event: E,
+    _matcher: Partial<Args<E>>,
+    hook: Hook<E>
+  ) => {
+    Object.assign(hooks, { [event]: hook });
+  };
+
+  // SAFETY: The mod names a matcher for each event that the stand-in raises.
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- See above.
+  register(on as On, place);
+  await update($, calls, () => []);
+  await update($, filter, () => "all");
+  await update($, openedId, () => null);
+
+  const focusCall = async (index: number) => {
+    const { entries } = await layOut();
+    const key = entries[index]?.button.key;
+
+    if (key !== undefined) {
+      await focus(key, BY_PERSON);
+    }
+  };
+
+  const findFocused = async () => {
+    const { entries } = await layOut();
+
+    return entries.findIndex(({ button }) => button.key === focused);
+  };
+
+  const scrollBy = async (rows: number) => {
+    const { offset } = await layOut();
+    await scroll(offset + rows, BY_PERSON);
+  };
+
+  return {
+    scrollBy,
+    addCalls: async (...added: readonly Call[]) => {
+      await update($, calls, (listed) => [...listed, ...added]);
+    },
+    chooseFilter: async (chosen: Filter) => {
+      await update($, filter, () => chosen);
+    },
+    pressEscape: () => {
+      hasKeyboard = false;
+    },
+    pressArrow: async (key: "down" | "up") => {
+      const step = key === "down" ? 1 : -1;
+      const { end } = await layOut();
+      const name = key === "down" ? "Down" : "Up";
+
+      await raise(
+        "ui.key",
+        {
+          ...SITE,
+          key,
+          action: end === 0 ? MOVES[key] : `pane:scroll${name}`,
+        },
+        async ({ action }) => {
+          await (action === MOVES[key]
+            ? focusCall((await findFocused()) + step)
+            : scrollBy(step));
+
+          return {};
+        }
+      );
+    },
+    readFocusedId: async () => {
+      const { entries } = await layOut();
+
+      return entries[await findFocused()]?.id;
+    },
+    readMore: async () => {
+      const { end, offset } = await layOut();
+
+      return { above: offset, below: end - offset };
+    },
+    runTimeline: async () => {
+      await raise(
+        "command.run",
+        {
+          args: "",
+          command: "timeline",
+          origin: { kind: "composer" },
+          presentation: { columns: 160, isFullscreen: true },
+        },
+        async () => await Promise.resolve({})
+      );
+      hasKeyboard = true;
+      const { entries } = await layOut();
+      await focusCall(entries.length - 1);
+    },
+    toggle: async (id: string) => {
+      const nowOpen = await update($, openedId, (current) =>
+        current === id ? null : id
+      );
+
+      await goToToggled($, place, { id, isExpanded: nowOpen === id });
+    },
+  };
+};
