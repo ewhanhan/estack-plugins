@@ -26,5 +26,5 @@
     "verbatimModuleSyntax": true,
     "skipLibCheck": true
   },
-  "include": ["vite.config.ts", "evals/*.ts", "plugin/.claude-plugin/types"]
+  "include": ["vite.config.ts", "plugin/.claude-plugin/types"]
 }

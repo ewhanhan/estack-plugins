@@ -1,0 +1,113 @@
+import { read } from "claude-code";
+import type { EngineInterface, On } from "claude-code";
+
+import { FILTERS } from "./calls.ts";
+import { callKey, expandedKey, PANE } from "./pane-keys.ts";
+import { calls, filter, openedId } from "./state.ts";
+
+const MOVES_INSTEAD_OF_SCROLLS: ReadonlyMap<string, string> = new Map([
+  ["pane:scrollDown", "abovePrompt:next"],
+  ["pane:scrollUp", "abovePrompt:previous"],
+]);
+
+/** Moves the pane, or the conversation. Tells whether that was possible. */
+export const hasMoved = async (move: Promise<{ readonly deny?: string }>) => {
+  try {
+    const { deny } = await move;
+
+    return deny === undefined;
+  } catch {
+    return false;
+  }
+};
+
+const scrollToEnd = async ($: EngineInterface) => {
+  await hasMoved($.ui.scroll({ in: PANE, to: "end" }));
+};
+
+const findNewest = async ($: EngineInterface) => {
+  const { test } = FILTERS[await read($, filter)];
+  const recorded = await read($, calls);
+  const id = recorded.findLast(test)?.id ?? null;
+
+  return { id, isExpanded: id === (await read($, openedId)) };
+};
+
+/** Where in the list the person is. */
+export type Place = {
+  /** Whether they are at the newest call, so the pane goes along with new ones. */
+  isAtEnd: boolean;
+};
+
+/** Goes to the newest call, and stays at the newest from then on. */
+export const goToEnd = async ($: EngineInterface, place: Place) => {
+  place.isAtEnd = true;
+  await scrollToEnd($);
+};
+
+/**
+ * Goes to a call that was just expanded or collapsed, and puts the focus on it again.
+ * Claude Code keeps the focus at its place in the list, and that changes when an
+ * expanded call above it collapses.
+ */
+export const goToToggled = async (
+  $: EngineInterface,
+  { isAtEnd }: Place,
+  { id, isExpanded }: { readonly id: string; readonly isExpanded: boolean }
+) => {
+  if (isExpanded) {
+    await hasMoved($.ui.scroll({ in: PANE, to: { key: expandedKey(id) } }));
+  } else if (isAtEnd) {
+    await scrollToEnd($);
+  }
+
+  await hasMoved($.ui.focus({ key: callKey(id, isExpanded), requestId: PANE }));
+};
+
+/**
+ * Keeps the pane at the newest call until the person expands a call, scrolls away or
+ * goes to an older one, and does so again when they are back at the newest. The up
+ * and down keys go from call to call, also when there are more than fit, where Claude
+ * Code would scroll. Where the pane can't be moved, the rest still works.
+ *
+ * Claude Code puts the focus on the newest call when the pane opens, after it was
+ * scrolled to the end. That stops it from following, so each move of the focus to
+ * the newest call makes it follow again.
+ */
+export const followNewest = (on: On, place: Place) => {
+  on("ui.scroll", { requestId: PANE }, async ($, e, next) => {
+    const scrolled = await next(e);
+
+    if (e.origin.kind === "person") {
+      place.isAtEnd = e.offset + e.bodyRows >= e.contentRows;
+
+      if (place.isAtEnd) {
+        await scrollToEnd($);
+      }
+    }
+
+    return scrolled;
+  });
+
+  on("ui.focus", { requestId: PANE }, async ($, e, next) => {
+    const moved = await next(e);
+
+    if (e.element !== undefined) {
+      const { id, isExpanded } = await findNewest($);
+      place.isAtEnd = id !== null && e.element === callKey(id, isExpanded);
+      await hasMoved($.ui.scroll({ in: PANE, to: { key: e.element } }));
+
+      if (place.isAtEnd && !isExpanded) {
+        await scrollToEnd($);
+      }
+    }
+
+    return moved;
+  });
+
+  on("ui.key", { component: "Pane", requestId: PANE }, async (_$, e, next) => {
+    const action = MOVES_INSTEAD_OF_SCROLLS.get(e.action ?? "");
+
+    return await next(action === undefined ? e : { ...e, action });
+  });
+};

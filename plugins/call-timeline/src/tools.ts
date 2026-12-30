@@ -224,9 +224,8 @@ const TOOLS: ReadonlyMap<string, Tool> = new Map([
  *
  * Terminals draw only PNG, so `Read` describes other pictures in words. It looks
  * at the picture itself, because one bad picture keeps the whole pane from being
- * drawn. `Write`
- * shows a new file whole, because it has no changes. An `Agent` in the background
- * has no report to show: that comes later, in the conversation.
+ * drawn. `Write` shows a new file whole, because it has no changes. An `Agent` in
+ * the background has no report to show: that comes later, in the conversation.
  */
 export const findTool = (name: string) => TOOLS.get(name) ?? anyTool;
 

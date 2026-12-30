@@ -1,14 +1,6 @@
 import type { EngineInterface } from "claude-code";
 
-/**
- * Reads what a command has printed before it finishes. Claude Code has no API
- * for this, but it writes the output to a file of its own while the command
- * runs. Where that file is, and that it exists, is not documented, and nothing
- * says which file belongs to which command. So this shows only what it is sure
- * of, and when a version of Claude Code changes the file, it shows nothing.
- *
- * To remove the feature, delete this file and what imports it.
- */
+/** A command that runs, and what helps to find the file with its output. */
 export type ShellRun = {
   /** Whether no other command ran at the same time, whose file it could be. */
   isAlone: boolean;
@@ -79,7 +71,17 @@ export const watchShell = (
   } satisfies ShellRun;
 };
 
-/** Reads the last lines so far. Null when it isn't clear which file has them. */
+/**
+ * Reads the last lines that a command has printed before it finishes. Null when it
+ * isn't clear which file has them.
+ *
+ * Claude Code has no API for this, but it writes the output to a file of its own
+ * while the command runs. Where that file is, and that it exists, is not documented,
+ * and nothing says which file belongs to which command. So this reads only what it is
+ * sure of, and when a version of Claude Code changes the file, it finds nothing.
+ *
+ * To remove the feature, delete this module and what imports it.
+ */
 export const readLiveOutput = async ($: EngineInterface, run: ShellRun) => {
   if (!run.isAlone) {
     return null;

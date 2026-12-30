@@ -1,0 +1,306 @@
+import type {
+  On,
+  PluginState,
+  RenderSurface,
+  ToolCallResult,
+  ToolResultOf,
+} from "claude-code";
+import { mock } from "claude-code/testing";
+import type { Engine, MockClock } from "claude-code/testing";
+
+const PANE = "call-timeline";
+export const ROOT = "/shop";
+export const TOTAL = `${ROOT}/src/cart/total.ts`;
+const TEMPORARY = "/temporary";
+export const OUTPUTS = `${TEMPORARY}/claude-501/-shop/session-1/tasks`;
+export const SECOND = 1000;
+
+const nothing = (value?: never) => ({ value });
+
+export type Input = Parameters<Engine["tool"]["call"]>[0];
+
+type Answer = {
+  readonly refusal?: string;
+  readonly runSeconds?: number;
+  readonly sends: ToolCallResult;
+  readonly waitSeconds?: number;
+};
+
+export const succeed = (result: ToolResultOf<string>) =>
+  ({ result, text: "ok" }) satisfies ToolCallResult;
+
+export const fail = (text: string) =>
+  ({ isError: true, result: `Error: ${text}`, text }) satisfies ToolCallResult;
+
+export const EDIT: Input = {
+  file_path: TOTAL,
+  new_string: "sum - off",
+  old_string: "sum + off",
+  tool: "Edit",
+};
+
+export const EDITED = succeed({
+  structuredPatch: [
+    {
+      lines: [" const sum = 1;", "-return sum + off;", "+return sum - off;"],
+      newLines: 2,
+      newStart: 4,
+      oldLines: 2,
+      oldStart: 4,
+    },
+  ],
+});
+
+export const TEST: Input = { command: "npm test", tool: "Bash" };
+export const TESTED = succeed({ stderr: "", stdout: "2 passed" });
+
+export const TEST_FAILED = fail(
+  "Exit code 1\n\n> shop@1.0.0 test\n> vitest\n\nAssertionError: expected 90, received 110\n"
+);
+
+type World = {
+  readonly answers: Map<string, Answer>;
+  readonly clock: MockClock;
+  readonly files: Map<string, string>;
+  isDismissed: boolean;
+  isPlaced: boolean;
+  readonly openings: { readonly hasFocus: boolean }[];
+  readonly panes: Set<string>;
+  saved: PluginState["call-timeline"]["calls"] | null;
+};
+
+const answerSession = (on: On, world: World) => {
+  mock.env(on, { CLAUDE_CODE_TMPDIR: TEMPORARY });
+  mock.store(on);
+  on("session.start", (_$, { cwd }) => ({ cwd }));
+  on("session.id", () => ({ value: "session-1" }));
+  on("session.root", () => ({ value: ROOT }));
+  on("session.messages", () => ({ value: [] }));
+  on("command.register", (_$, { name }) => ({ value: { command: name } }));
+  on("state.get", { key: "calls", plugin: PANE }, async (_$, event, next) =>
+    world.saved === null
+      ? await next(event)
+      : { value: { value: world.saved, version: 1 } }
+  );
+  on("state.get", { key: "isDismissed", plugin: PANE }, () => ({
+    value: { value: world.isDismissed, version: 1 },
+  }));
+  on("state.set", { key: "isDismissed", plugin: PANE }, (_$, { value }) => {
+    world.isDismissed = value;
+
+    return { value: { isSet: true, version: 1 } };
+  });
+};
+
+const answerPane = (on: On, world: World) => {
+  on("ui.open", (_$, { focus = false, id }) => {
+    world.openings.push({ hasFocus: focus });
+    world.panes.add(id);
+
+    return {
+      value: world.isPlaced
+        ? { isPlaced: true }
+        : { isPlaced: false, reason: "no-surface" },
+    };
+  });
+  on("ui.panes", () => ({
+    value: [...world.panes].map((id) => ({
+      id,
+      isFocused: false,
+      isPlaced: true,
+      isShown: true,
+      title: "Timeline",
+    })),
+  }));
+  on("ui.toast", () => nothing());
+};
+
+const answerFiles = (on: On, { files }: World) => {
+  on("fs.list", (_$, { path }) => {
+    const names = [...files.keys()].flatMap((file) =>
+      file.startsWith(`${path}/`)
+        ? (file.slice(path.length + 1).split("/")[0] ?? [])
+        : []
+    );
+
+    return {
+      value: [...new Set(names)].map((name) => {
+        const text = files.get(`${path}/${name}`);
+
+        return {
+          name,
+          isLink: false,
+          kind: text === undefined ? "dir" : "file",
+          mtimeMs: 0,
+          size: text?.length ?? 0,
+        };
+      }),
+    };
+  });
+  on("fs.read", (_$, { path }) => ({ value: files.get(path) ?? "" }));
+};
+
+const readAnswer = (
+  { answers }: World,
+  { tool_use_id: id = "" }: { readonly tool_use_id?: string }
+) => {
+  const answer = answers.get(id);
+
+  if (answer === undefined) {
+    throw new Error(`The test gives no answer for the call ${id}.`);
+  }
+
+  return answer;
+};
+
+export const createWorld = (on: On) => {
+  const world: World = {
+    answers: new Map(),
+    clock: mock.clock(on, { now: 1_000_000 }),
+    files: new Map(),
+    isDismissed: false,
+    isPlaced: true,
+    openings: [],
+    panes: new Set(),
+    saved: null,
+  };
+
+  answerSession(on, world);
+  answerPane(on, world);
+  answerFiles(on, world);
+
+  on("tool.check", async (_$, event) => {
+    const { refusal, waitSeconds = 0 } = readAnswer(world, event);
+
+    if (waitSeconds > 0) {
+      await world.clock.sleep(waitSeconds * SECOND);
+    }
+
+    return refusal === undefined
+      ? { decision: "allow" }
+      : { decision: "deny", reason: refusal };
+  });
+  on("tool.call", async (_$, event) => {
+    const { runSeconds = 0, sends } = readAnswer(world, event);
+
+    if (runSeconds > 0) {
+      await world.clock.sleep(runSeconds * SECOND);
+    }
+
+    return sends;
+  });
+
+  return world;
+};
+
+export const startCall = async (
+  $: Engine,
+  { answers, clock }: World,
+  id: string,
+  input: Input,
+  answer: Answer
+) => {
+  answers.set(id, answer);
+  void $.tool.call({ ...input, tool_use_id: id });
+  await clock.settle();
+};
+
+type Room = {
+  readonly columns: number;
+  readonly placement: "dock" | "inline";
+  readonly rows: number;
+};
+
+const describePane = ({
+  columns = 80,
+  placement = "dock",
+  rows = 30,
+}: Partial<Room>) => ({
+  placement,
+  bodyColumns: columns,
+  isFocused: true,
+  scroll: { bodyRows: rows, offset: 0 },
+  title: "Timeline",
+  view: {},
+});
+
+export const mountPane = async (
+  $: Engine,
+  {
+    surface = "terminal",
+    ...room
+  }: Partial<Room & { surface: RenderSurface }> = {}
+) => {
+  const pane = await $.ui.mount({
+    component: "Pane",
+    plugin: PANE,
+    props: describePane(room),
+    requestId: PANE,
+    surface,
+  });
+
+  const findKey = async (id: string) => {
+    const expanded = await pane.find({ key: `expanded-${id}` });
+
+    return expanded === undefined ? `call-${id}` : `expanded-${id}`;
+  };
+
+  return {
+    choose: async (value: string) => {
+      await pane.select({ key: "filter", value });
+    },
+    find: pane.find,
+    findPath: async (path: string) => {
+      const texts = await pane.findAll({ type: "Text" });
+
+      return texts.find(({ text }) => text === path)?.props;
+    },
+    listEdges: async () => {
+      const boxes = await pane.findAll({ type: "Box" });
+
+      return boxes.flatMap(({ props }) => props["borderColor"] ?? []);
+    },
+    pressCall: async (id: string) => {
+      await pane.press({ key: await findKey(id) });
+    },
+    readRow: async (id: string) => {
+      const row = await pane.find({ key: await findKey(id) });
+
+      return row?.text ?? null;
+    },
+    resize: async (resized: Partial<Room>) => {
+      await pane.redraw(describePane(resized));
+    },
+    readTexts: async () => {
+      const texts = await pane.findAll({ type: "Text" });
+
+      return texts.map(({ text }) => text);
+    },
+  };
+};
+
+export const drawPrompt = async ($: Engine, isFullscreen: boolean) => {
+  await $.ui.mount({
+    component: "AbovePrompt",
+    plugin: PANE,
+    props: {
+      bodyColumns: 160,
+      hasSurvey: false,
+      isCollapsed: false,
+      isWorking: false,
+      maxRows: 20,
+      scroll: { bodyRows: 20, offset: 0 },
+      view: {},
+    },
+    surface: "terminal",
+    viewport: { isFullscreen, columns: 160, rows: 40 },
+  });
+};
+
+export const runTimeline = async ($: Engine, args = "") =>
+  await $.command.run({
+    args,
+    command: "timeline",
+    origin: { kind: "composer" },
+    presentation: { columns: 160, isFullscreen: true },
+  });

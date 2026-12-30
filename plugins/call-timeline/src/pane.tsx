@@ -1,49 +1,29 @@
-import type { Elements, RenderElement } from "claude-code";
+import type { Elements } from "claude-code";
 
-import type { Call, Filter } from "../plugin/types/index.d.ts";
-import type { Block } from "./blocks.ts";
+import type { Filter } from "../plugin/types/index.d.ts";
 import { FILTERS } from "./calls.ts";
 import { measureGrid } from "./grid.ts";
 import { fitLayout } from "./layout.ts";
-import type { Layout } from "./layout.ts";
-import type { DetailParts } from "./pane-blocks.tsx";
-import {
-  CallCard,
-  CallRow,
-  EDGE_COLUMNS,
-  ExpandedCall,
-  INDENT_COLUMNS,
-} from "./pane-call.tsx";
-import type { CallProps } from "./pane-call.tsx";
+import { EDGE_COLUMNS, INDENT_COLUMNS } from "./pane-call.tsx";
 import { Header } from "./pane-header.tsx";
+import { CallList } from "./pane-list.tsx";
+import type { CallListProps } from "./pane-list.tsx";
 
 const FRAME_WIDTH = 1;
 const HEADER_ROWS = 2;
 const MORE_ROWS = 1;
 const SCROLLBAR_COLUMNS = 1;
 
-const COLLAPSED_CALLS: Readonly<
-  Record<Layout, (props: CallProps) => RenderElement>
-> = { cards: CallCard, rows: CallRow };
-
-type TimelineProps = {
-  readonly calls: readonly Call[];
+type TimelineProps = Pick<
+  CallListProps,
+  "calls" | "expanded" | "now" | "onReveal" | "onToggle"
+> & {
   readonly columns: number;
-  /** The call that is expanded, with what it shows. */
-  readonly expanded: {
-    readonly blocks: readonly Block[];
-    readonly id: string;
-  } | null;
   readonly filter: Filter;
   /** The layout that the person chose. A low pane shows rows all the same. */
-  readonly layout: Layout;
-  readonly now: number;
-  readonly onFilter: (value: string) => Promise<void>;
-  /** Shows the call in the conversation. */
-  readonly onReveal: (call: Call) => Promise<void>;
-  /** Expands the call, or collapses it. */
-  readonly onToggle: (call: Call) => Promise<void>;
-  readonly parts: DetailParts & Pick<Elements["terminal"], "Button" | "Select">;
+  readonly layout: CallListProps["layout"];
+  readonly onFilter: (filter: Filter) => Promise<void>;
+  readonly parts: CallListProps["parts"] & Pick<Elements["terminal"], "Select">;
   readonly rows: number;
 };
 
@@ -70,7 +50,6 @@ export const Timeline = ({
   const textColumns = Math.max(1, columns - SCROLLBAR_COLUMNS - EDGE_COLUMNS);
   const grid = measureGrid(shown, textColumns, now);
   const listRows = rows - HEADER_ROWS - MORE_ROWS;
-  const CollapsedCall = COLLAPSED_CALLS[fitLayout(layout, listRows)];
 
   return (
     <Box flexDirection="column" width={columns}>
@@ -95,31 +74,18 @@ export const Timeline = ({
           <Box paddingLeft={INDENT_COLUMNS}>
             <Text dimColor>{none}</Text>
           </Box>
-        ) : null}
-        {shown.map((call) => {
-          const shared = {
-            call,
-            grid,
-            now,
-            parts,
-            hasAutoFocus: call === shown.at(-1),
-            onToggle: async () => {
-              await onToggle(call);
-            },
-          };
-
-          return call.id === expanded?.id ? (
-            <ExpandedCall
-              {...shared}
-              blocks={expanded.blocks}
-              onReveal={async () => {
-                await onReveal(call);
-              }}
-            />
-          ) : (
-            <CollapsedCall {...shared} />
-          );
-        })}
+        ) : (
+          <CallList
+            calls={shown}
+            expanded={expanded}
+            grid={grid}
+            layout={fitLayout(layout, listRows)}
+            now={now}
+            onReveal={onReveal}
+            onToggle={onToggle}
+            parts={parts}
+          />
+        )}
       </Box>
     </Box>
   );

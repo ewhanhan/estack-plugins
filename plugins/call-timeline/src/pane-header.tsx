@@ -1,7 +1,7 @@
 import type { Elements } from "claude-code";
 
 import type { Call, Filter, Phase } from "../plugin/types/index.d.ts";
-import { FILTERS, measure } from "./calls.ts";
+import { FILTERS, isFilter, measure } from "./calls.ts";
 import { MARKS } from "./marks.ts";
 import { formatDuration } from "./timing.ts";
 
@@ -17,7 +17,7 @@ type HeaderProps = {
   readonly calls: readonly Call[];
   readonly filter: Filter;
   readonly now: number;
-  readonly onFilter: (value: string) => Promise<void>;
+  readonly onFilter: (filter: Filter) => Promise<void>;
   readonly parts: Pick<Elements["terminal"], "Box" | "Select" | "Text">;
 };
 
@@ -42,7 +42,9 @@ export const Header = ({
       <Select
         key="filter"
         onSelect={(value) => {
-          void onFilter(value);
+          if (isFilter(value)) {
+            void onFilter(value);
+          }
         }}
         options={Object.entries(FILTERS).map(([value, { label }]) => ({
           label,
