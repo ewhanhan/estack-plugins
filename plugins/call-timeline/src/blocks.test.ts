@@ -1,0 +1,49 @@
+import { describe, expect, it } from "vite-plus/test";
+
+import { code, diff, output } from "./blocks.ts";
+
+const writeLines = (amount: number, sign = "") =>
+  Array.from({ length: amount }, (_line, index) => `${sign}line ${index + 1}`);
+
+describe(code, () => {
+  it("shows the start of a long file, and says how much more there is", () => {
+    const [source, more] = code(writeLines(300).join("\n"), { startLine: 1 });
+
+    expect(source).toMatchObject({ kind: "code", startLine: 1 });
+    expect(source?.kind === "code" && source.source).toMatch(/line 250$/u);
+    expect(more).toStrictEqual({ kind: "note", text: "… 50 more lines" });
+  });
+});
+
+describe(output, () => {
+  it("shows the end of a long output, where the result is", () => {
+    const [earlier, shown] = output(writeLines(251).join("\n"));
+
+    expect(earlier).toStrictEqual({ kind: "note", text: "… 1 earlier line" });
+    expect(shown?.text).toMatch(/line 251$/u);
+  });
+
+  it("says when there is none", () => {
+    expect(output("\n")).toStrictEqual([{ kind: "note", text: "No output" }]);
+  });
+});
+
+describe(diff, () => {
+  it("counts the lines of a hunk that it had to cut", () => {
+    const hunk = { newStart: 1, oldStart: 1 };
+
+    const [changes, more] = diff("a.ts", [
+      { ...hunk, lines: writeLines(200, "+") },
+      { lines: writeLines(100, "-"), newStart: 300, oldStart: 100 },
+    ]);
+
+    expect(changes).toMatchObject({ kind: "diff", path: "a.ts" });
+    expect(changes?.kind === "diff" && changes.source).toContain(
+      "@@ -1,0 +1,200 @@"
+    );
+    expect(changes?.kind === "diff" && changes.source).toContain(
+      "@@ -100,50 +300,0 @@"
+    );
+    expect(more).toStrictEqual({ kind: "note", text: "… 50 more lines" });
+  });
+});

@@ -1,0 +1,28 @@
+{
+  "name": "claude-call-timeline",
+  "private": true,
+  "description": "A live timeline of tool calls, beside the Claude Code conversation.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "vp pack",
+    "check": "vp check && vp pack && claude plugin validate . && claude plugin validate plugin",
+    "test": "vp test run && vp pack && claude plugin test plugin",
+    "types": "curl -fsSL --create-dirs -o plugin/.claude-plugin/types/claude-code/index.d.ts https://raw.githubusercontent.com/anthropics/claude-code/v$(claude --version | cut -d' ' -f1)/mods/types/claude-code.d.ts",
+    "verify": "pnpm run check && pnpm run test"
+  },
+  "dependencies": {
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@interfere/landmines": "0.5.0",
+    "@types/node": "26.6.12",
+    "eslint-plugin-sonarjs": "4.2.3",
+    "typescript": "7.1.2",
+    "ultracite": "8.4.1",
+    "vite-plus": "1.11.1"
+  },
+  "engines": {
+    "node": ">=22.18"
+  }
+}

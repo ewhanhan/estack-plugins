@@ -1,0 +1,128 @@
+import { update } from "claude-code";
+import type { EngineInterface, On } from "claude-code";
+
+import type { Phase, Subject } from "../plugin/types/index.d.ts";
+import { addCall, setPhase } from "./calls.ts";
+import { isShell, watchShell } from "./live-output.ts";
+import type { ShellRun } from "./live-output.ts";
+import { readOutcome } from "./outcome.ts";
+import { calls } from "./state.ts";
+import { toOneLine } from "./text.ts";
+import type { Use } from "./tool.ts";
+import { findTool } from "./tools.ts";
+import { rememberUse, toAnswer } from "./uses.ts";
+import type { RecentUses } from "./uses.ts";
+
+const MAX_SUBJECT_LENGTH = 200;
+
+/** A call that a hook is waiting for. */
+export type Flight = {
+  /** How long it ran. Null until it has. */
+  ms: number | null;
+  /** Null unless the call is a command that has started. */
+  shell: ShellRun | null;
+};
+
+export type Flights = Map<string, Flight>;
+
+const savePhase = async ($: EngineInterface, id: string, phase: Phase) => {
+  await update($, calls, (all) => setPhase(all, id, phase), {
+    lasts: "transcript",
+  });
+};
+
+const shortenSubject = ({ kind, text }: Subject, root: string) => {
+  const isInProject = kind === "path" && text.startsWith(`${root}/`);
+  const shortest = isInProject ? text.slice(root.length + 1) : text;
+
+  return {
+    kind,
+    text: toOneLine(shortest, MAX_SUBJECT_LENGTH),
+  } satisfies Subject;
+};
+
+/**
+ * Lists each call that Claude and its subagents make. It only watches: what a
+ * tool gets, and what Claude gets back, stay as they are.
+ *
+ * Two events tell how a call goes. `tool.call` is around all of it, the wait for
+ * permission included. `tool.run` is around the run alone, so it gives the
+ * duration, and a call without one was refused.
+ *
+ * The list is saved with the conversation, so it is there after a resume. The
+ * input and the result of a call aren't in it: they can be megabytes, and the
+ * conversation has them already. The newest ones are kept in `recent`.
+ */
+export const recordCalls = (on: On, flights: Flights, recent: RecentUses) => {
+  on("tool.call", async ($, e, next) => {
+    const {
+      agentId = null,
+      requestMeta: _requestMeta,
+      tool,
+      tool_use_id: id,
+      ...input
+    } = e;
+
+    const flight: Flight = { ms: null, shell: null };
+    flights.set(id, flight);
+    const use: Use = { answer: null, input };
+    rememberUse(recent, id, use);
+
+    try {
+      const since = await $.clock.now();
+      const root = await $.session.root();
+      const subject = shortenSubject(findTool(tool).readSubject(use), root);
+
+      await update(
+        $,
+        calls,
+        (all) =>
+          addCall(all, {
+            phase: { kind: "waiting", since },
+            agentId,
+            id,
+            subject,
+            tool,
+          }),
+        { lasts: "transcript" }
+      );
+
+      const ran = await next(e);
+      const answer = toAnswer(ran);
+      const isAborted = next.signal.aborted;
+      rememberUse(recent, id, { answer, input });
+      await savePhase(
+        $,
+        id,
+        readOutcome(answer, { ms: flight.ms, isAborted, tool })
+      );
+
+      return ran;
+    } finally {
+      flights.delete(id);
+    }
+  });
+
+  on("tool.run", async ($, e, next) => {
+    const flight = flights.get(e.tool_use_id);
+
+    if (flight === undefined) {
+      return await next(e);
+    }
+
+    if (isShell(e.tool)) {
+      const running = [...flights.values()].flatMap(({ shell }) => shell ?? []);
+      flight.shell = watchShell($, running);
+      await flight.shell.known;
+    }
+
+    const since = await $.clock.now();
+    await savePhase($, e.tool_use_id, { kind: "running", since });
+
+    try {
+      return await next(e);
+    } finally {
+      flight.ms = (await $.clock.now()) - since;
+    }
+  });
+};

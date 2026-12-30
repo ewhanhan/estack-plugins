@@ -1,0 +1,55 @@
+/** What a call is about. A path keeps its end when it is cut, a text its start. */
+export type Subject = {
+  readonly kind: "path" | "text";
+  readonly text: string;
+};
+
+export type Ending = "denied" | "done" | "failed" | "stopped";
+
+/**
+ * How far a call has come. It waits until it is allowed, by a rule, by auto mode
+ * or by the person, and only then runs. A call that is refused never runs.
+ */
+export type Phase =
+  | { readonly kind: "running"; readonly since: number }
+  | { readonly kind: "waiting"; readonly since: number }
+  | {
+      readonly kind: Ending;
+      /** How long it ran, without the wait. Null when it never ran. */
+      readonly ms: number | null;
+      /** One fact about the result, such as `+3 −1`. Empty when there is none. */
+      readonly note: string;
+      /** The line that says what went wrong. Empty when nothing did. */
+      readonly problem: string;
+    };
+
+export type Call = {
+  /** The subagent that made the call. Null for Claude itself. */
+  readonly agentId: string | null;
+  readonly id: string;
+  readonly phase: Phase;
+  readonly subject: Subject;
+  readonly tool: string;
+};
+
+export type Filter = "active" | "all" | "failed";
+
+declare module "claude-code" {
+  // oxlint-disable-next-line typescript/consistent-type-definitions -- Only an interface can add to Claude Code's own.
+  interface PluginState {
+    "call-timeline": {
+      /**
+       * Saved with the conversation, so a later version of the mod can meet
+       * calls from this one: a change to `Call` needs a new `shape` on its atom,
+       * which declines the calls saved before it.
+       */
+      // oxlint-disable-next-line anti-slop/no-shape-in-symbol-names -- Claude Code's own name for it.
+      calls: Shaped<readonly Call[]>;
+      filter: Filter;
+      /** The person closed the pane, so it no longer opens by itself. */
+      isDismissed: boolean;
+      /** The call that is expanded. */
+      openedId: string | null;
+    };
+  }
+}

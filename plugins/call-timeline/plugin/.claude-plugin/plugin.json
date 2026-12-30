@@ -1,0 +1,25 @@
+{
+  "name": "call-timeline",
+  "displayName": "Call timeline",
+  "version": "0.1.0",
+  "description": "A live pane of Claude's tool calls: what failed, what is slow, and what is running.",
+  "author": {
+    "name": "ewhanhan",
+    "url": "https://github.com/ewhanhan"
+  },
+  "homepage": "https://github.com/ewhanhan/claude-call-timeline#readme",
+  "repository": "https://github.com/ewhanhan/claude-call-timeline",
+  "license": "MIT",
+  "engines": {
+    "claude-code": ">=2.1.358"
+  },
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "autoOpen": {
+      "type": "boolean",
+      "title": "Open by itself",
+      "description": "Open the timeline at Claude's first tool call, where it fits beside the conversation. When off, only /timeline opens it.",
+      "default": true
+    }
+  }
+}

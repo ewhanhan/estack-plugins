@@ -1,0 +1,86 @@
+import type { Elements } from "claude-code";
+
+import type { Block } from "./blocks.ts";
+
+export type DetailParts = Pick<
+  Elements["terminal"],
+  "Box" | "Code" | "Image" | "Markdown" | "Text"
+>;
+
+const CELL_PIXELS = { height: 16, width: 8 };
+const MAX_IMAGE_ROWS = 20;
+
+/**
+ * Fits a picture in a room that many columns wide, and keeps its shape. It is
+ * drawn at its own size when there is room, for a cell of about 8 by 16 pixels.
+ */
+export const fitImage = (
+  { height, width }: { readonly height: number; readonly width: number },
+  room: number
+) => {
+  const scale = Math.min(
+    1,
+    (room * CELL_PIXELS.width) / width,
+    (MAX_IMAGE_ROWS * CELL_PIXELS.height) / height
+  );
+
+  return {
+    columns: Math.max(1, Math.round((width * scale) / CELL_PIXELS.width)),
+    rows: Math.max(1, Math.round((height * scale) / CELL_PIXELS.height)),
+  };
+};
+
+type DetailProps = {
+  readonly block: Block;
+  /** The width there is for it. */
+  readonly columns: number;
+  readonly parts: DetailParts;
+};
+
+/** One part of what an expanded call shows. */
+export const Detail = ({
+  block,
+  columns,
+  parts: { Box, Code, Image, Markdown, Text },
+}: DetailProps) => {
+  switch (block.kind) {
+    case "code": {
+      const { kind: _kind, ...props } = block;
+
+      return <Code {...props} />;
+    }
+
+    case "diff": {
+      return <Code format="diff" path={block.path} source={block.source} />;
+    }
+
+    case "image": {
+      return (
+        <Box flexDirection="column">
+          <Image
+            {...fitImage(block, columns)}
+            alt={block.alt}
+            source={{ png: block.png }}
+          />
+          <Text dimColor>{block.alt}</Text>
+        </Box>
+      );
+    }
+
+    case "note": {
+      return <Text dimColor>{block.text}</Text>;
+    }
+
+    case "output": {
+      return <Text>{block.text}</Text>;
+    }
+
+    case "prose": {
+      return <Markdown text={block.text} />;
+    }
+
+    default: {
+      return block satisfies never;
+    }
+  }
+};

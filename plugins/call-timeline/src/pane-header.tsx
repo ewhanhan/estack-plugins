@@ -1,0 +1,61 @@
+import type { Elements } from "claude-code";
+
+import type { Call, Filter, Phase } from "../plugin/types/index.d.ts";
+import { FILTERS, measure } from "./calls.ts";
+import { MARKS } from "./marks.ts";
+import { formatDuration } from "./timing.ts";
+
+const COUNTED = [
+  "failed",
+  "denied",
+  "waiting",
+  "running",
+] as const satisfies readonly Phase["kind"][];
+
+type HeaderProps = {
+  /** All calls, because the totals don't change with the filter. */
+  readonly calls: readonly Call[];
+  readonly filter: Filter;
+  readonly now: number;
+  readonly onFilter: (value: string) => Promise<void>;
+  readonly parts: Pick<Elements["terminal"], "Box" | "Select" | "Text">;
+};
+
+/** The filter, how long all calls ran, and how many need attention. */
+export const Header = ({
+  calls,
+  filter,
+  now,
+  onFilter,
+  parts: { Box, Select, Text },
+}: HeaderProps) => {
+  const total = calls.reduce((sum, call) => sum + measure(call, now), 0);
+
+  const counts = COUNTED.flatMap((kind) => {
+    const amount = calls.filter(({ phase }) => phase.kind === kind).length;
+
+    return amount === 0 ? [] : [{ amount, kind }];
+  });
+
+  return (
+    <Box columnGap={2}>
+      <Select
+        key="filter"
+        onSelect={(value) => {
+          void onFilter(value);
+        }}
+        options={Object.entries(FILTERS).map(([value, { label }]) => ({
+          label,
+          value,
+        }))}
+        value={filter}
+      />
+      <Text>
+        <Text dimColor>{formatDuration(total)}</Text>
+        {counts.map(({ amount, kind }) => (
+          <Text color={MARKS[kind].color}>{` · ${amount} ${kind}`}</Text>
+        ))}
+      </Text>
+    </Box>
+  );
+};
