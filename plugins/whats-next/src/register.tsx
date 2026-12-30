@@ -3,13 +3,14 @@ import type {
   EngineInterface,
   ModelCompleteResult,
   Register,
+  RenderInput,
 } from "claude-code";
 
 import type { Row } from "../plugin/types/index.d.ts";
 import { drawAppRow } from "./app-row.tsx";
 import { isAttendedAfter } from "./attendance.ts";
-import { drawLoading } from "./loading.tsx";
-import type { Actions } from "./row-parts.ts";
+import { drawProgress, drawSpinner, drawStillLine } from "./loading.tsx";
+import type { Actions, Content, FilledRow } from "./row-parts.ts";
 import { readSettings } from "./settings.ts";
 import { parseSuggestions, requestSuggestions } from "./suggestions.ts";
 import type { Count } from "./suggestions.ts";
@@ -136,6 +137,48 @@ const suggest = async (
   return whyNone;
 };
 
+const drawLoading = async (
+  $: EngineInterface,
+  e: RenderInput<"AbovePrompt">
+) => {
+  if (e.surface === "mobile") {
+    return drawProgress($.ui.resolve(e));
+  }
+
+  if (e.surface === "vscode") {
+    return drawStillLine($.ui.resolve(e));
+  }
+
+  const { isScreenReader } = await $.session.info();
+
+  return isScreenReader === true
+    ? drawStillLine($.ui.resolve(e))
+    : drawSpinner($.ui.resolve(e));
+};
+
+const hasSuggestions = (row: Row): row is FilledRow =>
+  row.suggestions.length > 0;
+
+const readContent = async (
+  $: EngineInterface,
+  e: RenderInput<"AbovePrompt">
+) => {
+  const row = await read($, shown);
+  const isSuggesting = await read($, suggesting);
+
+  if (!isSuggesting || e.props.isWorking) {
+    return hasSuggestions(row)
+      ? ({ row, state: "ready" } satisfies Content)
+      : null;
+  }
+
+  const loading = await drawLoading($, e);
+
+  return hasSuggestions(row)
+    ? ({ loading, row, state: "refreshing" } satisfies Content)
+    : ({ loading, state: "waiting" } satisfies Content);
+};
+
 /**
  * Asks for suggestions when Claude finishes an answer to the person, and when
  * they run `/whats-next`. The suggestions stay until the next turn starts, or
@@ -251,15 +294,10 @@ export const register: Register = (on, options) => {
   });
 
   on("ui.render", { component: "AbovePrompt" }, async ($, e, next) => {
-    const row = await read($, shown);
-    const { hasSurvey, isWorking, view } = e.props;
-    const isLoading = (await read($, suggesting)) && !isWorking;
+    const { hasSurvey, view } = e.props;
+    const content = await readContent($, e);
 
-    if (
-      (row.suggestions.length === 0 && !isLoading) ||
-      hasSurvey ||
-      view.agentId !== undefined
-    ) {
+    if (content === null || hasSurvey || view.agentId !== undefined) {
       return await next(e);
     }
 
@@ -284,10 +322,9 @@ export const register: Register = (on, options) => {
     };
 
     const parts = $.ui.resolve(e);
-    const loading = isLoading ? await drawLoading($, e) : null;
 
     return e.surface === "terminal"
-      ? drawTerminalRow(parts, e.props, row, actions, loading)
-      : drawAppRow(parts, row, actions, loading);
+      ? drawTerminalRow(parts, e.props, content, actions)
+      : drawAppRow(parts, content, actions);
   });
 };

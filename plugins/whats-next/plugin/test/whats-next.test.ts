@@ -562,7 +562,27 @@ describe("while the model is asked", () => {
       ]);
     });
 
-    test(`/whats-next keeps the suggestions that are there (${surface})`, async ($, on) => {
+    test(`/whats-next leaves the row as it is while Claude Code shows its own line (${surface})`, async ($, on) => {
+      const { clock, world } = createWorld(on, { surfaces: [surface] });
+      await answerOnce($);
+      await clock.settle();
+      world.modelDelaySeconds = 5;
+      const output = startNext($);
+      await clock.advance(SECOND);
+
+      const { readLoading, readNames } = await show($, surface, {
+        isWorking: true,
+      });
+
+      expect(await readLoading()).toBeUndefined();
+      expect(await readNames()).toEqual(NAMES);
+
+      await clock.advance(5 * SECOND);
+
+      expect(await output).toEqual({});
+    });
+
+    test(`/whats-next adds the line to the suggestions anywhere else (${surface})`, async ($, on) => {
       const { clock, world } = createWorld(on, { surfaces: [surface] });
       await answerOnce($);
       await clock.settle();
@@ -708,7 +728,7 @@ describe("while the model is asked", () => {
     const { clock } = createWorld(on, { modelDelaySeconds: 5 });
     await answerOnce($);
     await clock.advance(3 * SECOND);
-    const output = startNext($);
+    await answerOnce($);
     await clock.advance(3 * SECOND);
     const { readLoading, readNames } = await show($);
 
@@ -717,7 +737,6 @@ describe("while the model is asked", () => {
 
     await clock.advance(3 * SECOND);
 
-    expect(await output).toEqual({});
     expect(await readLoading()).toBeUndefined();
     expect(await readNames()).toEqual(NAMES);
   });

@@ -1,6 +1,4 @@
-import type { RenderElement } from "claude-code";
-
-import type { Row, Suggestion } from "../plugin/types/index.d.ts";
+import type { Suggestion } from "../plugin/types/index.d.ts";
 import {
   cardFrame,
   dismissButton,
@@ -11,31 +9,50 @@ import {
   toggleButton,
   underlineOnHover,
 } from "./row-parts.ts";
-import type { Actions, Parts } from "./row-parts.ts";
+import type { Actions, Content, FilledContent, Parts } from "./row-parts.ts";
 
-/**
- * Draws the suggestions in the desktop app, in VS Code and on phones: as cards
- * side by side, each with its name as a button above its full prompt. Minimized,
- * only the names stay, in the top line. A prompt that is the same as its name
- * isn't repeated. Cards that don't fit beside each other wrap.
- *
- * The buttons are the app's own, in the frame that the app draws around the row.
- * The desktop app puts the dismiss button in the corner of that frame only when
- * everything else is in one Box beside it. It also moves what is above and below
- * a row of buttons 4px closer to it, which the larger `rowGap` and `paddingTop`
- * make up for. A long name ends in "…" there only with `minWidth` on the Boxes
- * around it. The icon is a Text in the button, because with a Box or an Svg in it,
- * VS Code and phones draw the label alone.
- *
- * While the model is asked, `loading` takes the place of the heading, or stands
- * after the names when they are alone. There may be no suggestions yet.
- */
-export const drawAppRow = (
-  { Box, Button, Markdown, Text }: Parts,
-  { isExpanded, suggestions }: Row,
-  { dismiss, pick, toggle }: Actions,
-  loading: RenderElement | null
+const drawDismiss = (
+  { Button, Text }: Pick<Parts, "Button" | "Text">,
+  dismiss: Actions["dismiss"]
+) => (
+  <Button {...dismissButton(dismiss)} dimColor>
+    <Text {...oneLine}>Dismiss</Text>
+  </Button>
+);
+
+const drawWaiting = (
+  parts: Parts,
+  { loading }: Extract<Content, { readonly state: "waiting" }>,
+  dismiss: Actions["dismiss"]
 ) => {
+  const { Box } = parts;
+
+  return (
+    <Box columnGap="lg">
+      <Box flexDirection="column" flexGrow={1} minWidth={0} rowGap="sm">
+        <Box
+          alignItems="center"
+          columnGap="xs"
+          flexWrap="wrap"
+          minWidth={0}
+          rowGap="md"
+        >
+          <Box>{loading}</Box>
+        </Box>
+      </Box>
+      {drawDismiss(parts, dismiss)}
+    </Box>
+  );
+};
+
+const drawSuggestions = (
+  parts: Parts,
+  content: FilledContent,
+  { dismiss, pick, toggle }: Actions
+) => {
+  const { Box, Button, Markdown, Text } = parts;
+  const { row, state } = content;
+  const { isExpanded, suggestions } = row;
   const hasMore = suggestions.some(hasFullPrompt);
   const hasCards = isExpanded && hasMore;
   const nameStyle = hasCards ? underlineOnHover : {};
@@ -56,7 +73,9 @@ export const drawAppRow = (
 
   const heading = (
     <Box>
-      {loading ?? (
+      {state === "refreshing" ? (
+        content.loading
+      ) : (
         <Text size="footnote">
           <Text color="claude">✻</Text> <Text dimColor>Suggested next</Text>
         </Text>
@@ -75,7 +94,7 @@ export const drawAppRow = (
       {hasCards
         ? null
         : suggestions.map((suggestion, index) => drawName(suggestion, index))}
-      {hasCards || loading !== null ? heading : null}
+      {hasCards || state === "refreshing" ? heading : null}
       {hasMore ? (
         <Box columnGap="xs" flexGrow={1} justifyContent="flex-end">
           <Button {...toggleProps} dimColor>
@@ -114,9 +133,30 @@ export const drawAppRow = (
         {topLine}
         {hasCards ? cards : null}
       </Box>
-      <Button {...dismissButton(dismiss)} dimColor>
-        <Text {...oneLine}>Dismiss</Text>
-      </Button>
+      {drawDismiss(parts, dismiss)}
     </Box>
   );
 };
+
+/**
+ * Draws the suggestions in the desktop app, in VS Code and on phones: as cards
+ * side by side, each with its name as a button above its full prompt. Minimized,
+ * only the names stay, in the top line. A prompt that is the same as its name
+ * isn't repeated. Cards that don't fit beside each other wrap.
+ *
+ * The buttons are the app's own, in the frame that the app draws around the row.
+ * The desktop app puts the dismiss button in the corner of that frame only when
+ * everything else is in one Box beside it. It also moves what is above and below
+ * a row of buttons 4px closer to it, which the larger `rowGap` and `paddingTop`
+ * make up for. A long name ends in "…" there only with `minWidth` on the Boxes
+ * around it. The icon is a Text in the button, because with a Box or an Svg in it,
+ * VS Code and phones draw the label alone.
+ *
+ * While new ones are asked for, the loading line takes the place of the heading,
+ * or stands after the names when they are alone. Before the first ones, that line
+ * and the button that dismisses are all there is.
+ */
+export const drawAppRow = (parts: Parts, content: Content, actions: Actions) =>
+  content.state === "waiting"
+    ? drawWaiting(parts, content, actions.dismiss)
+    : drawSuggestions(parts, content, actions);

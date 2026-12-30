@@ -1,11 +1,32 @@
-import type { Elements, ThemeKey } from "claude-code";
+import type { Elements, RenderElement, ThemeKey } from "claude-code";
 
-import type { Kind, Suggestion } from "../plugin/types/index.d.ts";
+import type { Kind, Row, Suggestion } from "../plugin/types/index.d.ts";
 
 export type Parts = Pick<
   Elements["desktop"],
   "Box" | "Button" | "Markdown" | "Text"
 >;
+
+/** A row that has at least one suggestion. */
+export type FilledRow = Row & {
+  readonly suggestions: readonly [Suggestion, ...Suggestion[]];
+};
+
+/**
+ * What there is to draw. `waiting` is before the first suggestions, and
+ * `refreshing` is while new ones are asked for and the old ones are still there.
+ * `loading` is the line that says so.
+ */
+export type Content =
+  | { readonly state: "waiting"; readonly loading: RenderElement }
+  | {
+      readonly state: "refreshing";
+      readonly loading: RenderElement;
+      readonly row: FilledRow;
+    }
+  | { readonly state: "ready"; readonly row: FilledRow };
+
+export type FilledContent = Extract<Content, { readonly row: FilledRow }>;
 
 export type Actions = {
   readonly dismiss: () => Promise<void>;

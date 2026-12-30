@@ -1,4 +1,4 @@
-import type { RenderElement, RenderPropsOf, TextProps } from "claude-code";
+import type { RenderPropsOf, TextProps } from "claude-code";
 
 import type { Row, Suggestion } from "../plugin/types/index.d.ts";
 import { measureMarkdown, measureText, shareLines } from "./lines.ts";
@@ -13,7 +13,7 @@ import {
   toggleButton,
   underlineOnHover,
 } from "./row-parts.ts";
-import type { Actions, Parts } from "./row-parts.ts";
+import type { Actions, Content, FilledContent, Parts } from "./row-parts.ts";
 
 /** The room for the row, in columns and rows of the terminal. */
 type Room = Pick<RenderPropsOf["AbovePrompt"], "bodyColumns" | "maxRows">;
@@ -104,51 +104,55 @@ const chooseLayout = (room: Room, { isExpanded, suggestions }: Row) => {
     : "cards";
 };
 
-/**
- * Draws the suggestions in the terminal: as cards side by side, each with its
- * name as a button above its full prompt. Minimized, only the names stay, in the
- * top line, where the buttons that minimize and dismiss keep their place. A
- * prompt that is the same as its name isn't repeated.
- *
- * A row that is taller than its room scrolls, and a number key works only while
- * its button is in view. So the suggestions are in cards only when all of the
- * cards fit, with their full prompts. Otherwise they are in a list. There the top
- * line and each name take one line, and the prompts share the lines that are
- * left. A prompt that needs more ends in "…", or is left out when there is no
- * line for it. The prompts are Texts there, because a Markdown can't be cut to a
- * number of lines.
- *
- * Cards that fit can still split a word, such as a folder in a path. Then the
- * list is easier to read, so it is used instead, but only when it shows every
- * prompt in full. When the width can't be shared evenly, some cards are a column
- * wider than others, so each is measured at both widths.
- *
- * The buttons are plain, as in `1: name`, because the terminal doesn't show the
- * key of any other kind. A name is cut off or wraps only inside a Box, which also
- * puts a space before the button. The texts are moved in by the same space, so
- * that everything lines up. The icon has a Box of its own that keeps its width, so
- * that a long name is cut off or wraps beside it. In a card, the prompt starts
- * under the name, not under the icon, to line up with a name that wraps.
- * `dimColor` on a button doesn't reach a text in a Box, so the dim labels have it
- * themselves.
- *
- * While the model is asked, `loading` takes the place of the heading, or stands
- * after the names when they are alone. There may be no suggestions yet.
- */
-export const drawTerminalRow = (
-  { Box, Button, Markdown, Text }: Parts,
-  room: Room,
-  row: Row,
-  { dismiss, pick, toggle }: Actions,
-  loading: RenderElement | null
+const drawDismiss = (
+  { Box, Button, Text }: Parts,
+  dismiss: Actions["dismiss"]
+) => (
+  <Button {...dismissButton(dismiss)} plain>
+    <Box>
+      <Text {...oneLine} dimColor>
+        ✕ Dismiss
+      </Text>
+    </Box>
+  </Button>
+);
+
+const drawWaiting = (
+  parts: Parts,
+  { loading }: Extract<Content, { readonly state: "waiting" }>,
+  dismiss: Actions["dismiss"]
 ) => {
+  const { Box } = parts;
+
+  return (
+    <Box alignItems="center" columnGap={2} flexWrap="wrap" minWidth={0}>
+      <Box minWidth={0} paddingLeft={1}>
+        {loading}
+      </Box>
+      <Box flexGrow={1} flexShrink={0} justifyContent="flex-end">
+        {drawDismiss(parts, dismiss)}
+      </Box>
+    </Box>
+  );
+};
+
+const drawSuggestions = (
+  parts: Parts,
+  room: Room,
+  content: FilledContent,
+  { dismiss, pick, toggle }: Actions
+) => {
+  const { Box, Button, Markdown, Text } = parts;
+  const { row, state } = content;
   const { isExpanded, suggestions } = row;
   const layout = chooseLayout(room, row);
   const toggleProps = toggleButton(isExpanded, toggle);
 
   const heading = (
     <Box minWidth={0} paddingLeft={1}>
-      {loading ?? (
+      {state === "refreshing" ? (
+        content.loading
+      ) : (
         <Text {...oneLine}>
           <Text color="claude">✻</Text> <Text dimColor>Suggested next</Text>
         </Text>
@@ -181,7 +185,7 @@ export const drawTerminalRow = (
       {layout === "names"
         ? suggestions.map((suggestion, index) => drawName(suggestion, index))
         : null}
-      {layout !== "names" || loading !== null ? heading : null}
+      {layout !== "names" || state === "refreshing" ? heading : null}
       <Box columnGap={2} flexGrow={1} flexShrink={0} justifyContent="flex-end">
         {suggestions.some(hasFullPrompt) ? (
           <Button {...toggleProps} plain>
@@ -192,13 +196,7 @@ export const drawTerminalRow = (
             </Box>
           </Button>
         ) : null}
-        <Button {...dismissButton(dismiss)} plain>
-          <Box>
-            <Text {...oneLine} dimColor>
-              ✕ Dismiss
-            </Text>
-          </Box>
-        </Button>
+        {drawDismiss(parts, dismiss)}
       </Box>
     </Box>
   );
@@ -257,3 +255,45 @@ export const drawTerminalRow = (
     </Box>
   );
 };
+
+/**
+ * Draws the suggestions in the terminal: as cards side by side, each with its
+ * name as a button above its full prompt. Minimized, only the names stay, in the
+ * top line, where the buttons that minimize and dismiss keep their place. A
+ * prompt that is the same as its name isn't repeated.
+ *
+ * A row that is taller than its room scrolls, and a number key works only while
+ * its button is in view. So the suggestions are in cards only when all of the
+ * cards fit, with their full prompts. Otherwise they are in a list. There the top
+ * line and each name take one line, and the prompts share the lines that are
+ * left. A prompt that needs more ends in "…", or is left out when there is no
+ * line for it. The prompts are Texts there, because a Markdown can't be cut to a
+ * number of lines.
+ *
+ * Cards that fit can still split a word, such as a folder in a path. Then the
+ * list is easier to read, so it is used instead, but only when it shows every
+ * prompt in full. When the width can't be shared evenly, some cards are a column
+ * wider than others, so each is measured at both widths.
+ *
+ * The buttons are plain, as in `1: name`, because the terminal doesn't show the
+ * key of any other kind. A name is cut off or wraps only inside a Box, which also
+ * puts a space before the button. The texts are moved in by the same space, so
+ * that everything lines up. The icon has a Box of its own that keeps its width, so
+ * that a long name is cut off or wraps beside it. In a card, the prompt starts
+ * under the name, not under the icon, to line up with a name that wraps.
+ * `dimColor` on a button doesn't reach a text in a Box, so the dim labels have it
+ * themselves.
+ *
+ * While new ones are asked for, the loading line takes the place of the heading,
+ * or stands after the names when they are alone. Before the first ones, that line
+ * and the button that dismisses are all there is.
+ */
+export const drawTerminalRow = (
+  parts: Parts,
+  room: Room,
+  content: Content,
+  actions: Actions
+) =>
+  content.state === "waiting"
+    ? drawWaiting(parts, content, actions.dismiss)
+    : drawSuggestions(parts, room, content, actions);
