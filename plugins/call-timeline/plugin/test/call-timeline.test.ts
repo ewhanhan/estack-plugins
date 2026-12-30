@@ -344,7 +344,7 @@ describe("an expanded call", () => {
     const world = createWorld(on);
     const [query, path] = ["a\u0007b", `${ROOT}/a\u0007b.png`];
     const image = { file: { base64: "", originalSize: 0 }, type: "image" };
-    const search: Input = { query, tool: "WebSearch" };
+    const search = { query, mode: "standard", tool: "WebSearch" } as const;
     const picture: Input = { file_path: path, tool: "Read" };
 
     const edit: Input = {
