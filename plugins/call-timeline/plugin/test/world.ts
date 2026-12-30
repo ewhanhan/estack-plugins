@@ -88,6 +88,11 @@ type World = {
 const answerSession = (on: On, world: World) => {
   mock.env(on, { CLAUDE_CODE_TMPDIR: TEMPORARY });
   on("session.start", (_$, { cwd }) => ({ cwd }));
+  on("session.load", () => {
+    world.isDismissed = false;
+
+    return { skip: "The test kit has no other conversation to load." };
+  });
   on("session.id", () => ({ value: "session-1" }));
   on("session.root", () => ({ value: ROOT }));
   on("session.messages", (_$, { agentId }) => ({
@@ -363,6 +368,11 @@ export const drawPrompt = async ($: Engine, isFullscreen: boolean) => {
     surface: "terminal",
     viewport: { isFullscreen, columns: 160, rows: 40 },
   });
+};
+
+/** Starts another conversation in the same session, as `/clear` does. */
+export const clearConversation = async ($: Engine) => {
+  await $.session.load({ messages: [] });
 };
 
 export const runTimeline = async ($: Engine, args = "") =>

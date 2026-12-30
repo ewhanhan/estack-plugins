@@ -36,7 +36,9 @@ export type OpeningOptions = {
 
 /**
  * Opens the pane: when the person runs `/timeline`, and by itself when a call starts.
- * Once the person closes it, it stays closed until they run `/timeline`.
+ * Once the person closes it, it stays closed until they run `/timeline`. That holds in
+ * the next conversation too, after `/clear` for example, although Claude Code empties the
+ * state for it.
  */
 export const openTimeline = (
   on: On,
@@ -102,6 +104,14 @@ export const openTimeline = (
     }
 
     return await next(e);
+  });
+
+  on("session.load", async ($, e, next) => {
+    const wasDismissed = await read($, isDismissed);
+    const loaded = await next(e);
+    await update($, isDismissed, () => wasDismissed);
+
+    return loaded;
   });
 
   on("ui.render", { component: "AbovePrompt" }, async (_$, e, next) => {

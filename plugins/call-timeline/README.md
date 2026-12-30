@@ -21,7 +21,7 @@ To update the mod, run `claude plugin update call-timeline@ewhanhan-call-timelin
 
 ## Use
 
-The timeline opens at Claude's first tool call, if Claude Code uses the [full screen](https://code.claude.com/docs/en/fullscreen) and the terminal is at least 144 columns wide. Anywhere else, run `/timeline` to open it. Once you close it, it stays closed until you run `/timeline` again.
+The timeline opens at Claude's first tool call, if Claude Code uses the [full screen](https://code.claude.com/docs/en/fullscreen) and the terminal is at least 144 columns wide. Anywhere else, run `/timeline` to open it. Once you close it, it stays closed for the rest of the session, or until you run `/timeline` again.
 
 Click a call to see what it did, such as the diff of an edit or the output of a command. To use the keyboard, run `/timeline`, then press a key:
 

@@ -12,6 +12,7 @@ import {
   TESTED,
   TEST_FAILED,
   TOTAL,
+  clearConversation,
   createWorld,
   drawPrompt,
   fail,
@@ -504,7 +505,9 @@ describe("the pane", () => {
     const world = createWorld(on);
     world.isDismissed = true;
     await drawPrompt($, true);
-    await startCall($, world, "edit", EDIT, { sends: EDITED });
+    await startCall($, world, "one", EDIT, { sends: EDITED });
+    await clearConversation($);
+    await startCall($, world, "two", EDIT, { sends: EDITED });
 
     expect(world.openings).toEqual([]);
 
