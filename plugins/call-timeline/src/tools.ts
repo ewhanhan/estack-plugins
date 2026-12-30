@@ -47,8 +47,9 @@ const explainImage = (
   { base64, dimensions, originalSize }: z.infer<typeof imageSchema>,
   path: string
 ) => {
+  const name = path.slice(path.lastIndexOf("/") + 1);
+
   const facts = [
-    path.slice(path.lastIndexOf("/") + 1),
     ...(dimensions === undefined
       ? []
       : [`${dimensions.originalWidth}×${dimensions.originalHeight}`]),
@@ -58,9 +59,10 @@ const explainImage = (
   return dimensions === undefined ||
     !base64.startsWith(PNG_HEADER) ||
     base64.length > MAX_DRAWN_PNG_LENGTH
-    ? note(facts)
+    ? note(`${name} · ${facts}`)
     : ({
-        alt: facts,
+        facts,
+        alt: name,
         height: dimensions.originalHeight,
         kind: "image",
         png: base64,

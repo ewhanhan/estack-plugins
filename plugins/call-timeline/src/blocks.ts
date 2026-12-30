@@ -16,7 +16,10 @@ export type Block =
     }
   | { readonly kind: "diff"; readonly path: string; readonly source: string }
   | {
+      /** What stands in its place where it can't be drawn. */
       readonly alt: string;
+      /** What is written below it, drawn or not, so it doesn't repeat `alt`. */
+      readonly facts: string;
       readonly height: number;
       readonly kind: "image";
       readonly png: string;

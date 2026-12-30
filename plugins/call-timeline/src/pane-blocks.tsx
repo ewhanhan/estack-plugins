@@ -62,7 +62,7 @@ export const Detail = ({
             alt={block.alt}
             source={{ png: block.png }}
           />
-          <Text dimColor>{block.alt}</Text>
+          <Text dimColor>{block.facts}</Text>
         </Box>
       );
     }

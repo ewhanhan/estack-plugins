@@ -258,11 +258,12 @@ describe("an expanded call", () => {
     });
 
     await startCall($, world, "read", input, { sends });
-    const { find, pressCall } = await mountPane($);
+    const { find, pressCall, readTexts } = await mountPane($);
     await pressCall("read");
     const image = await find({ type: "Image" });
 
-    expect(image?.props["alt"]).toBe("checkout.png · 1280×720 · 84 KB");
+    expect(image?.props["alt"]).toBe("checkout.png");
+    expect(await readTexts()).toContain("1280×720 · 84 KB");
   });
 
   test("shows what a command has printed so far", async ($, on) => {
