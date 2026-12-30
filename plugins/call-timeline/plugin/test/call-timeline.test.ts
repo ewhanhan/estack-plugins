@@ -214,6 +214,11 @@ describe("an expanded call", () => {
 
     expect(await readTexts()).toContain(EXPLAINED_LATER);
 
+    world.files.set(`${OUTPUTS}/now.output`, "");
+    await world.clock.advance(SECOND);
+
+    expect(await readTexts()).toContain("No output yet");
+
     world.files.set(`${OUTPUTS}/now.output`, "1 passed so far");
     await world.clock.advance(SECOND);
 
@@ -433,7 +438,7 @@ describe("the layout", () => {
 describe("a call that runs while a setting changes, which reloads the mod", () => {
   const RUNNING = { input: TEST, tool: "Bash", tool_use_id: "saved" };
 
-  const reload = (on: On) => {
+  const reload = (on: On, ms: number | null = null) => {
     const world = createWorld(on);
     const earlier = `${OUTPUTS}/earlier.output`;
     world.files.set(earlier, "from another command");
@@ -446,7 +451,7 @@ describe("a call that runs while a setting changes, which reloads the mod", () =
       },
     ];
     world.saved = [
-      { ...SAVED, phase: { kind: "running", ms: null, since: 995_000 } },
+      { ...SAVED, phase: { ms, kind: "running", since: 995_000 } },
     ];
     world.conversation = [RUNNING];
 
@@ -462,6 +467,15 @@ describe("a call that runs while a setting changes, which reloads the mod", () =
     await world.clock.advance(2 * SECOND);
 
     expect(await readRow("saved")).toMatch(/^. Bash npm test ━* ?7\.0s$/u);
+  });
+
+  test("shows no output of another command once it is over", async ($, on) => {
+    const world = reload(on, 5000);
+    world.files.set(`${OUTPUTS}/now.output`, "from another command");
+    const { pressCall, readTexts } = await mountPane($);
+    await pressCall("saved");
+
+    expect(await readTexts()).toContain(EXPLAINED_LATER);
   });
 
   test("still shows what it has printed so far", async ($, on) => {

@@ -80,13 +80,16 @@ export const code = (
   ] satisfies readonly Block[];
 };
 
-/** What a command printed. The end matters most, so the start is cut off. */
-export const output = (text: string) => {
+/**
+ * What a command printed, or `none` when that is nothing. The end matters most, so the
+ * start is cut off.
+ */
+export const output = (text: string, none = "No output") => {
   const lines = toLines(toPlain(text).trim());
   const shown = takeFitting(lines.toReversed(), MAX_LINE_LENGTH).toReversed();
 
   return shown.length === 0
-    ? [note("No output")]
+    ? [note(none)]
     : ([
         ...noteHidden(lines.length - shown.length, "earlier line"),
         { kind: "output", text: shown.join("\n") },

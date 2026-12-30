@@ -20,7 +20,8 @@ type Sources = {
 
 /**
  * Finds what an expanded call shows. For a command that still runs, that includes
- * what it has printed so far.
+ * what it has printed so far. Once it is over its file is gone, while hooks can still
+ * run, so a new file from then on is another command's.
  */
 export const explainCall = async (
   $: EngineInterface,
@@ -39,9 +40,12 @@ export const explainCall = async (
     return blocks;
   }
 
-  const live = await readLiveOutput($, flight.earlierFiles);
+  const { phase } = call;
+  const isPrinting = phase.kind === "running" && phase.ms === null;
+
+  const live = isPrinting ? await readLiveOutput($, flight.earlierFiles) : null;
 
   return live === null
     ? [...blocks, note("The output appears when the command finishes.")]
-    : [...blocks, ...output(live)];
+    : [...blocks, ...output(live, "No output yet")];
 };
