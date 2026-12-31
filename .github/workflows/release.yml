@@ -59,11 +59,17 @@ jobs:
         run: |
           cd "plugins/$PLUGIN"
           cp LICENSE README.md plugin/
-          git rm -r --cached --quiet plugin/test plugin/tsconfig.json
+          git rm -r --cached --quiet --ignore-unmatch plugin/test plugin/tsconfig.json
           git add --force plugin/LICENSE plugin/README.md plugin/hooks/*.js
           tree=$(git write-tree --prefix="plugins/$PLUGIN/plugin/")
           parent=()
           if git fetch --depth=1 origin "release/$PLUGIN"; then
+            version=${GITHUB_REF_NAME#*--v}
+            released=$(git show FETCH_HEAD:.claude-plugin/plugin.json | jq -r .version)
+            if ! printf '%s\n' "$released" "$version" | tr - '~' | sort --version-sort --check=quiet; then
+              echo "::error::The tag is $GITHUB_REF_NAME, but release/$PLUGIN already has $released, which is newer."
+              exit 1
+            fi
             parent=(-p FETCH_HEAD)
           fi
           commit=$(git commit-tree "$tree" "${parent[@]}" -m "Release $GITHUB_REF_NAME")
