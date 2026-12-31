@@ -11,6 +11,15 @@ const EVENTS = { "content-type": "text/event-stream" };
 const JSON_DATA = { "content-type": "application/json" };
 const USAGE = { input_tokens: 10, output_tokens: 10 };
 const LONG_TEXT = 200;
+const WANTED = "The scenario asked for this failure.";
+
+const FAILURES = {
+  400: "invalid_request_error",
+  401: "authentication_error",
+  429: "rate_limit_error",
+  500: "api_error",
+  529: "overloaded_error",
+} as const;
 
 const blockSchema = z.looseObject({
   id: z.string().optional(),
@@ -72,13 +81,26 @@ export type Call = {
   readonly tool: string;
 };
 
-/** What the stand-in for Claude says or does next. It can say something, and then do it. */
-export type Answer = {
-  readonly calls?: readonly Call[];
-  readonly words?: string;
-};
+/** The status of a failure of the API. The type of the error follows from it. */
+export type Failure = keyof typeof FAILURES;
 
-const ASIDE = { words: "Finished." } satisfies Answer;
+/**
+ * What the stand-in for Claude says or does next. It can say something, and then do it. Or
+ * the API fails, and Claude does neither.
+ */
+export type Answer =
+  | {
+      readonly calls?: readonly Call[];
+      readonly failure?: never;
+      readonly words?: string;
+    }
+  | {
+      readonly calls?: never;
+      readonly failure: Failure;
+      readonly words?: never;
+    };
+
+const ASIDE: Answer = { words: "Finished." };
 
 const writeCall = ({ id, input, tool }: Call) => ({
   block: { id, input: {}, name: tool, type: "tool_use" },
@@ -179,21 +201,28 @@ const shorten = (_name: string, value: Json) =>
 
 const writeLine = (entry: Entry) => `${JSON.stringify(entry, shorten)}\n`;
 
-const describeMistake = (message: string) =>
-  JSON.stringify({
-    error: { message, type: "invalid_request_error" },
-    type: "error",
-  });
+const sendFailure = (
+  response: ServerResponse,
+  failure: Failure,
+  message: string
+) => {
+  const error = { message, type: FAILURES[failure] };
+
+  response
+    .writeHead(failure, JSON_DATA)
+    .end(JSON.stringify({ error, type: "error" }));
+};
 
 type ApiOptions<Reply extends Answer> = {
-  readonly answer: (request: Request) => Reply;
+  readonly answer: (request: Request) => Promise<Reply> | Reply;
   readonly project: string;
 };
 
 /**
  * Starts a stand-in for the API, so that no session needs an account. What it answers is
- * up to `answer`, which gets the whole conversation each time. When that goes wrong, Claude
- * Code gets to show why, and `mistakes` has it.
+ * up to `answer`, which gets the whole conversation each time. Claude Code waits until
+ * `answer` is done. When that goes wrong, Claude Code gets to show why, and `mistakes` has
+ * it.
  *
  * In between, Claude Code asks for a title of the session. Such a request quotes the
  * person, but has no tools. It belongs to no turn, so `answer` doesn't get to see it. It is
@@ -211,12 +240,12 @@ export const startApi = async <Reply extends Answer>({
   const log: string[] = [];
   const mistakes: Error[] = [];
 
-  const findAnswer = (asked: Asked) => {
+  const findAnswer = async (asked: Asked) => {
     if (asked.tools.length === 0) {
       return ASIDE;
     }
 
-    const reply = answer({ blocks: readBlocks(asked), project });
+    const reply = await answer({ blocks: readBlocks(asked), project });
     answers.push(reply);
 
     return reply;
@@ -243,15 +272,20 @@ export const startApi = async <Reply extends Answer>({
       known = { asked: body };
       const asked = readRequest(body);
       known = describeAsked(asked);
-      const reply = findAnswer(asked);
+      const reply = await findAnswer(asked);
       log.push(writeLine({ answer: reply, ...known }));
-      const message = { id: `msg_${log.length}`, model: asked.model };
-      response.writeHead(200, EVENTS).end(writeEvents(reply, message));
+
+      if (reply.failure === undefined) {
+        const message = { id: `msg_${log.length}`, model: asked.model };
+        response.writeHead(200, EVENTS).end(writeEvents(reply, message));
+      } else {
+        sendFailure(response, reply.failure, WANTED);
+      }
     } catch (error) {
       const mistake = error instanceof Error ? error : new Error(String(error));
       mistakes.push(mistake);
       log.push(writeLine({ mistake: mistake.message, ...known }));
-      response.writeHead(400, JSON_DATA).end(describeMistake(mistake.message));
+      sendFailure(response, 400, mistake.message);
     }
   };
 

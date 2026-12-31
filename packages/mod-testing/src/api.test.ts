@@ -1,3 +1,5 @@
+import { setTimeout as wait } from "node:timers/promises";
+
 import { describe, expect, it, onTestFinished } from "vite-plus/test";
 import { z } from "zod";
 
@@ -40,16 +42,20 @@ const NEW = {
   settings: { max_tokens: 100, model: "claude", stream: true, tools: ["Bash"] },
 };
 
-const start = async (answer: (request: Request) => Answer) => {
+const start = async (
+  answer: (request: Request) => Answer | Promise<Answer>
+) => {
   const api = await startApi({ answer, project: "/shop" });
   onTestFinished(api.close);
 
+  const send = async (path: string, body: string) =>
+    await fetch(`${api.url}${path}`, { body, method: "POST" });
+
   return {
+    send,
+    answers: api.answers,
     ask: async (path: string, body: string) => {
-      const { status } = await fetch(`${api.url}${path}`, {
-        body,
-        method: "POST",
-      });
+      const { status } = await send(path, body);
 
       return status;
     },
@@ -79,6 +85,35 @@ describe(startApi, () => {
         project: "/shop",
       },
     ]);
+  });
+
+  it("waits for an answer that comes later", async () => {
+    const { answers, send } = await start(
+      async () => await wait(20, { words: "Done." })
+    );
+
+    const response = await send("/v1/messages", ASKED);
+
+    await expect(response.text()).resolves.toContain('"text":"Done."');
+    expect(answers).toStrictEqual([{ words: "Done." }]);
+  });
+
+  it.each([
+    { failure: 400, type: "invalid_request_error" },
+    { failure: 401, type: "authentication_error" },
+    { failure: 429, type: "rate_limit_error" },
+    { failure: 500, type: "api_error" },
+    { failure: 529, type: "overloaded_error" },
+  ] as const)("fails with $failure as $type", async ({ failure, type }) => {
+    const { readLog, send } = await start(() => ({ failure }));
+    const response = await send("/v1/messages", ASKED);
+
+    expect(response.status).toBe(failure);
+    await expect(response.json()).resolves.toStrictEqual({
+      error: { message: "The scenario asked for this failure.", type },
+      type: "error",
+    });
+    expect(readLog()).toStrictEqual([{ answer: { failure }, ...NEW }]);
   });
 
   it("logs what is new in a request, and what it got", async () => {

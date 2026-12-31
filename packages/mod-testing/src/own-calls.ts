@@ -24,7 +24,7 @@ export const addOwnCalls = <Reply extends Answer>(
 
   const added: Scenario = {
     ...scenario,
-    answer: ({ blocks, project }) => {
+    answer: async ({ blocks, project }) => {
       for (const [prompt, call] of waiting) {
         if (blocks.some(({ id }) => id === call.id)) {
           waiting.delete(prompt);
@@ -33,7 +33,7 @@ export const addOwnCalls = <Reply extends Answer>(
         }
       }
 
-      const reply = scenario.answer({
+      const reply = await scenario.answer({
         project,
         blocks: blocks.filter(({ id = "" }) => !id.startsWith(OWN)),
       });

@@ -30,8 +30,12 @@ const FOLDER_AS_NAME = new RegExp(
 export type Scenario<Reply extends Answer = Answer> = {
   /** The tools of Claude Code that Claude may use without asking. */
   readonly allowedTools?: readonly string[];
-  /** Plays Claude. It gets the whole conversation each time, and says what comes next. */
-  readonly answer: (request: Request) => Reply;
+  /**
+   * Plays Claude. It gets the whole conversation each time, and says what comes next. It can
+   * return a promise, for an answer that comes late or never. After a failure, Claude Code
+   * may try again. Then `answer` is asked again too.
+   */
+  readonly answer: (request: Request) => Promise<Reply> | Reply;
   /** More variables for Claude Code, such as one that turns on a tool. */
   readonly env?: Readonly<Record<string, string>>;
   /** The files of the project, by their path in it. */

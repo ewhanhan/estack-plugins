@@ -1,6 +1,6 @@
 export type { Cell } from "@microsoft/tui-test";
 
-export type { Answer, Call, Request } from "./api.ts";
+export type { Answer, Call, Failure, Request } from "./api.ts";
 
 export { openApp } from "./app.ts";
 
