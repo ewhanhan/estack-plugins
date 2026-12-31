@@ -6,8 +6,8 @@ import { expect } from "@playwright/test";
 
 import type { Mode, View } from "./drawing.ts";
 import type { Home } from "./home.ts";
-import type { Screen } from "./mod.ts";
-import { endsLikeRow } from "./screen.ts";
+import type { Region, Screen } from "./mod.ts";
+import { endsLikeRow, findText } from "./screen.ts";
 import type { Session } from "./session.ts";
 import { PATIENCE, START_TIMEOUT } from "./wait.ts";
 
@@ -19,6 +19,8 @@ const COLORS = {
   dark: { background: "#1e1e1e", foreground: "#d4d4d4" },
   light: { background: "#ffffff", foreground: "#1f1f1f" },
 } as const;
+
+const NOTHING: Found = { cells: [], height: 0, left: 0, top: 0, width: 0 };
 
 const WITHOUT_CELL = /[\p{M}\p{Cf}]/u;
 
@@ -36,6 +38,8 @@ type ClaudeOptions = {
 type Direction = keyof typeof WHEEL;
 
 type Place = { readonly column: number; readonly row: number };
+
+type Found = Region & { readonly cells: Screen };
 
 /**
  * A terminal with Claude Code in it. It has no way to write a text and Enter at once,
@@ -142,6 +146,8 @@ export const startClaude = async ({
   return claude;
 };
 
+const readLines = (cells: Screen) => cells.map((row) => row.join("").trimEnd());
+
 const readCells = async (terminal: Pick<TuiTest, "cells" | "packedScreen">) => {
   const { cols, rows, utf8 } = await terminal.packedScreen();
   const lines = new TextDecoder().decode(utf8).split("\n").slice(0, rows);
@@ -234,47 +240,47 @@ export const openTerminal = async ({
 
   const find = async () => {
     const screen = await readCells(claude);
-    const region = mod.findInTerminal(screen);
-
-    if (region === null) {
-      return null;
-    }
-
+    const region = mod.findInTerminal(screen) ?? NOTHING;
     const { height, left, top, width } = region;
 
-    return {
-      ...region,
-      lines: screen.slice(top, top + height).map((row) =>
-        row
-          .slice(left, left + width)
-          .join("")
-          .trimEnd()
-      ),
-    };
+    const cells = screen
+      .slice(top, top + height)
+      .map((row) => row.slice(left, left + width));
+
+    return { ...region, cells } satisfies Found;
   };
 
   const locate = async () => {
     const found = await find();
 
-    if (found === null) {
+    if (found.cells.length === 0) {
       throw new Error(`${mod.name} shows nothing in the terminal.`);
     }
 
     return found;
   };
 
-  const read = async () => {
-    const found = await find();
+  const findWith = async (text: string) => {
+    let found = NOTHING;
 
-    return found?.lines ?? [];
+    await expect
+      .poll(
+        async () => {
+          found = await find();
+
+          return readLines(found.cells).join("\n");
+        },
+        { ...PATIENCE, message: `${mod.name} shows "${text}"` }
+      )
+      .toContain(text);
+
+    return found;
   };
 
-  const click = async ({ column, row }: Place) => {
-    const { left, top } = await locate();
-    const wanted = left + column;
-    const isNear = Math.abs(wanted - lastColumn) < COLUMNS_APART;
-    lastColumn = isNear ? lastColumn + COLUMNS_APART : wanted;
-    await claude.mouse.click(lastColumn, top + row);
+  const clickCell = async ({ column, row }: Place) => {
+    const isNear = Math.abs(column - lastColumn) < COLUMNS_APART;
+    lastColumn = isNear ? lastColumn + COLUMNS_APART : column;
+    await claude.mouse.click(lastColumn, row);
   };
 
   const save = async (name: string) => {
@@ -288,29 +294,21 @@ export const openTerminal = async ({
     }
   };
 
-  const waitFor = async (text: string) => {
-    await expect
-      .poll(
-        async () => {
-          const lines = await read();
-
-          return lines.join("\n");
-        },
-        { ...PATIENCE, message: `${mod.name} shows "${text}"` }
-      )
-      .toContain(text);
-  };
-
   const terminal: Terminal = {
-    click,
-    read,
     save,
-    waitFor,
+    click: async ({ column, row }) => {
+      const { left, top } = await locate();
+      await clickCell({ column: left + column, row: top + row });
+    },
     clickText: async (text) => {
-      await waitFor(text);
-      const { lines } = await locate();
-      const row = lines.findIndex((line) => line.includes(text));
-      await click({ column: lines[row]?.indexOf(text) ?? 0, row });
+      const { cells, left, top } = await findWith(text);
+      const place = findText(cells, text);
+
+      if (place === null) {
+        throw new Error(`No single line of ${mod.name} has "${text}".`);
+      }
+
+      await clickCell({ column: left + place.column, row: top + place.row });
     },
     close: async () => {
       try {
@@ -321,6 +319,11 @@ export const openTerminal = async ({
     },
     press: async (key) => {
       await claude.keyboard.press(key);
+    },
+    read: async () => {
+      const { cells } = await find();
+
+      return readLines(cells);
     },
     readScreen: async () => await claude.text(),
     resize: async ({ height, width }) => {
@@ -337,6 +340,9 @@ export const openTerminal = async ({
       await claude.turnWheel(direction, middle, MANY_STEPS);
     },
     submit: claude.submit,
+    waitFor: async (text) => {
+      await findWith(text);
+    },
   };
 
   return terminal;

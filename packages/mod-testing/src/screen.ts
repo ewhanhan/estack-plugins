@@ -1,3 +1,5 @@
+import type { Screen } from "./mod.ts";
+
 const LETTERS = new Intl.Segmenter();
 
 const readFirstPoints = (text: string) =>
@@ -20,4 +22,21 @@ export const endsLikeRow = (text: string, row: string) => {
   const word = readFirstPoints(row).split(/\s/u).at(-1) ?? "";
 
   return word !== "" && readFirstPoints(text).endsWith(word);
+};
+
+/**
+ * Finds the first cell of a text. A wide letter takes two cells, and the second one is
+ * empty. So the place of a text in its row says nothing about its cell.
+ */
+export const findText = (screen: Screen, text: string) => {
+  const row = screen.findIndex((cells) => cells.join("").includes(text));
+  const cells = screen[row] ?? [];
+
+  const columns = cells.flatMap((cell, column) =>
+    Array.from({ length: cell.length }, () => column)
+  );
+
+  const column = columns[cells.join("").indexOf(text)];
+
+  return column === undefined ? null : { column, row };
 };
