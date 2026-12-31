@@ -3,6 +3,7 @@ import { expect } from "@playwright/test";
 import { test } from "../fixtures/session.fixture.ts";
 import { describeCalls, findSlowCall } from "../helpers/session/calls.ts";
 import { DURATION } from "../helpers/session/outline.ts";
+import { waitUntil } from "../helpers/session/session.ts";
 import { openTimeline } from "../pages/timeline.page.ts";
 
 const SURFACES = ["desktop", "vscode"] as const;
@@ -77,6 +78,11 @@ for (const surface of SURFACES) {
         // oxlint-disable-next-line no-await-in-loop -- One turn follows the other.
         await timeline.takeTurn();
       }
+
+      await waitUntil(
+        async () => await Promise.resolve(session.hasFinished(turns.length)),
+        "the subagent is finished"
+      );
 
       await expect.poll(timeline.countCalls).toBe(calls.length);
 
