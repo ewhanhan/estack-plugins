@@ -119,7 +119,7 @@ const ACTIONS = new Map<string, (words: string) => Promise<void>>([
     },
   ],
   ["turn", terminal.takeTurn],
-  ["type", terminal.type],
+  ["type", terminal.submit],
   [
     "wait",
     async (words) => {

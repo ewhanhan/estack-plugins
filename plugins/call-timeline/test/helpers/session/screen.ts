@@ -18,7 +18,7 @@ export type Screen = {
  * anything changed, read only the text.
  */
 export const readScreen = async (
-  terminal: TuiTest,
+  terminal: Pick<TuiTest, "cells" | "text">,
   { height, width }: View["window"]
 ) => {
   const text = await terminal.text();

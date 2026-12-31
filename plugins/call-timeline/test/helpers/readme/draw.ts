@@ -42,16 +42,10 @@ const draw = async (browser: Browser, mode: Mode) => {
     await terminal.getByText(text).first().wait({ timeout: TIMEOUT });
   };
 
-  const ask = async (prompt: string) => {
-    await terminal.write(prompt);
-    await terminal.waitIdle();
-    await terminal.write("\r");
-  };
-
   try {
-    await ask(PROMPTS.plan);
+    await terminal.submit(PROMPTS.plan);
     await waitFor("· done ");
-    await ask(PROMPTS.fix);
+    await terminal.submit(PROMPTS.fix);
     await waitFor("✓ Edit");
     await terminal.getByText("✓ Edit").first().click();
     await waitFor("shell command · 3s");

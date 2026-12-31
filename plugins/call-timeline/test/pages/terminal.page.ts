@@ -13,13 +13,7 @@ import type { Session } from "../helpers/session/session.ts";
 
 const CLICK_COLUMN = 8;
 const COLUMNS_APART = 2;
-const WHEEL = { down: 65, up: 64 };
-const MANY_TURNS = 100;
-
-const turnWheel = (
-  direction: keyof typeof WHEEL,
-  { column, row }: { readonly column: number; readonly row: number }
-) => `\u001B[<${WHEEL[direction]};${column + 1};${row + 1}M`;
+const MANY_STEPS = 100;
 
 type TerminalOptions = {
   /** Where to store what helps to find out why something went wrong. */
@@ -107,11 +101,11 @@ export const openTerminal = async ({
       await terminal.closeQuiet();
     },
     openTimeline: async () => {
-      await terminal.write("/timeline\r");
+      await terminal.submit("/timeline");
       await terminal.getByText("No tool calls yet.").first().wait();
     },
     goToTimeline: async () => {
-      await terminal.write("/timeline\r");
+      await terminal.submit("/timeline");
     },
     press: async (key: string) => {
       await terminal.keyboard.press(key);
@@ -120,15 +114,15 @@ export const openTerminal = async ({
       size = next;
       await terminal.resize(next.width, next.height);
     },
-    scroll: async (direction: keyof typeof WHEEL) => {
+    scroll: async (direction: "down" | "up") => {
       const { left, top } = await read();
       const place = { column: left + CLICK_COLUMN, row: top + 5 };
-      await terminal.write(turnWheel(direction, place).repeat(MANY_TURNS));
+      await terminal.turnWheel(direction, place, MANY_STEPS);
     },
     takeTurn: async () => {
       turns += 1;
       const turn = turns;
-      await terminal.write(`${NEXT_TURN}\r`);
+      await terminal.submit(NEXT_TURN);
 
       await waitUntil(
         async () => await Promise.resolve(session.hasFinished(turn)),
@@ -137,9 +131,7 @@ export const openTerminal = async ({
 
       await readWhenStill(readAll);
     },
-    type: async (text: string) => {
-      await terminal.write(`${text}\r`);
-    },
+    submit: terminal.submit,
     waitFor: async (text: string) => {
       await waitUntil(async () => {
         const shown = await readText();

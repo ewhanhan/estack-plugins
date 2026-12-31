@@ -116,7 +116,7 @@ test("the mod opens its pane in a real Claude Code", async () => {
   });
 
   try {
-    await terminal.write("/timeline\r");
+    await terminal.submit("/timeline");
     await terminal.getByText("No tool calls yet.").first().wait();
   } finally {
     await terminal.closeQuiet();
