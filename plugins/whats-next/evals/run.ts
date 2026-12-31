@@ -43,8 +43,13 @@ const { values: options } = parseArgs({
 
 const count = countSchema.parse(options.count);
 
+const functionSchema = z.function();
+
 const versionSchema = z.object({
-  requestSuggestions: z.custom<typeof requestSuggestions>(),
+  requestSuggestions: z.custom<typeof requestSuggestions>(
+    (value) => functionSchema.safeParse(value).success,
+    "The file has to export this function"
+  ),
 });
 
 const loadRequest = async (file: string) => {

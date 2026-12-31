@@ -33,8 +33,13 @@ type Hook = (
   next: () => Promise<void>
 ) => Promise<void>;
 
+const functionSchema = z.function();
+
 const modSchema = z.object({
-  register: z.custom<(on: (event: string, hook: Hook) => void) => void>(),
+  register: z.custom<(on: (event: string, hook: Hook) => void) => void>(
+    (value) => functionSchema.safeParse(value).success,
+    "The mod has to export this function"
+  ),
 });
 
 const lineSchema = z.object({ message: z.object({ content: z.string() }) });
