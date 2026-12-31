@@ -1,0 +1,32 @@
+{
+  "name": "whats-next",
+  "displayName": "What's next",
+  "version": "0.4.2",
+  "description": "Suggests what to ask next, as buttons above the prompt box.",
+  "author": {
+    "name": "ewhanhan",
+    "url": "https://github.com/ewhanhan"
+  },
+  "homepage": "https://github.com/ewhanhan/estack-plugins/tree/main/plugins/whats-next#readme",
+  "repository": "https://github.com/ewhanhan/estack-plugins",
+  "license": "MIT",
+  "engines": {
+    "claude-code": ">=2.1.358"
+  },
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "suggestions": {
+      "type": "string",
+      "title": "Suggestions",
+      "description": "How many next prompts to suggest at most.",
+      "options": ["1", "2", "3"],
+      "default": "3"
+    },
+    "automatic": {
+      "type": "boolean",
+      "title": "Suggest after each answer",
+      "description": "Turn this off to get suggestions only when you run /whats-next.",
+      "default": true
+    }
+  }
+}
