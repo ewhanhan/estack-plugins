@@ -227,17 +227,14 @@ export const drive = async <Page, Reply extends Answer>({
       window,
     });
 
-    let failed = false;
-
     try {
       await act(terminal);
     } catch (error) {
-      failed = true;
       process.exitCode = 1;
       console.error(`It stopped here: ${String(error)}`);
     } finally {
       console.log(await terminal.readScreen());
-      await terminal.close({ failed });
+      await terminal.close();
     }
   } finally {
     await session.close(out);

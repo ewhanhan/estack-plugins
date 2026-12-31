@@ -66,7 +66,7 @@ test("a drive does each step, and leaves what the screen showed after it", async
   );
 });
 
-test("a drive stops at a step that fails, says why, and leaves a trace", async ({
+test("a drive stops at a step that fails, says why, and leaves its files", async ({
   drive,
 }) => {
   const { code, complaint, results } = await drive("size:wide", "turn");
@@ -76,7 +76,7 @@ test("a drive stops at a step that fails, says why, and leaves a trace", async (
 
   const files = await readdir(results);
 
-  expect(files).toEqual(expect.arrayContaining(["claude-trace", "home"]));
+  expect(files).toEqual(expect.arrayContaining(["claude-screen.txt", "home"]));
   expect(files).not.toContain("claude-2.txt");
 });
 

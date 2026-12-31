@@ -162,7 +162,6 @@ Each test also leaves these files in its folder below `outputDir`:
 | --- | --- |
 | `claude-debug.log`, `claude-1-debug.log` | The log of Claude Code. When a part of a mod fails, only this says so: search for `hook skipped` |
 | `claude-screen.txt`, `claude-screen.png` | What the terminal showed last |
-| `claude-trace` | A page with every action in the terminal, and the screen after it. It's only there when something failed |
 | `claude-1-messages.log` | What the app and Claude Code said to each other. Long messages are cut off. If Claude Code ended by itself, its last words are here |
 | `claude-1-last-drawing.json` | What the mod drew last for the app, in full |
 | `api.jsonl` | Each request of Claude Code, in order. `answer` is what it got: the calls that Claude made, or what it said when they were done. `asked` is what was new in the conversation, such as the result of a call. `settings` is the rest, such as the tools. If there was no answer, `mistake` says why. Long texts are cut off |

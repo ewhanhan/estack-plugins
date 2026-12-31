@@ -27,15 +27,6 @@ const attachFiles = async (info: TestInfo) => {
   );
 };
 
-const attachTrace = async (info: TestInfo, folder: string) => {
-  const [run = ""] = await readdir(folder);
-
-  await info.attach("terminal", {
-    contentType: "text/html",
-    path: path.join(folder, run, "trace.html"),
-  });
-};
-
 const makeStep =
   <Values extends readonly unknown[], Result>(
     name: string,
@@ -144,13 +135,7 @@ export const createModTest = <Reply extends Answer>({
       const results = info.outputPath("claude");
       const terminal = await openTerminal({ results, session, window });
       await use(reportTerminal(terminal));
-
-      const failed = info.status !== info.expectedStatus;
-      await terminal.close({ failed });
-
-      if (failed) {
-        await attachTrace(info, `${results}-trace`);
-      }
+      await terminal.close();
     },
     window: [{ height: 44, width: 160 }, { option: true }],
   });

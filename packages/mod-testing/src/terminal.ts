@@ -30,8 +30,6 @@ type ClaudeOptions = {
   readonly mode: Mode;
   /** The folder of the mod to load. */
   readonly plugin: string;
-  /** Where a report of all that happened goes, when `close` hears that something failed. */
-  readonly trace?: string;
   readonly window: View["window"];
 };
 
@@ -67,7 +65,6 @@ export const startClaude = async ({
   home,
   mode,
   plugin,
-  trace,
   window,
 }: ClaudeOptions) => {
   const terminal = TuiTest.ephemeral("look", {
@@ -79,9 +76,6 @@ export const startClaude = async ({
       shadow: { enabled: false },
       window: { titleBar: false },
     },
-    ...(trace !== undefined && {
-      trace: { directory: trace, mode: "on-failure" },
-    }),
   });
 
   const variables = Object.entries({
@@ -180,8 +174,8 @@ export type Terminal = {
   readonly click: (place: Place) => Promise<void>;
   /** Clicks the first place in the mod that has a text, once there is one. */
   readonly clickText: (text: string) => Promise<void>;
-  /** Ends Claude Code. When something failed, a report of all that happened stays. */
-  readonly close: (result: { readonly failed: boolean }) => Promise<void>;
+  /** Stores what the terminal shows last, and ends Claude Code. */
+  readonly close: () => Promise<void>;
   /** Presses one key, such as "Up" or "Control+x". */
   readonly press: (key: string) => Promise<void>;
   /** Reads the lines that the mod shows. There are none when it shows nothing. */
@@ -235,7 +229,6 @@ export const openTerminal = async ({
     window,
     args: ["--debug-file", `${results}-debug.log`, ...session.args, ...args],
     plugin: path.join(mod.root, "plugin"),
-    trace: `${results}-trace`,
   });
 
   let lastColumn = -COLUMNS_APART;
@@ -314,11 +307,11 @@ export const openTerminal = async ({
       const row = lines.findIndex((line) => line.includes(text));
       await click({ column: lines[row]?.indexOf(text) ?? 0, row });
     },
-    close: async ({ failed }) => {
+    close: async () => {
       try {
         await save("screen");
       } finally {
-        await claude.close({ failed });
+        await claude.closeQuiet();
       }
     },
     press: async (key) => {
