@@ -92,7 +92,7 @@ export const Timeline = ({
             drawExpanded={(listed) => (
               <ExpandedCall
                 {...listed}
-                grid={measureExpanded(listed.call, grid, now)}
+                grid={measureExpanded(listed.call, textColumns, now)}
                 now={now}
                 parts={parts}
               />

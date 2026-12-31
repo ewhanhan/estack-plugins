@@ -34,5 +34,5 @@ Preconditions: for the pictures, Chromium, the desktop app and VS Code are insta
 - The desktop app and VS Code get less from Claude Code than a terminal does. When something is missing only there, that's often why.
 - `echo later` ran in the background, so "No output" is right for it.
 - While two commands run, neither shows its output before it ends.
-- A few things have no real call: the web tools, tables in Markdown, long diffs, and calls that were refused or stopped. The pictures and `pnpm run test` have those.
+- A few things have no real call: the web tools, tables in Markdown, long diffs, and calls that were refused or stopped. The pictures and `pnpm run test` have those. `Monitor` and `PowerShell` have neither a real call nor a picture, only `pnpm run test`.
 - Whether a terminal draws a picture, and what a click on the link below it does, only a real terminal shows: kitty, Ghostty or iTerm2.

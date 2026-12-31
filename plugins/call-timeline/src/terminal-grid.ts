@@ -30,15 +30,16 @@ export const keepFitting = (widths: readonly number[], room: number) => {
   });
 };
 
-type Room = {
-  readonly minSubjectColumns: number;
-  readonly now: number;
-  readonly textColumns: number;
-};
-
-const fitColumns = (
+/**
+ * Measures the columns that these calls share, in lines that are `textColumns`
+ * wide. What a call is about gets the room that the others leave, and the others
+ * leave it at least `minSubjectColumns`, as long as there are that many.
+ */
+export const measureGrid = (
   calls: readonly Call[],
-  { minSubjectColumns, now, textColumns }: Room
+  textColumns: number,
+  now: number,
+  minSubjectColumns = MIN_SUBJECT_COLUMNS
 ) => {
   const nameColumns = measureNames(calls, textColumns);
 
@@ -50,48 +51,23 @@ const fitColumns = (
     textColumns - ICON_COLUMNS - nameColumns - 2 * WORD_GAP - minSubjectColumns
   );
 
-  return {
-    durationColumns,
-    factColumns,
-    nameColumns,
-    textColumns,
-  };
+  return { durationColumns, factColumns, nameColumns, textColumns };
 };
 
 /** The widths of the columns. */
-export type Grid = ReturnType<typeof fitColumns>;
-
-/**
- * Measures the columns that these calls share, in lines that are `textColumns`
- * wide. What a call is about gets the room that the others leave, and the others
- * leave it at least 14 columns, as long as there are that many.
- */
-export const measureGrid = (
-  calls: readonly Call[],
-  textColumns: number,
-  now: number
-) =>
-  fitColumns(calls, {
-    now,
-    textColumns,
-    minSubjectColumns: MIN_SUBJECT_COLUMNS,
-  });
+export type Grid = ReturnType<typeof measureGrid>;
 
 /**
  * Measures the columns of a call that is expanded, so it needn't line up with the
  * others in the grid. Its path is shown whole, so the other columns make room for all
  * of it.
  */
-export const measureExpanded = (
-  call: Call,
-  { textColumns }: Grid,
-  now: number
-) =>
-  fitColumns([call], {
-    now,
+export const measureExpanded = (call: Call, textColumns: number, now: number) =>
+  measureGrid(
+    [call],
     textColumns,
-    minSubjectColumns:
-      call.subject.kind === "path"
-        ? call.subject.text.length
-        : MIN_SUBJECT_COLUMNS,
-  });
+    now,
+    call.subject.kind === "path"
+      ? call.subject.text.length
+      : MIN_SUBJECT_COLUMNS
+  );

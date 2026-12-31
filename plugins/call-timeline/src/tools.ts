@@ -320,8 +320,9 @@ const TOOLS: ReadonlyMap<string, Tool> = new Map([
  * Finds what the timeline knows about a tool. To show another tool better than
  * `anyTool` does, define it above and add it to `TOOLS`.
  *
- * Paths, addresses, searches and descriptions are read as one line without terminal
- * codes, because a single control character keeps the whole pane from being drawn.
+ * Paths, addresses, searches and the descriptions of commands are read as one line
+ * without terminal codes, because a single control character keeps the whole pane from
+ * being drawn.
  *
  * Claude describes most commands in a few words, which say more in a short line than the
  * start of the command does. That is Claude's word for it, so an expanded call has the

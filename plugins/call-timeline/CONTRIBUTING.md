@@ -74,7 +74,7 @@ A test of a file in `src/` is beside that file. `claude plugin test` finds only 
 A tool that the mod doesn't know shows its input and its answer. To show more for it:
 
 1. Look up its input and its result in `plugin/.claude-plugin/types/claude-code-tools/index.d.ts`. Claude Code writes that file when you start a session with your copy.
-2. Describe it with `defineTool` in `src/tools.ts`, and add it to `TOOLS`. For a path, an address or a search, use `lineSchema`.
+2. Describe it with `defineTool` in `src/tools.ts`, and add it to `TOOLS`. For a path, an address, a search or a description, use `lineSchema`.
 3. Add an example to the first test in `src/tools.test.ts`.
 4. If it runs commands in a shell, add its name to `SHELLS` in `src/live-output.ts`.
 5. Let Claude use it in a session, and expand the call. No check notices a field with a wrong name. The call then looks like one of a tool that the mod doesn't know.

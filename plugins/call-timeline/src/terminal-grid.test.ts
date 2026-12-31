@@ -75,18 +75,15 @@ describe(measureExpanded, () => {
     tool: "Edit",
   };
 
-  const measureInList = (textColumns: number) =>
-    measureExpanded(edited, measureGrid([slow, edited], textColumns, 0), 0);
-
   it("leaves no room for a time that the call itself doesn't have", () => {
-    expect(measureInList(120)).toMatchObject({
+    expect(measureExpanded(edited, 120, 0)).toMatchObject({
       durationColumns: 0,
       factColumns: 5,
     });
   });
 
   it("gives up the fact to show the path on one line", () => {
-    const { factColumns, nameColumns } = measureInList(28);
+    const { factColumns, nameColumns } = measureExpanded(edited, 28, 0);
 
     expect(factColumns).toBe(0);
     expect(28 - 2 - nameColumns - 1).toBeGreaterThanOrEqual(
