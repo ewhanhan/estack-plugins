@@ -10,8 +10,9 @@ const TIME = /^\S+ /u;
 const FAILURE =
   /hook (?:failed:|skipped)|callback threw|instance unmounted|(?:did not|failed to) load/u;
 
-const NOT_FOUND = "Plugin loading errors:";
+const NOT_LOADED = "Plugin loading errors:";
 const REJECTED = "a promise a plugin did not await rejected";
+const SAID_BY_MOD = "$.ui.log";
 
 const listFailures = (log: string, name: string) => {
   const isNamed = new RegExp(String.raw`(?<![\w-])${name}[\]:@]`, "u");
@@ -20,13 +21,15 @@ const listFailures = (log: string, name: string) => {
     .split("\n")
     .filter(
       (line) =>
-        line.includes(NOT_FOUND) ||
+        line.includes(NOT_LOADED) ||
         line.includes(REJECTED) ||
         (isNamed.test(line) && FAILURE.test(line))
     )
     .map((line) => line.replace(TIME, ""));
 
-  return [...new Set(lines)];
+  return lines.every((line) => line.includes(SAID_BY_MOD))
+    ? []
+    : [...new Set(lines)];
 };
 
 /**
@@ -35,8 +38,12 @@ const listFailures = (log: string, name: string) => {
  * without such a part, and doesn't show each of these on the screen. A hook that failed
  * doesn't count when its `.catch` has answered.
  *
+ * A mod can log words like these itself. They alone don't count. Claude Code logs the error
+ * of a hook as if the mod had, but it always has another line about that hook.
+ *
  * When nothing waits for a promise and it rejects, the log doesn't always say whose it was.
- * It counts for this mod then. In the logs of 487 sessions, no other mod did that.
+ * It counts for this mod then. Claude Code has mods of its own in each session, but none of
+ * them did that in version 2.1.358.
  */
 export const findFailures = async (folder: string, name: string) => {
   const files = await readdir(folder);

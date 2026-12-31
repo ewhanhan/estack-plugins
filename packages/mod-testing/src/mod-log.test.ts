@@ -42,12 +42,8 @@ const startLog = async (...lines: readonly string[]) => {
 describe(findFailures, () => {
   it.each([
     {
-      line: "[DEBUG] [whats-next] $.ui.log: session.start hook skipped: threw Error: no",
-      part: "a hook, in a terminal",
-    },
-    {
       line: "[ERROR] whats-next: session.start hook skipped: threw Error: no",
-      part: "a hook, in an app",
+      part: "a hook",
     },
     {
       line: "[ERROR] hook failed: whats-next: errorKind=HooksError errorChars=51 (ui.render; skipped; what is below it ran in its place)",
@@ -79,10 +75,23 @@ describe(findFailures, () => {
     ).resolves.toStrictEqual([line]);
   });
 
+  it("lists the error of a hook too, which Claude Code logs as if the mod had", async () => {
+    const lines = [
+      "[ERROR] hook failed: whats-next: errorKind=Error errorChars=2 (prompt.submit; skipped; what is below it ran in its place)",
+      "[DEBUG] [whats-next] $.ui.log: prompt.submit hook skipped: threw Error: no",
+    ];
+
+    await expect(findIn({ "claude-debug.log": lines })).resolves.toStrictEqual(
+      lines
+    );
+  });
+
   it("leaves out what isn't a failure of the mod", async () => {
     await expect(
       findIn({
         "claude-debug.log": [
+          "[DEBUG] [whats-next] $.ui.log: No suggestions: the settings failed to load",
+          "[DEBUG] [whats-next] $.ui.log (to debug): the settings failed to load",
           "[DEBUG] $.command.register (whats-next): /next listed",
           "[ERROR] install check: claude command at /private/tmp/whats-next-session/1a2b3c4d/.local/bin/claude missing or broken",
           "[WARN] whats-next: ui.render (AbovePrompt): Link 1 is drawn as plain text, no link made of it: its href is not https:",
