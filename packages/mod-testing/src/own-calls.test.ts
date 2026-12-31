@@ -8,6 +8,12 @@ import { addOwnCalls } from "./own-calls.ts";
 const LIST = { input: { command: "ls" }, tool: "Bash" };
 const PRINT = { input: { command: "pwd" }, tool: "Bash" };
 
+const REST = {
+  project: "/shop",
+  settings: { model: "claude", tools: ["Bash"] },
+  signal: new AbortController().signal,
+};
+
 const say = (text: string) => ({ text, type: "text" });
 
 const finish = (id: string) =>
@@ -17,11 +23,11 @@ const finish = (id: string) =>
   ] as const;
 
 const start = () => {
-  const seen: Request["blocks"][] = [];
+  const seen: Request[] = [];
 
   const own = addOwnCalls({
-    answer: ({ blocks }) => {
-      seen.push(blocks);
+    answer: (request) => {
+      seen.push(request);
 
       return { words: `Answer ${seen.length}` };
     },
@@ -31,7 +37,7 @@ const start = () => {
     ...own,
     seen,
     ask: async (blocks: Request["blocks"]) =>
-      await own.scenario.answer({ blocks, project: "/shop" }),
+      await own.scenario.answer({ ...REST, blocks }),
   };
 };
 
@@ -67,7 +73,7 @@ describe(addOwnCalls, () => {
   });
 
   it("hides the call from the scenario, and leaves the rest to it", async () => {
-    const { add, answers, ask, seen } = start();
+    const { add, answers, ask, requests, seen } = start();
     const prompt = say(add(LIST));
     await ask([say("Hello."), prompt]);
     const planned = finish("toolu_1");
@@ -75,7 +81,10 @@ describe(addOwnCalls, () => {
     await expect(
       ask([say("Hello."), ...planned, prompt, ...finish("toolu_own_1")])
     ).resolves.toStrictEqual({ words: "Answer 1" });
-    expect(seen).toStrictEqual([[say("Hello."), ...planned, prompt]]);
+    expect(seen).toStrictEqual([
+      { ...REST, blocks: [say("Hello."), ...planned, prompt] },
+    ]);
+    expect(requests).toStrictEqual(seen);
     expect(answers).toStrictEqual([{ words: "Answer 1" }]);
   });
 
@@ -85,7 +94,7 @@ describe(addOwnCalls, () => {
     });
 
     await expect(
-      scenario.answer({ blocks: [say("Hello.")], project: "/shop" })
+      scenario.answer({ ...REST, blocks: [say("Hello.")] })
     ).resolves.toStrictEqual({ words: "Later." });
     expect(answers).toStrictEqual([{ words: "Later." }]);
   });

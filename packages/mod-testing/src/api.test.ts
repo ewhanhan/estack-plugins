@@ -1,4 +1,8 @@
-import { setTimeout as wait } from "node:timers/promises";
+import { once } from "node:events";
+import {
+  setImmediate as settle,
+  setTimeout as wait,
+} from "node:timers/promises";
 
 import { describe, expect, it, onTestFinished } from "vite-plus/test";
 import { z } from "zod";
@@ -42,32 +46,49 @@ const NEW = {
   settings: { max_tokens: 100, model: "claude", stream: true, tools: ["Bash"] },
 };
 
+const someSignal: unknown = expect.any(AbortSignal);
+
 const start = async (
   answer: (request: Request) => Answer | Promise<Answer>
 ) => {
-  const api = await startApi({ answer, project: "/shop" });
+  const arrival = Promise.withResolvers<Request>();
+
+  const api = await startApi({
+    answer: async (request) => {
+      arrival.resolve(request);
+
+      return await answer(request);
+    },
+    project: "/shop",
+  });
+
   onTestFinished(api.close);
 
-  const send = async (path: string, body: string) =>
-    await fetch(`${api.url}${path}`, { body, method: "POST" });
+  const send = async (
+    path: string,
+    body: string,
+    signal: AbortSignal | null = null
+  ) => await fetch(`${api.url}${path}`, { body, signal, method: "POST" });
 
   return {
+    ...api,
     send,
-    answers: api.answers,
+    arrived: arrival.promise,
     ask: async (path: string, body: string) => {
       const { status } = await send(path, body);
 
       return status;
     },
-    readLog: () => api.log.map((line) => z.json().parse(JSON.parse(line))),
+    readLog: () =>
+      api.readLog().map((line) => z.json().parse(JSON.parse(line))),
   };
 };
 
 describe(startApi, () => {
-  it("says which call a result belongs to", async () => {
+  it("says which call a result belongs to, and what else was asked", async () => {
     const seen: Request[] = [];
 
-    const { ask } = await start((request) => {
+    const { ask, requests } = await start((request) => {
       seen.push(request);
 
       return { words: "Done." };
@@ -83,8 +104,28 @@ describe(startApi, () => {
           { id: "1", text: "", type: "tool_result" },
         ],
         project: "/shop",
+        settings: NEW.settings,
+        signal: someSignal,
       },
     ]);
+    expect(requests).toStrictEqual(seen);
+    expect(requests[0]?.signal.aborted).toBeFalsy();
+  });
+
+  it("answers a request without tools by itself", async () => {
+    const { ask, readLog, requests } = await start(() => {
+      throw new Error("Nobody planned this.");
+    });
+
+    const body = JSON.stringify({
+      messages: [],
+      model: "claude",
+      stream: true,
+    });
+
+    await expect(ask("/v1/messages", body)).resolves.toBe(200);
+    expect(requests).toStrictEqual([]);
+    expect(readLog()).toHaveLength(1);
   });
 
   it("waits for an answer that comes later", async () => {
@@ -96,6 +137,37 @@ describe(startApi, () => {
 
     await expect(response.text()).resolves.toContain('"text":"Done."');
     expect(answers).toStrictEqual([{ words: "Done." }]);
+  });
+
+  it.each([
+    {
+      answer: async ({ signal }: Request) => {
+        await once(signal, "abort");
+
+        return { words: "Too late." };
+      },
+      late: "an answer",
+    },
+    {
+      answer: async ({ signal }: Request) =>
+        await wait(60_000, { words: "Too late." }, { signal }),
+      late: "an error",
+    },
+  ])("forgets $late after Claude Code stopped waiting", async ({ answer }) => {
+    const { answers, arrived, mistakes, readLog, send } = await start(answer);
+    const patience = new AbortController();
+    const response = send("/v1/messages", ASKED, patience.signal);
+    const { signal } = await arrived;
+    const stopped = once(signal, "abort");
+    patience.abort();
+
+    await expect(response).rejects.toThrow("aborted");
+
+    await stopped;
+    await settle();
+
+    expect({ answers, mistakes }).toStrictEqual({ answers: [], mistakes: [] });
+    expect(readLog()).toStrictEqual([{ answer: null, ...NEW }]);
   });
 
   it.each([
@@ -121,6 +193,43 @@ describe(startApi, () => {
 
     await expect(ask("/v1/messages?beta=true", ASKED)).resolves.toBe(200);
     expect(readLog()).toStrictEqual([{ answer: { words: "Done." }, ...NEW }]);
+  });
+
+  it("logs requests in the order in which they came", async () => {
+    const first = Promise.withResolvers<Answer>();
+    let count = 0;
+
+    const { arrived, ask, readLog } = await start(async () => {
+      count += 1;
+
+      return count === 1 ? await first.promise : { words: "Second." };
+    });
+
+    const slow = ask("/v1/messages", ASKED);
+    await arrived;
+    await ask("/v1/messages", ASKED);
+    first.resolve({ words: "First." });
+    await slow;
+
+    expect(readLog()).toStrictEqual([
+      { answer: { words: "First." }, ...NEW },
+      { answer: { words: "Second." }, ...NEW },
+    ]);
+  });
+
+  it("logs a request that still waits when the session ends", async () => {
+    const never = Promise.withResolvers<Answer>();
+
+    const { arrived, close, readLog, send } = await start(
+      async () => await never.promise
+    );
+
+    const response = send("/v1/messages", ASKED);
+    await arrived;
+    close();
+
+    expect(readLog()).toStrictEqual([{ answer: null, ...NEW }]);
+    await expect(response).rejects.toThrow("fetch failed");
   });
 
   it("logs why a request got no answer", async () => {

@@ -270,8 +270,8 @@ export const drive = async <Page, Reply extends Answer>({
     });
 
     try {
-      const { answers } = own;
-      const page = createPage(terminal, { ...session, answers });
+      const { answers, requests } = own;
+      const page = createPage(terminal, { ...session, answers, requests });
       await act({ own, page, terminal });
     } catch (error) {
       process.exitCode = 1;

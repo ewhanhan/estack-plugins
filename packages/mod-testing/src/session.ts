@@ -58,19 +58,25 @@ export type Scenario<Reply extends Answer = Answer> = {
 
 /** A session that is ready to start. */
 export type Session<Reply extends Answer = Answer> = {
-  /** What `answer` of the scenario has given so far, in order. */
+  /**
+   * What `answer` of the scenario has given so far, in order. An answer that comes after
+   * Claude Code stopped waiting isn't in it.
+   */
   readonly answers: readonly Reply[];
   /** What the command `claude` needs for this session. */
   readonly args: readonly string[];
   /**
    * Ends the session, and moves its files to a folder. It fails when the scenario had no
    * answer for Claude Code, or when a part of the mod failed. It looks for the latter in the
-   * logs, so they have to be in the same folder. Close the terminal and the apps first.
+   * logs, so they have to be in the same folder. Close the terminal and the apps first. It's
+   * fine when a request still waits for its answer.
    */
   readonly close: (results: string) => Promise<void>;
   readonly home: Home;
   readonly mod: Mod;
   readonly mode: Mode;
+  /** What Claude Code has asked so far, in order. Each of them went to `answer` of the scenario. */
+  readonly requests: readonly Request[];
 };
 
 type SessionOptions<Reply extends Answer> = {
@@ -216,7 +222,7 @@ export const createSession = async <Reply extends Answer>({
       });
       await rm(folder, { force: true, recursive: true });
 
-      await writeFile(path.join(results, "api.jsonl"), api.log);
+      await writeFile(path.join(results, "api.jsonl"), api.readLog());
 
       const [mistake] = api.mistakes;
 
@@ -238,6 +244,7 @@ export const createSession = async <Reply extends Answer>({
         );
       }
     },
+    requests: api.requests,
   };
 
   return session;

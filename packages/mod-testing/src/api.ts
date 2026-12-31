@@ -36,17 +36,22 @@ const writeText = (text: string) => {
   return blocks;
 };
 
-const requestSchema = z.looseObject({
-  messages: z.array(
-    z.looseObject({
-      content: z.union([z.string().transform(writeText), z.array(blockSchema)]),
-      role: z.string(),
-    })
-  ),
-  model: z.string(),
-  stream: z.literal(true),
-  tools: z.array(z.looseObject({ name: z.string() })).default([]),
-});
+const requestSchema = z
+  .object({
+    messages: z.array(
+      z.looseObject({
+        content: z.union([
+          z.string().transform(writeText),
+          z.array(blockSchema),
+        ]),
+        role: z.string(),
+      })
+    ),
+    model: z.string(),
+    stream: z.literal(true),
+    tools: z.array(z.looseObject({ name: z.string() })).default([]),
+  })
+  .catchall(z.json());
 
 type Asked = Readonly<z.infer<typeof requestSchema>>;
 
@@ -63,6 +68,14 @@ export type Request = {
   }[];
   /** The folder of the project. */
   readonly project: string;
+  /** The rest of what it asks for: the model, the names of the tools, and all other settings. */
+  readonly settings: {
+    readonly model: string;
+    readonly tools: readonly string[];
+    readonly [name: string]: Json;
+  };
+  /** Aborts when Claude Code stops waiting before the answer is there. */
+  readonly signal: AbortSignal;
 };
 
 type Json =
@@ -183,15 +196,16 @@ const describeAsked = ({ messages, tools, ...settings }: Asked) => {
   };
 };
 
-type Known = {
-  readonly asked?: Asked["messages"] | Json;
-  readonly settings?: ReturnType<typeof describeAsked>["settings"];
+type Entry = {
+  known: {
+    readonly asked?: Asked["messages"] | Json;
+    readonly settings?: Request["settings"];
+  };
+  outcome:
+    | { readonly answer: Answer | null }
+    | { readonly mistake: string }
+    | { readonly refused: string };
 };
-
-type Entry =
-  | (Known & { readonly answer: Answer })
-  | (Known & { readonly mistake: string })
-  | { readonly refused: string };
 
 const shorten = (_name: string, value: Json) =>
   // oxlint-disable-next-line anti-slop/no-runtime-typeof -- That is what tells a text from any other value.
@@ -199,7 +213,20 @@ const shorten = (_name: string, value: Json) =>
     ? `${value.slice(0, LONG_TEXT)}… (${value.length} characters)`
     : value;
 
-const writeLine = (entry: Entry) => `${JSON.stringify(entry, shorten)}\n`;
+const writeLine = ({ known, outcome }: Entry) =>
+  `${JSON.stringify({ ...outcome, ...known }, shorten)}\n`;
+
+const watchConnection = (response: ServerResponse) => {
+  const connection = new AbortController();
+
+  response.on("close", () => {
+    if (!response.writableEnded) {
+      connection.abort();
+    }
+  });
+
+  return connection.signal;
+};
 
 const sendFailure = (
   response: ServerResponse,
@@ -219,37 +246,52 @@ type ApiOptions<Reply extends Answer> = {
 };
 
 /**
+ * Wraps `answer` of a scenario, so that every request and every answer is kept. An answer
+ * that comes after Claude Code stopped waiting isn't kept. Nobody can get it any more, so
+ * the wrapped `answer` throws instead.
+ */
+export const keepRecord = <Reply extends Answer>(
+  answer: ApiOptions<Reply>["answer"]
+) => {
+  const answers: Reply[] = [];
+  const requests: Request[] = [];
+
+  return {
+    answers,
+    requests,
+    answer: async (request: Request) => {
+      requests.push(request);
+      const reply = await answer(request);
+      request.signal.throwIfAborted();
+      answers.push(reply);
+
+      return reply;
+    },
+  };
+};
+
+/**
  * Starts a stand-in for the API, so that no session needs an account. What it answers is
- * up to `answer`, which gets the whole conversation each time. Claude Code waits until
- * `answer` is done. When that goes wrong, Claude Code gets to show why, and `mistakes` has
- * it.
+ * up to `answer`, which gets the whole conversation each time. When that goes wrong, Claude
+ * Code gets to show why, and `mistakes` has it. An error after Claude Code stopped waiting
+ * is no mistake.
  *
  * In between, Claude Code asks for a title of the session. Such a request quotes the
  * person, but has no tools. It belongs to no turn, so `answer` doesn't get to see it. It is
  * only in the log.
  *
- * The log has a line for each request. Every request repeats the whole conversation, so
- * `asked` has only what is new in it. `settings` is all the rest, with only the names of the
- * tools. A request that got no answer is there too, with the reason.
+ * The log has a line for each request, in the order in which they came. Every request
+ * repeats the whole conversation, so `asked` has only what is new in it. `settings` is all
+ * the rest, with only the names of the tools. A request that got no answer is there too,
+ * with the reason. When Claude Code stopped waiting, or still waits, the answer is null.
  */
 export const startApi = async <Reply extends Answer>({
   answer,
   project,
 }: ApiOptions<Reply>) => {
-  const answers: Reply[] = [];
-  const log: string[] = [];
+  const { answer: ask, answers, requests } = keepRecord(answer);
+  const entries: Entry[] = [];
   const mistakes: Error[] = [];
-
-  const findAnswer = async (asked: Asked) => {
-    if (asked.tools.length === 0) {
-      return ASIDE;
-    }
-
-    const reply = await answer({ blocks: readBlocks(asked), project });
-    answers.push(reply);
-
-    return reply;
-  };
 
   const respond = async (
     request: IncomingMessage,
@@ -259,32 +301,45 @@ export const startApi = async <Reply extends Answer>({
     const { pathname } = new URL(url, "http://localhost");
 
     if (method !== "POST" || pathname !== MESSAGES) {
-      log.push(writeLine({ refused: `${method} ${url}` }));
+      entries.push({ known: {}, outcome: { refused: `${method} ${url}` } });
       response.writeHead(404).end();
 
       return;
     }
 
-    let known: Known = {};
+    const signal = watchConnection(response);
+    const entry: Entry = { known: {}, outcome: { answer: null } };
+    const number = entries.push(entry);
 
     try {
       const body = z.json().parse(await json(request));
-      known = { asked: body };
+      entry.known = { asked: body };
       const asked = readRequest(body);
-      known = describeAsked(asked);
-      const reply = await findAnswer(asked);
-      log.push(writeLine({ answer: reply, ...known }));
+      const known = describeAsked(asked);
+      const { settings } = known;
+      entry.known = known;
+
+      const reply =
+        settings.tools.length === 0
+          ? ASIDE
+          : await ask({ project, settings, signal, blocks: readBlocks(asked) });
+
+      entry.outcome = { answer: reply };
 
       if (reply.failure === undefined) {
-        const message = { id: `msg_${log.length}`, model: asked.model };
+        const message = { id: `msg_${number}`, model: asked.model };
         response.writeHead(200, EVENTS).end(writeEvents(reply, message));
       } else {
         sendFailure(response, reply.failure, WANTED);
       }
     } catch (error) {
+      if (signal.aborted) {
+        return;
+      }
+
       const mistake = error instanceof Error ? error : new Error(String(error));
       mistakes.push(mistake);
-      log.push(writeLine({ mistake: mistake.message, ...known }));
+      entry.outcome = { mistake: mistake.message };
       sendFailure(response, 400, mistake.message);
     }
   };
@@ -302,12 +357,13 @@ export const startApi = async <Reply extends Answer>({
 
   return {
     answers,
-    log,
     mistakes,
+    requests,
     close: () => {
       server.closeAllConnections();
       server.close();
     },
+    readLog: () => entries.map(writeLine),
     url: `http://127.0.0.1:${port}`,
   };
 };
