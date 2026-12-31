@@ -2,7 +2,7 @@ import type { SessionMessage } from "claude-code";
 import { describe, expect, test } from "claude-code/testing";
 import type { Engine } from "claude-code/testing";
 
-import { PIXEL } from "./pictures.ts";
+import { PICTURE, PIXEL } from "./pictures.ts";
 import {
   EDIT,
   EDITED,
@@ -149,6 +149,30 @@ describe("an expanded call", () => {
 
     expect(await find({ type: "Image" })).toBeUndefined();
     expect(belowDescribed?.props["href"]).toBe(href);
+  });
+
+  test("draws a picture that a command printed", async ($, on) => {
+    const world = createWorld(on);
+
+    await startCall($, world, "chart", TEST, {
+      sends: succeed({
+        interrupted: false,
+        isImage: true,
+        stderr: "",
+        stdout: `data:image/png;base64,${PICTURE}`,
+      }),
+    });
+
+    const { find, pressCall, readRow, readTexts } = await mountPane($);
+
+    expect(await readRow("chart")).toContain("image");
+
+    await pressCall("chart");
+    const image = await find({ type: "Image" });
+
+    expect(image?.props["source"]).toEqual({ png: PICTURE });
+    expect(await readTexts()).toContain("160×90 · 1 KB");
+    expect(JSON.stringify(await readTexts())).not.toContain("base64");
   });
 
   test("draws the PNG file when Claude got it as a JPEG", async ($, on) => {
@@ -472,5 +496,49 @@ describe("an older call behind an app, where its result is saved without the tex
     const image = await find({ type: "Image" });
 
     expect(image?.props["source"]).toEqual({ png: PIXEL });
+  });
+
+  const PRINTED_PICTURE = {
+    input: TEST,
+    result: {
+      isImage: true,
+      persistedOutputPath: "/results/b2.txt",
+      stderr: "",
+      stdout: "",
+    },
+    text: "",
+  };
+
+  test("draws a large picture that a command printed", async ($, on) => {
+    const world = createWorld(on);
+    world.files.set("/results/b2.txt", `data:image/png;base64,${PICTURE}\n`);
+    const { find } = await expandEmptied($, world, PRINTED_PICTURE);
+    const image = await find({ type: "Image" });
+
+    expect(image?.props["source"]).toEqual({ png: PICTURE });
+  });
+
+  test("says that a printed picture is gone, or too large to read", async ($, on) => {
+    const world = createWorld(on);
+
+    const missing = "The command printed a picture, which can't be shown now.";
+
+    const { pressCall, readTexts, unmount } = await expandEmptied(
+      $,
+      world,
+      PRINTED_PICTURE
+    );
+
+    expect(await readTexts()).toContain(missing);
+
+    await pressCall("saved");
+    await unmount();
+    world.files.set(
+      "/results/b2.txt",
+      `data:image/png;base64,${"A".repeat(2_800_000)}`
+    );
+    const later = await expandEmptied($, world, PRINTED_PICTURE);
+
+    expect(await later.readTexts()).toContain(missing);
   });
 });

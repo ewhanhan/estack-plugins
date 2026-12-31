@@ -1,8 +1,9 @@
 import type { EngineInterface } from "claude-code";
 import { z } from "zod";
 
+import { MAX_PNG_BYTES } from "./pictures.ts";
 import type { Use } from "./tool.ts";
-import { imageSchema, MAX_PNG_BYTES } from "./tools.ts";
+import { imageSchema } from "./tools.ts";
 import { rememberUse } from "./uses.ts";
 
 const pictureSchema = imageSchema.extend({

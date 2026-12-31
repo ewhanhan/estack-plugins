@@ -81,6 +81,15 @@ NAME    SIZE
 割引コード      1
 Jo      12345678
 
+## toolu_turn1_9 · Bash · png;base64,$(base64 < chart.png | tr -d '\n')"
+
+✓ Bash  echo "data:image/png…  image
+
+echo "data:image/png;base64,$(base64 < chart.png | tr -d '\n')"
+
+PNG picture
+160×90 · 118 KB
+
 ## toolu_turn2_1 · Read · sum-cart.ts
 
 ✓ Read  sum-cart.ts  8 lines

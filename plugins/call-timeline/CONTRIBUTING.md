@@ -59,6 +59,7 @@ Files named `terminal-` draw only in a terminal, those named `app-` only in the 
 | `src/conversation.ts` | Finds the conversation that the button of an expanded call opens, and opens it |
 | `src/paths.ts` | Splits a path into its folder and its name, and leaves out the folder of the project, on Windows too |
 | `src/file-url.ts` | Writes the address of a file, for a link |
+| `src/pictures.ts` | Describes a picture, and reads one that a command printed |
 | `src/original-picture.ts` | Reads a PNG file that Claude got as a JPEG, or whose saved result is empty, so that it can be drawn |
 | `src/flights.ts` | Keeps what the mod knows of the calls that run, so that it's still there after a changed setting loads the mod again |
 | `src/live-output.ts` | Reads what a running command has printed |
@@ -165,6 +166,7 @@ It shows the first ten places, with 300 characters before and after each. Add a 
 - What happens when you click or scroll, and what real calls look like. For both, [run whole sessions](#run-whole-sessions).
 - The mobile apps.
 - Emoji and pictures in the terminal. They are missing in these pictures only.
+- The name of a picture in VS Code, which doesn't draw pictures. Claude Code writes the name there instead.
 - What is below the visible part of the pane. In a low terminal, an expanded call can be there.
 - Light mode and rows, except for a few cases. To see another case that way, add `alsoIn` to it in `plugin/test/cases.ts`.
 - The exact colors of code in VS Code. The pictures have those for a theme that it doesn't know.

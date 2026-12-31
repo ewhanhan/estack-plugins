@@ -65,6 +65,10 @@ describe(restoreAnswer, () => {
   it.each([
     ["a command", { stderr: "", stdout: "one" }],
     ["a command with only errors", { stderr: "one", stdout: "" }],
+    [
+      "a command that printed a picture",
+      { isImage: true, persistedOutputPath: "/a", stderr: "", stdout: "data:" },
+    ],
     ["a file", { file: { content: "one", startLine: 1 }, type: "text" }],
     ["another tool", { status: "completed" }],
   ])("leaves the whole result of %s as it is", async (_what, result) => {
@@ -92,7 +96,18 @@ describe(restoreAnswer, () => {
 
   it.each([
     ["what a command printed", "Bash", "2 passed", { stdout: "2 passed" }],
-    ["that a command printed nothing", "Bash", PRINTED_NOTHING, { stdout: "" }],
+    [
+      "that a command printed nothing",
+      "Bash",
+      PRINTED_NOTHING,
+      { isImage: false, stdout: "" },
+    ],
+    [
+      "that a command printed a picture",
+      "Bash",
+      "",
+      { isImage: true, stdout: "" },
+    ],
     [
       "the lines of a file and their numbers",
       "Read",

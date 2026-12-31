@@ -6,19 +6,13 @@ import type { Block } from "./blocks.ts";
 import { toFileUrl } from "./file-url.ts";
 import { readCells } from "./notebook.ts";
 import { splitPath } from "./paths.ts";
+import { picture, readPrinted } from "./pictures.ts";
 import { count, shortenEnd, toLines, toOneLine, writeNumber } from "./text.ts";
 import { anyTool, defineTool } from "./tool.ts";
 import type { Tool } from "./tool.ts";
 
 const MAX_LINE_LENGTH = 4096;
-const KB = 1024;
-const PNG_HEADER = "iVBORw0KGgoAAAANSUhEUg";
 const NOTEBOOK = /\.ipynb$/iu;
-
-/** The largest PNG file that Claude Code draws. */
-export const MAX_PNG_BYTES = 2 * KB * KB;
-
-const MAX_DRAWN_PNG_LENGTH = Math.floor((MAX_PNG_BYTES * 4) / 3);
 
 const toPath = (text: string) => ({ kind: "path", text }) satisfies Subject;
 const toText = (text: string) => ({ kind: "text", text }) satisfies Subject;
@@ -54,44 +48,23 @@ export const imageSchema = z.object({
   originalSize: z.number(),
 });
 
-const writeSize = (bytes: number) => {
-  const size = Math.ceil(bytes / KB);
-
-  return size < KB ? `${writeNumber(size)} KB` : `${writeNumber(size / KB)} MB`;
-};
-
 const explainImage = (
   { base64, dimensions, originalSize }: z.infer<typeof imageSchema>,
   path: string
-) => {
-  const name = toLine(splitPath(path).name);
-
-  const facts = [
-    ...(dimensions === undefined
-      ? []
-      : [`${dimensions.originalWidth}×${dimensions.originalHeight}`]),
-    writeSize(originalSize),
-  ].join(" · ");
-
-  const drawing =
-    dimensions === undefined ||
-    !base64.startsWith(PNG_HEADER) ||
-    base64.length > MAX_DRAWN_PNG_LENGTH
-      ? null
-      : {
-          alt: name,
-          height: dimensions.originalHeight,
-          png: base64,
-          width: dimensions.originalWidth,
-        };
-
-  return {
-    drawing,
-    caption: drawing === null ? `${name} · ${facts}` : facts,
+) =>
+  picture({
+    base64,
+    bytes: originalSize,
     href: toFileUrl(path),
-    kind: "image",
-  } satisfies Block;
-};
+    name: toLine(splitPath(path).name),
+    size:
+      dimensions === undefined
+        ? null
+        : {
+            height: dimensions.originalHeight,
+            width: dimensions.originalWidth,
+          },
+  });
 
 const linkToPicture = (path: string) =>
   ({
@@ -190,23 +163,44 @@ const notebookEdit = defineTool({
   answered: (result) => code(result.new_source, { language: result.language }),
 });
 
+const explainPrinted = (text: string) => {
+  if (text === "") {
+    return [note("The command printed a picture, which can't be shown now.")];
+  }
+
+  const printed = readPrinted(text);
+
+  return printed === null ? output(text) : [printed];
+};
+
 const bash = defineTool({
   input: z.object({ command: z.string() }),
   result: z.object({
     backgroundTaskId: z.string().optional(),
+    isImage: z.boolean().default(false),
     isWhole: z.boolean().default(true),
     stderr: z.string(),
     stdout: z.string(),
   }),
   subject: (input) => toText(input.command),
-  note: (result) =>
-    result.backgroundTaskId === undefined ? "" : "in background",
+  note: (result) => {
+    if (result.isImage) {
+      return "image";
+    }
+
+    return result.backgroundTaskId === undefined ? "" : "in background";
+  },
   asked: (input) => code(input.command, { language: "bash" }),
   answered: (result, input) => [
     ...code(input.command, { language: "bash" }),
-    ...output([result.stdout, result.stderr].filter(Boolean).join("\n"), {
-      isWhole: result.isWhole,
-    }),
+    ...(result.isImage
+      ? [
+          ...explainPrinted(result.stdout),
+          ...(result.stderr === "" ? [] : output(result.stderr)),
+        ]
+      : output([result.stdout, result.stderr].filter(Boolean).join("\n"), {
+          isWhole: result.isWhole,
+        })),
   ],
 });
 
@@ -298,10 +292,8 @@ const TOOLS: ReadonlyMap<string, Tool> = new Map([
  * Paths, addresses and searches are read as one line without terminal codes, because a
  * single control character keeps the whole pane from being drawn.
  *
- * Terminals draw only PNG, so `Read` describes other pictures in words. Every picture
- * has a link to its file, which needs the path as it came. It looks
- * at the picture itself, because one bad picture keeps the whole pane from being
- * drawn. `Write` shows a new file whole, because it has no changes. An `Agent` in
+ * Every picture that `Read` found has a link to its file, which needs the path as it
+ * came. `Write` shows a new file whole, because it has no changes. An `Agent` in
  * the background has no report to show: that comes later, in the conversation.
  *
  * What Claude reads of an edit only says that it worked. So when an edit has no result,

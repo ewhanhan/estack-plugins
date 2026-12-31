@@ -23,16 +23,16 @@ test("the timeline goes along with new calls, unless the person scrolled up", as
 
   await test.step("goes along", async () => {
     await terminal.takeTurn();
-    await waitForLast("NAME");
+    await waitForLast("data:image/png");
     await terminal.takeTurn();
     await waitForLast("sum-cart.ts");
   });
 
   await test.step("stays when the person has scrolled up", async () => {
     await terminal.scroll("up");
-    await waitForLast("__init__.py");
+    await waitForLast("long.ts");
     await terminal.takeTurn();
-    await waitForLast("__init__.py");
+    await waitForLast("long.ts");
   });
 
   await test.step("goes along again from the end", async () => {

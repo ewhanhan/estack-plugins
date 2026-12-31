@@ -81,6 +81,14 @@ No output
 | 割引コード	1
 | Jo	12345678
 
+## toolu_turn1_9 · Bash · png;base64,$(base64 < chart.png | tr -d '\n')"
+
+✓ Bash echo "data:image/png;base64,$(base64 < chart.png | tr -d '\n')" image
+[bash, fills the card]
+| echo "data:image/png;base64,$(base64 < chart.png | tr -d '\n')"
+[picture, 19 × 5]
+160×90 · 118 KB
+
 ## toolu_turn2_1 · Read · sum-cart.ts
 
 ✓ Read 8 lines sum-cart.ts

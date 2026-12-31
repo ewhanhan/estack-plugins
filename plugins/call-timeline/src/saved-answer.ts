@@ -2,12 +2,14 @@ import type { EngineInterface } from "claude-code";
 import { z } from "zod";
 
 import { readFileEnd } from "./file-end.ts";
+import { MAX_PNG_LENGTH } from "./pictures.ts";
 import type { Answer } from "./tool.ts";
 
 const PRINTED_NOTHING = "(Bash completed with no output)";
 const FILE_IS_EMPTY = "<system-reminder>";
 const NO_REST = "\n… The rest can't be read.";
 const MAX_PRINTED_LENGTH = 30_000;
+const MAX_PICTURE_BYTES = MAX_PNG_LENGTH + 100;
 
 const NUMBERED_LINE = /^ *(?<number>\d+)[\t→](?<line>.*)$/su;
 
@@ -19,6 +21,7 @@ const LEFT_OUT = /\n\n\.{3} \[(?<length>\d+) characters truncated\] \.{3}\n\n/u;
 
 const commandSchema = z.looseObject({
   backgroundTaskId: z.string().optional(),
+  isImage: z.boolean().optional(),
   persistedOutputPath: z.string().optional(),
   stderr: z.string(),
   stdout: z.string(),
@@ -32,6 +35,7 @@ const emptiedFileSchema = z.looseObject({
 const createEmptied = (tool: string, text: string) => {
   if (tool === "Bash") {
     return {
+      isImage: text === "",
       persistedOutputPath: LARGE_OUTPUT.exec(text)?.groups?.["path"],
       stderr: "",
       stdout: "",
@@ -74,6 +78,16 @@ const readEndOrKeepStart = async (
   }
 };
 
+const readPicture = async ($: EngineInterface, path: string) => {
+  try {
+    const { size } = await $.fs.stat(path);
+
+    return size > MAX_PICTURE_BYTES ? "" : await $.fs.read(path);
+  } catch {
+    return "";
+  }
+};
+
 const restoreCommand = async (
   $: EngineInterface,
   command: z.infer<typeof commandSchema>,
@@ -81,6 +95,15 @@ const restoreCommand = async (
 ) => {
   const { persistedOutputPath: path, ...rest } = command;
   const isEmptied = command.stdout === "" && command.stderr === "";
+
+  if (command.isImage === true) {
+    return isEmptied
+      ? {
+          ...rest,
+          stdout: path === undefined ? "" : await readPicture($, path),
+        }
+      : command;
+  }
 
   if (path !== undefined) {
     const preview = LARGE_OUTPUT.exec(text)?.groups?.["preview"] ?? text;
@@ -122,7 +145,9 @@ const findLines = (text: string) =>
  * the text that Claude read is left. That has more in it: a line that names the task of
  * a command in the background, the numbers of the lines of a file, and reminders.
  *
- * `original-picture.ts` does this for pictures, which have no text.
+ * A picture that a command printed has no text. Of a large one, a file has all of it. Of
+ * the others, only that there was one is left, until the session is resumed.
+ * `original-picture.ts` puts back those that `Read` found.
  */
 export const restoreAnswer = async (
   $: EngineInterface,

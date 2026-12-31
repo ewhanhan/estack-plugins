@@ -44,6 +44,13 @@ describe(findTool, () => {
       "in background",
     ],
     [
+      "Bash",
+      { command: "node chart.js" },
+      { isImage: true, stderr: "", stdout: "" },
+      { kind: "text", text: "node chart.js" },
+      "image",
+    ],
+    [
       "WebSearch",
       { query: "claude code mods" },
       {
@@ -167,6 +174,49 @@ describe(findTool, () => {
 
     expect(findTool("Read").explain(use)).toMatchObject([
       { caption: "b.png · 2 KB", drawing: null },
+    ]);
+  });
+
+  it.each([
+    [
+      "the picture",
+      "data:image/jpeg;base64,/9j/",
+      "",
+      [{ caption: "JPEG picture · 1 KB", kind: "image" }],
+    ],
+    [
+      "the picture and the errors",
+      "data:image/jpeg;base64,/9j/",
+      "1 font is missing",
+      [
+        { caption: "JPEG picture · 1 KB", kind: "image" },
+        { kind: "output", text: "1 font is missing" },
+      ],
+    ],
+    [
+      "that there was a picture",
+      "",
+      "",
+      [
+        {
+          kind: "note",
+          text: "The command printed a picture, which can't be shown now.",
+        },
+      ],
+    ],
+    [
+      "what it can't read as a picture",
+      "a newer format",
+      "",
+      [{ kind: "output", text: "a newer format" }],
+    ],
+  ])("shows %s of a command", (_what, stdout, stderr, blocks) => {
+    const result = { isImage: true, stderr, stdout };
+    const use = createUse({ command: "node chart.js" }, result, "");
+
+    expect(findTool("Bash").explain(use)).toMatchObject([
+      { kind: "code", language: "bash", source: "node chart.js" },
+      ...blocks,
     ]);
   });
 

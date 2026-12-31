@@ -30,7 +30,7 @@ Click a call to see what it did, such as the diff of an edit or the output of a 
 - **Esc** goes back to the prompt box.
 - **Ctrl+X**, then **X** closes the timeline.
 
-Below a picture is a link that opens the file, except on Windows. Your terminal decides how to click it. In kitty and WezTerm, hold **Shift**. In Ghostty, hold **Cmd+Shift**, or **Ctrl+Shift** on Linux.
+Below a picture from a file is a link that opens the file, except on Windows. Your terminal decides how to click it. In kitty and WezTerm, hold **Shift**. In Ghostty, hold **Cmd+Shift**, or **Ctrl+Shift** on Linux.
 
 The timeline stays at the newest call. If you scroll up, go to an older call, or expand one, it stays there until you go back to the end.
 
@@ -56,6 +56,7 @@ While the mod is on, a web fetch or a web search can't move to the background. T
 - What a subagent did, in a session that you forked afterward. Its calls stay in the list.
 - The output of a command while several commands run. You see it when the command finishes.
 - Pictures, except PNG files in kitty, Ghostty, and iTerm2. iTerm2 draws them only when Claude Code uses the [full screen](https://code.claude.com/docs/en/fullscreen). For another terminal that draws pictures the way kitty does, set `CLAUDE_CODE_FORCE_TERMINAL_IMAGES=1`. Don't set it inside GNU screen, a tmux popup, or a tmux that is older than 3.3 or has `allow-passthrough` off.
+- A small picture that a command printed, once about ten more calls have come. In a terminal, only those of subagents are missing. When you resume the session, those of Claude's own calls are there again.
 - A large PNG file that Claude Code turned into a JPEG for Claude, when the file is over 2 MB or has changed since.
 
 ## Contribute

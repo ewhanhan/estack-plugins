@@ -10,6 +10,7 @@ import {
 } from "../../../plugin/test/pictures.ts";
 
 const LONG_FILE_LINES = 1400;
+const LARGE_BYTES = 120_000;
 
 const SUM_CART = `import { formatMoney } from "@northwind/money";
 
@@ -53,6 +54,7 @@ trailer<</Root 1 0 R>>
 
 /** The names of the files that the calls in `test/helpers/session/calls.ts` need. */
 export const FILES = {
+  chart: "chart.png",
   empty: "__init__.py",
   long: "long.ts",
   notebook: "revenue.ipynb",
@@ -67,6 +69,7 @@ export const FILES = {
 const decode = (base64: string) => Buffer.from(base64, "base64");
 
 const CONTENTS = {
+  chart: Buffer.concat([decode(PICTURE), Buffer.alloc(LARGE_BYTES)]),
   empty: "",
   long: Array.from(
     { length: LONG_FILE_LINES },

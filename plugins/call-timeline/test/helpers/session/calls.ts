@@ -96,6 +96,9 @@ export const createCalls = (project: string) => {
     runCommand("sleep 0.2; echo later", { run_in_background: true }),
     runCommand("echo 'AssertionError: expected 90, received 110' >&2; exit 3"),
     runCommand(String.raw`printf 'NAME\tSIZE\n割引コード\t1\nJo\t12345678\n'`),
+    runCommand(
+      `echo "data:image/png;base64,$(base64 < ${FILES.chart} | tr -d '\\n')"`
+    ),
   ];
 
   const readings = [
