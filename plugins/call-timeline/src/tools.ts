@@ -218,16 +218,18 @@ const bash = defineTool({
   ],
 });
 
-const watchSchema = z
-  .object({ description: lineSchema })
-  .catch({ description: "" });
+const describedSchema = z.object({
+  description: lineSchema.pipe(z.string().min(1)),
+});
 
-const monitor: Tool = {
+const describedTool: Tool = {
   ...anyTool,
   readSubject: (use) => {
-    const { description } = watchSchema.parse(use.input);
+    const { data } = describedSchema.safeParse(use.input);
 
-    return description === "" ? anyTool.readSubject(use) : toText(description);
+    return data === undefined
+      ? anyTool.readSubject(use)
+      : toText(data.description);
   },
 };
 
@@ -304,8 +306,9 @@ const TOOLS: ReadonlyMap<string, Tool> = new Map([
   ["Agent", agent],
   ["Bash", bash],
   ["Edit", edit],
-  ["Monitor", monitor],
+  ["Monitor", describedTool],
   ["NotebookEdit", notebookEdit],
+  ["PowerShell", describedTool],
   ["Read", read],
   ["ToolSearch", toolSearch],
   ["WebFetch", webFetch],

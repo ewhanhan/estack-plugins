@@ -72,6 +72,13 @@ describe(findTool, () => {
       "",
     ],
     [
+      "PowerShell",
+      { command: "Get-Date -Format D", description: "Show the date" },
+      { stderr: "", stdout: "Thursday, December 31, 2026" },
+      { kind: "text", text: "Show the date" },
+      "",
+    ],
+    [
       "WebSearch",
       { query: "claude code mods" },
       {
@@ -327,14 +334,10 @@ describe(findTool, () => {
   });
 
   it.each([[" "], [null], [7]])(
-    "names a command by itself when its description is %j",
+    "shows a command by itself when its description is %j",
     (description) => {
       const use = createUse({ command: "date", description });
 
-      expect(findTool("Bash").readSubject(use)).toStrictEqual({
-        kind: "text",
-        text: "date",
-      });
       expect(findTool("Bash").explain(use)).toContainEqual({
         kind: "code",
         language: "bash",
@@ -343,12 +346,18 @@ describe(findTool, () => {
     }
   );
 
-  it("names a watch by its command when nothing describes it", () => {
-    const use = createUse({ command: "tail -f app.log", description: " " });
+  it.each(
+    ["Bash", "Monitor", "PowerShell"].flatMap((name) =>
+      [{}, { description: " " }, { description: null }, { description: 7 }].map(
+        (described) => [name, described] as const
+      )
+    )
+  )("names a call of %s with %j by its command", (name, described) => {
+    const use = createUse({ command: "date", ...described });
 
-    expect(findTool("Monitor").readSubject(use)).toStrictEqual({
+    expect(findTool(name).readSubject(use)).toStrictEqual({
       kind: "text",
-      text: "tail -f app.log",
+      text: "date",
     });
   });
 
