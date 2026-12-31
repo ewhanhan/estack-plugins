@@ -28,6 +28,7 @@ First see whether all is well: `pnpm run drive turn "click:sleep 0.2" "see:No ou
 | What the pane looks like, its texts or its widths | [The pictures](#verify-how-the-pane-looks) |
 | What the mod reads from a call, a click, the keys or the scrolling | [Whole sessions](#check-what-it-shows-in-a-real-session) |
 | The space inside a card, or how wide its parts are | `pnpm run test:visual edge.test width.test real.test`, which measures it |
+| Code in `src/` that shouldn't change what the pane shows | `pnpm run test`, and [the drawings](#compare-the-drawings) |
 | Only `test/` | `pnpm run check`, and the tests that use it |
 | Nothing, but Claude Code or an app was updated | All of it |
 
@@ -49,6 +50,16 @@ A run of the pictures ends with an error as long as one waits for approval. So r
 7. Tell the user what changed in each app, and show them the sheets that matter.
 
 If nothing changed though you expected it, the cases don't show your change. Add one to `CASES` in `plugin/test/cases.ts`.
+
+## Compare the drawings
+
+When you only clean up code, the mod has to draw the same as before in every case. That is quicker to find out than with pictures, and exact:
+
+```bash
+pnpm exec vp pack && node test/helpers/pictures/draw.ts && cp test/out/visual/drawings.json test/out/before.json
+```
+
+Make the change, and do the first two again. Then `cmp test/out/before.json test/out/visual/drawings.json` has to say nothing. To see that a case covers your code, break it on purpose once: then the files have to differ.
 
 ## Check what it shows in a real session
 
