@@ -30,6 +30,23 @@ const READ_NOTES: Scenario = {
   },
 };
 
+const RUN_CAL: Scenario = {
+  allowedTools: ["Bash"],
+  answer: ({ blocks }) =>
+    blocks.some(({ type }) => type === "tool_result")
+      ? { words: "Finished." }
+      : {
+          calls: [
+            {
+              id: "toolu_1",
+              input: { command: "cal 'two words' '$HOME' > said.txt" },
+              tool: "Bash",
+            },
+          ],
+        },
+  env: { GREETING: "Hello" },
+};
+
 const PROMPTS = [
   "Look around. ",
   "Look around again.\n",
@@ -101,6 +118,15 @@ const writeMod = async (root: string, module: string) => {
 const test = createModTest({ mod: MOD, scenario: LISTEN });
 const testNotes = createModTest({ mod: MOD, scenario: READ_NOTES });
 
+const testProgram = createModTest({ mod: MOD, scenario: RUN_CAL }).extend({
+  scenario: async ({ scenario }, use, info) => {
+    const cal = info.outputPath("it's cal.ts");
+    const code = `console.log(process.env["GREETING"], process.argv.slice(2));`;
+    await writeFile(cal, code);
+    await use({ ...scenario, programs: { cal } });
+  },
+});
+
 test("a prompt arrives, whatever it ends with", async ({
   session,
   terminal,
@@ -138,6 +164,21 @@ testNotes(
     await expect
       .poll(() => session.answers.at(-1), { timeout: 10_000 })
       .toStrictEqual({ words: "Finished." });
+  }
+);
+
+testProgram(
+  "a stand-in runs instead of a program of the computer",
+  async ({ session, terminal }) => {
+    await terminal.submit("Show the calendar.");
+
+    await expect
+      .poll(() => session.answers.at(-1), { timeout: 10_000 })
+      .toStrictEqual({ words: "Finished." });
+
+    await expect(
+      readFile(path.join(session.home.project, "said.txt"), "utf-8")
+    ).resolves.toBe("Hello [ 'two words', '$HOME' ]\n");
   }
 );
 

@@ -110,7 +110,7 @@ Use it for what `claude plugin test` can't show: the prompt box, the screen of a
 | `session` | The folders of the session in `session.home`, and all that Claude has answered so far in `session.answers` |
 | `scenario`, `window` | What Claude does, and the size of the terminal. Choose others with `test.use({ window: { height: 30, width: 90 } })` |
 
-The types in [`src/index.ts`](src/index.ts) describe the rest.
+A scenario can also connect servers, set variables, and put a stand-in in the place of a program that mustn't really run, such as `gh`. [`src/session.ts`](src/session.ts) describes how. The types in [`src/index.ts`](src/index.ts) describe the rest.
 
 Every test has a session of its own, in a folder of its own, so all of them can run at once.
 

@@ -19,6 +19,8 @@ const NAME = String.raw`[\w-]+-session`;
 const ID = String.raw`[\da-f]{${2 * ID_BYTES}}`;
 const FOLDER = new RegExp(`${TEMPORARY}/${NAME}/${ID}`, "gu");
 
+const QUOTE_IN_QUOTES = String.raw`'\''`;
+
 const FOLDER_AS_NAME = new RegExp(
   `${TEMPORARY.replaceAll("/", "-")}-${NAME}-${ID}`,
   "gu"
@@ -30,8 +32,16 @@ export type Scenario<Reply extends Answer = Answer> = {
   readonly allowedTools?: readonly string[];
   /** Plays Claude. It gets the whole conversation each time, and says what comes next. */
   readonly answer: (request: Request) => Reply;
+  /** More variables for Claude Code, such as one that turns on a tool. */
+  readonly env?: Readonly<Record<string, string>>;
   /** The files of the project, by their path in it. */
   readonly files?: Readonly<Record<string, Uint8Array | string>>;
+  /**
+   * Stand-ins for programs that the computer may not have, or that mustn't really run, such
+   * as `gh` or `pbcopy`. Each has the name of its program, and is a file that Node runs.
+   * Claude Code, the mods and the tools find it before the real one.
+   */
+  readonly programs?: Readonly<Record<string, string>>;
   /**
    * The connected servers, and what each of their tools answers. Claude may use all of
    * them without asking. It calls a tool `mcp__<server>__<tool>`. In there, each space and
@@ -109,6 +119,25 @@ const connectServers = async (
   return Object.fromEntries(described.map(({ server }) => server));
 };
 
+const quote = (text: string) => `'${text.replaceAll("'", QUOTE_IN_QUOTES)}'`;
+
+const installPrograms = async (
+  folder: string,
+  programs: NonNullable<Scenario["programs"]>
+) => {
+  await mkdir(folder);
+
+  await Promise.all(
+    Object.entries(programs).map(async ([name, file]) => {
+      const run = `exec ${quote(process.execPath)} ${quote(file)} "$@"`;
+
+      await writeFile(path.join(folder, name), `#!/bin/sh\n${run}\n`, {
+        mode: 0o700,
+      });
+    })
+  );
+};
+
 const allowServer = (name: string) =>
   `mcp__${name.replaceAll(/[^\w-]/gu, "_")}`;
 
@@ -119,11 +148,12 @@ const canBeCopied = async (file: string) => {
 };
 
 /**
- * Prepares a session: a home folder, a project with files, a stand-in for the API and one
- * for each connected server. The tools of Claude Code are the real ones. The folder is
- * outside of this repository, so that Claude Code doesn't take that for its project. Its
- * name is random, so that the tests can run in two copies of the repository at once. Its
- * path is as long on every Mac, so that a line with that path breaks at the same place.
+ * Prepares a session: a home folder, a project with files, and a stand-in for the API, for
+ * each connected server and for each program of the scenario. The tools of Claude Code are
+ * the real ones. The folder is outside of this repository, so that Claude Code doesn't take
+ * that for its project. Its name is random, so that the tests can run in two copies of the
+ * repository at once. Its path is as long on every Mac, so that a line with that path breaks
+ * at the same place.
  *
  * `close` keeps all files of the session but sockets, which can't be copied. Claude Code
  * makes one, and sometimes leaves it behind.
@@ -131,7 +161,14 @@ const canBeCopied = async (file: string) => {
 export const createSession = async <Reply extends Answer>({
   mod,
   mode = "dark",
-  scenario: { allowedTools = [], answer, files = {}, servers = {} },
+  scenario: {
+    allowedTools = [],
+    answer,
+    env = {},
+    files = {},
+    programs = {},
+    servers = {},
+  },
 }: SessionOptions<Reply>) => {
   const id = randomBytes(ID_BYTES).toString("hex");
   const folder = path.join(TEMPORARY, `${mod.name}-session`, id);
@@ -151,12 +188,22 @@ export const createSession = async <Reply extends Answer>({
     servers
   );
 
+  const standIns = path.join(folder, "programs");
+  await installPrograms(standIns, programs);
+  const variables = { ...home.env, ...env };
+
   const session: Session<Reply> = {
-    home,
     mod,
     mode,
     answers: api.answers,
     args: ["--mcp-config", JSON.stringify({ mcpServers })],
+    home: {
+      ...home,
+      env: {
+        ...variables,
+        PATH: [standIns, variables.PATH].join(path.delimiter),
+      },
+    },
     close: async (results) => {
       api.close();
       await cp(folder, path.join(results, "home"), {
