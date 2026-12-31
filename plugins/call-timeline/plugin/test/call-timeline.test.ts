@@ -900,6 +900,52 @@ describe("the apps", () => {
     expect(await readCall()).toEqual(["Edit", "+1 −1", "total.ts  src/cart/"]);
   });
 
+  test("say below a call why it failed", async ($, on) => {
+    const world = createWorld(on);
+    await startCall($, world, "test", TEST, { sends: TEST_FAILED });
+    const { readTexts } = await mountPane($, { surface: "desktop" });
+
+    expect(await readTexts()).toContain(
+      "AssertionError: expected 90, received 110"
+    );
+  });
+
+  test("line up the columns of all calls in a wide pane", async ($, on) => {
+    const world = createWorld(on);
+    await startCall($, world, "edit", EDIT, { sends: EDITED });
+    await startCall(
+      $,
+      world,
+      "notebook",
+      {
+        new_source: "",
+        notebook_path: `${ROOT}/plan.ipynb`,
+        tool: "NotebookEdit",
+      },
+      { sends: TEST_FAILED }
+    );
+    await startCall($, world, "test", TEST, {
+      runSeconds: 4,
+      sends: TEST_FAILED,
+    });
+    await finishCalls(world);
+
+    const { findBox, listBars, resize } = await mountPane($, {
+      columns: 80,
+      surface: "desktop",
+    });
+
+    expect(await findBox("Edit")).toMatchObject({ width: 12 });
+    expect(await findBox("+1 −1")).toMatchObject({ minWidth: 6 });
+    expect(await listBars()).toEqual([6]);
+
+    await resize({ columns: 79 });
+
+    expect(await findBox("Edit")).toMatchObject({ width: 12 });
+    expect(await findBox("+1 −1")).toMatchObject({ minWidth: 0 });
+    expect(await listBars()).toEqual([]);
+  });
+
   test("leave no empty line between cards in VS Code, which draws only their text", async ($, on) => {
     const world = createWorld(on);
     await startCall($, world, "edit", EDIT, { sends: EDITED });
@@ -924,12 +970,12 @@ describe("the apps", () => {
       })
     );
 
-    expect(new Set(labels.flat())).toEqual(
-      new Set([
-        "✓ Edit src/cart/total.ts +1 −1",
-        "✗ Bash npm test exit 1 AssertionError: expected 90, received 110",
-      ])
-    );
+    const lines = [
+      "✓ Edit src/cart/total.ts +1 −1",
+      "✗ Bash npm test exit 1 AssertionError: expected 90, received 110",
+    ];
+
+    expect(labels).toEqual([lines, lines, lines]);
   });
 
   test("draw what a command printed as code, to copy it", async ($, on) => {
@@ -1060,21 +1106,6 @@ describe("the pane", () => {
     const { text } = await runTimeline($);
 
     expect(text).toBe("The timeline can't be shown: no-surface");
-  });
-
-  test("draws in the apps too", async ($, on) => {
-    const world = createWorld(on);
-    await startCall($, world, "edit", EDIT, { sends: EDITED });
-
-    const rows = await Promise.all(
-      (["desktop", "vscode", "mobile"] as const).map(async (surface) => {
-        const { readRow } = await mountPane($, { surface });
-
-        return await readRow("edit");
-      })
-    );
-
-    expect(rows).not.toContain(null);
   });
 
   test(

@@ -396,6 +396,11 @@ export const mountPane = async (
       await pane.select({ key: "filter", value });
     },
     find: pane.find,
+    findBox: async (text: string) => {
+      const boxes = await pane.findAll({ type: "Box" });
+
+      return boxes.find((box) => box.text === text)?.props;
+    },
     findList: async () => {
       const lists = await pane.findAll({ text: /Edit.*Bash/su, type: "Box" });
 
@@ -405,6 +410,13 @@ export const mountPane = async (
       const texts = await pane.findAll({ type: "Text" });
 
       return texts.find(({ text }) => text === path)?.props;
+    },
+    listBars: async () => {
+      const boxes = await pane.findAll({ type: "Box" });
+
+      return boxes.flatMap(({ props }) =>
+        props["backgroundColor"] === undefined ? [] : [props["width"]]
+      );
     },
     listCode: async () => {
       const blocks = await pane.findAll({ type: "Code" });
