@@ -51,7 +51,7 @@ Files named `terminal-` draw only in a terminal, those named `app-` only in the 
 | `src/live-output.ts` | Reads what a running command has printed |
 | `src/file-end.ts` | Reads the last lines of a file |
 | `src/text.ts` | Removes terminal codes from texts, and shortens them |
-| `src/timing.ts` | Writes durations, and measures their bars |
+| `src/timing.ts` | Writes durations |
 | `src/stand-in-pane.ts` | Stands in for Claude Code's pane in the tests of `src/follow.ts` |
 | `src/stand-in-state.ts` | Stands in for the module `claude-code` in the unit tests |
 | `src/icon.svg` | The plugin's icon, which `plugin/.claude-plugin/icon.png` is drawn from |

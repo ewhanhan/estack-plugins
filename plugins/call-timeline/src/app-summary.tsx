@@ -2,11 +2,9 @@ import type { ElementTable, RenderChildren } from "claude-code";
 
 import type { Call, Subject } from "../plugin/types/index.d.ts";
 import type { AppGrid } from "./app-grid.ts";
-import { measure } from "./calls.ts";
 import { MARKS, readIcon } from "./marks.ts";
 import { readDuration, readFact, readProblem } from "./pane-facts.ts";
 import { splitPath } from "./paths.ts";
-import { BAR_COLUMNS, measureBar } from "./timing.ts";
 import { nameTool } from "./tools.ts";
 
 type SummaryParts = Pick<ElementTable, "Box" | "Text">;
@@ -14,7 +12,6 @@ type SummaryParts = Pick<ElementTable, "Box" | "Text">;
 const ICON_COLUMNS = 2;
 const GAP = 1;
 const TEXT_INDENT = ICON_COLUMNS + GAP;
-const BAR_ROWS = 0.3;
 const FILL_LINE = { flexGrow: 1, flexShrink: 1, minWidth: 0, width: 0 };
 
 type SubjectTextProps = {
@@ -89,7 +86,6 @@ export const AppSummary = ({
   const problem = readProblem(phase);
   const fact = readFact(phase);
   const duration = readDuration(call, now);
-  const bar = measureBar(measure(call, now), grid.longestMs);
 
   const about = (
     <SubjectText isWhole={isWhole} parts={parts} subject={subject} />
@@ -111,17 +107,6 @@ export const AppSummary = ({
           </Text>
         </Box>
         {isBelow ? null : <Box {...FILL_LINE}>{about}</Box>}
-        {grid.hasBars ? (
-          <Box alignSelf="center" flexShrink={0} width={BAR_COLUMNS}>
-            {bar === 0 ? null : (
-              <Box
-                backgroundColor={isQuiet ? "promptBorder" : color}
-                height={BAR_ROWS}
-                width={bar}
-              />
-            )}
-          </Box>
-        ) : null}
         {fact === "" && grid.factColumns === 0 ? null : (
           <End minColumns={grid.factColumns} parts={parts}>
             <Text {...(isQuiet ? { dimColor: true } : { color })}>{fact}</Text>

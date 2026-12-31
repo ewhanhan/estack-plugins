@@ -32,11 +32,9 @@ describe(measureGrid, () => {
     (textColumns) => {
       const grid = measureGrid([slow], textColumns, 0);
 
-      const extras = [
-        grid.barColumns,
-        grid.factColumns,
-        grid.durationColumns,
-      ].filter((width) => width > 0);
+      const extras = [grid.factColumns, grid.durationColumns].filter(
+        (width) => width > 0
+      );
 
       const taken =
         2 +
@@ -63,7 +61,6 @@ describe(measureGrid, () => {
     };
 
     expect(measureGrid([quick], 120, 0)).toMatchObject({
-      barColumns: 0,
       durationColumns: 0,
       factColumns: 0,
     });
@@ -95,9 +92,5 @@ describe(measureExpanded, () => {
     expect(28 - 2 - nameColumns - 1).toBeGreaterThanOrEqual(
       edited.subject.text.length
     );
-  });
-
-  it("compares the bar with those of the other calls", () => {
-    expect(measureInList(120).longestMs).toBe(62_000);
   });
 });

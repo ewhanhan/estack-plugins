@@ -429,13 +429,6 @@ export const mountPane = async (
 
       return texts.find(({ text }) => text === path)?.props;
     },
-    listBars: async () => {
-      const boxes = await pane.findAll({ type: "Box" });
-
-      return boxes.flatMap(({ props }) =>
-        props["backgroundColor"] === undefined ? [] : [props["width"]]
-      );
-    },
     listBoxes: async () => {
       const boxes = await pane.findAll({ type: "Box" });
 

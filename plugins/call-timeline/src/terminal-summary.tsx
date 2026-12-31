@@ -1,13 +1,11 @@
 import type { Elements, RenderChildren } from "claude-code";
 
 import type { Call, Subject } from "../plugin/types/index.d.ts";
-import { measure } from "./calls.ts";
 import { MARKS, readIcon } from "./marks.ts";
 import { readDuration, readFact, readProblem } from "./pane-facts.ts";
 import { splitPath } from "./paths.ts";
 import { COLUMN_GAP, WORD_GAP } from "./terminal-grid.ts";
 import type { Grid } from "./terminal-grid.ts";
-import { measureBar } from "./timing.ts";
 import { nameTool } from "./tools.ts";
 
 type SummaryParts = Pick<Elements["terminal"], "Box" | "Text">;
@@ -86,13 +84,6 @@ export const Summary = ({ call, grid, now, parts, wrap }: SummaryProps) => {
             <SubjectText parts={parts} subject={subject} wrap={wrap} />
           </Box>
         </Box>
-        {grid.barColumns === 0 ? null : (
-          <Box flexShrink={0} width={grid.barColumns}>
-            <Text color={color} dimColor={isQuiet}>
-              {"━".repeat(measureBar(measure(call, now), grid.longestMs))}
-            </Text>
-          </Box>
-        )}
         {grid.factColumns === 0 ? null : (
           <Column parts={parts} width={grid.factColumns}>
             <Text color={color} dimColor={isQuiet}>

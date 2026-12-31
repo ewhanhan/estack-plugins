@@ -39,11 +39,11 @@ describe("a call that runs while a setting changes, which reloads the mod", () =
     const world = reload(on);
     const { readRow } = await mountPane($);
 
-    expect(await readRow("saved")).toMatch(/^. Bash npm test ━* ?5\.0s$/u);
+    expect(await readRow("saved")).toMatch(/^. Bash npm test 5\.0s$/u);
 
     await world.clock.advance(2 * SECOND);
 
-    expect(await readRow("saved")).toMatch(/^. Bash npm test ━* ?7\.0s$/u);
+    expect(await readRow("saved")).toMatch(/^. Bash npm test 7\.0s$/u);
   });
 
   test("shows no output of another command once it is over", async ($, on) => {

@@ -1,13 +1,13 @@
 # The list of calls
 
-Every call is one entry, the oldest first. It has a sign for how it went, the tool, what it was about, and, if there is room, a bar, a fact such as `3 lines`, and how long it took. A failed call says why below its line. The header adds up the time, and counts the calls that wait, run, failed or were denied.
+Every call is one entry, the oldest first. It has a sign for how it went, the tool, what it was about, and, if there is room, a fact such as `3 lines`, and how long it took. A failed call says why below its line. The header adds up the time, and counts the calls that wait, run, failed or were denied.
 
 ## Sub-features
 
 - `list-line`: the sign, the tool, the subject, the fact and the duration of a call.
 - `list-signs`: `?` waits for the person, a turning sign runs, `✓` done, `✗` failed, `⊘` denied, `■` stopped.
 - `list-totals`: the header counts all calls, whatever the filter shows.
-- `list-narrow`: in a terminal, the bar goes first, then the fact, then the duration, for all calls at once.
+- `list-narrow`: in a terminal, the fact goes first, then the duration, for all calls at once.
 - `list-apps`: the desktop app writes the name of a file before its folder. VS Code writes a collapsed call as plain text, without a box.
 
 ## How to get to it (user POV)
@@ -30,6 +30,5 @@ Preconditions: for the pictures, Chromium, the desktop app and VS Code are insta
 
 - `pnpm run test` can't see a color, a fact that is missing, or a name that was cut too early. Only the pictures show those.
 - No test decides what is right for the color of a sign or for the total time. A picture changes, and you have to notice it.
-- A very short call has no duration, and a short one no bar.
-- The bars compare the calls that are shown, so they change with the filter.
+- A very short call has no duration.
 - The pictures of the terminal start at the oldest call. The real pane stays at the newest.

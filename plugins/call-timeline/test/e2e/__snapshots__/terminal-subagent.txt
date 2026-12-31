@@ -1,6 +1,6 @@
 ## toolu_subagent_1 · Bash · echo from-the-subagent
 
-✓ Bash  echo from-the-subage…
+✓ Bash  echo from-the-subagent
 
 echo from-the-subagent
 
@@ -36,7 +36,7 @@ small.png
 
 ## toolu_subagent_5 · Read · IMG_20250914_183022_HDR_portrait_edited_edited.jpeg
 
-✓ Read  …t_edited_edited.jpeg  image
+✓ Read  …_portrait_edited_edited.jpeg  image
 
 IMG_20250914_183022_HDR_portrait_edited_edited.jpeg · 160×90 · 2 KB· Open picture file:///session/
 project/IMG_20250914_183022_HDR_portrait_edited_edited.jpeg
