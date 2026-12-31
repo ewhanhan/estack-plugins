@@ -33,6 +33,23 @@ claude --plugin-dir plugin
 
 `claude plugin test` runs a mod without Claude Code around it. To see what a mod does in a real session, in a terminal and behind an app, use [`packages/mod-testing`](packages/mod-testing/README.md). The tests of the timeline show how.
 
+## See whether a test catches a bug
+
+A test that has never failed may check nothing. To see whether one catches a bug that was fixed, put the bug back in a copy of the repository:
+
+```bash
+git worktree add --detach ../with-bug
+cd ../with-bug
+pnpm install
+git show 033726e -- plugins/call-timeline/src ':!*.test.*' | git apply --reverse
+cd plugins/call-timeline
+pnpm run test
+```
+
+A test has to fail, and its message has to be about the bug. If the mod has other tests, such as pictures or sessions, run those where the bug shows. When Git can't take the fix out, change the lines back by hand. For a new test, break the line in `src` that it's about.
+
+Then remove the copy with `git worktree remove --force ../with-bug`.
+
 ## Find the shared settings
 
 | File | What it does |

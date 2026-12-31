@@ -80,7 +80,7 @@ pnpm run drive --name narrow --size 120x40 turn type:/timeline "see:All ▾" "cl
 - Each step leaves `claude-<number>.txt` and `.png` in `test/out/drive/<name>`, and the end of the session leaves the log, the transcript and the files. The next drive with that name removes them.
 - To run several at once, build first, and start each with `node test/helpers/session/drive.ts` and a name of its own. Four at once work well.
 - The user can do the same by hand with `pnpm run play`. You can't, because that needs a terminal with a person.
-- If you try the same thing a second time, write a test for it in `test/e2e`. A test gets `terminal`, which has the steps of every mod, and `timeline`, which has those of this one.
+- If you try the same thing a second time, write a test for it in `test/e2e`. A test gets `terminal`, which has the steps of every mod, and `timeline`, which has those of this one. Let it fail once before you trust it. `CONTRIBUTING.md` in the root of the repository says how, under "See whether a test catches a bug".
 
 ## Where to look afterward
 
