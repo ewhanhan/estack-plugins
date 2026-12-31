@@ -1,9 +1,11 @@
-import { atom, update } from "claude-code";
+import { atom, read, update } from "claude-code";
 import type { EngineInterface } from "claude-code";
 
 import type { Call, Flight } from "../plugin/types/index.d.ts";
 import { createBatch } from "./batch.ts";
 import type { Change } from "./batch.ts";
+import { FILTERS, stopOrphans } from "./calls.ts";
+import { findFlight } from "./flights.ts";
 
 /** Names the calls that the mod waits for, for a hook on a change to them. */
 // oxlint-disable-next-line sonarjs/no-duplicate-string -- Claude Code reads the names from the source, so it needs each as a literal.
@@ -48,3 +50,18 @@ export const openedId = atom(
   { key: "openedId", plugin: "call-timeline" },
   null
 );
+
+/**
+ * Reads the list: all calls, and those that the filter shows. What draws them and what
+ * goes to the newest both read them here, because they have to agree on which one that
+ * is.
+ */
+export const readCalls = async ($: EngineInterface) => {
+  const running = await read($, flights);
+  const recorded = await read($, calls);
+  const { test } = FILTERS[await read($, filter)];
+
+  const all = stopOrphans(recorded, (id) => findFlight(running, id) !== null);
+
+  return { all, shown: all.filter(test) };
+};

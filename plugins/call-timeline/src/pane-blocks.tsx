@@ -8,32 +8,32 @@ export type DetailParts = Pick<
   "Box" | "Code" | "Image" | "Link" | "Markdown" | "Text"
 >;
 
-const CELL_PIXELS = { height: 16, width: 8 };
 const MAX_IMAGE_ROWS = 20;
 const OPEN_LABEL = keepTogether("Open picture");
 
+type Size = { readonly height: number; readonly width: number };
+
 /**
  * Fits a picture in a room that many columns wide, and keeps its shape. It is
- * drawn at its own size when there is room, for a cell of about 8 by 16 pixels.
+ * drawn at its own size when there is room.
  */
-export const fitImage = (
-  { height, width }: { readonly height: number; readonly width: number },
-  room: number
-) => {
+export const fitImage = ({ height, width }: Size, room: number, cell: Size) => {
   const scale = Math.min(
     1,
-    (room * CELL_PIXELS.width) / width,
-    (MAX_IMAGE_ROWS * CELL_PIXELS.height) / height
+    (room * cell.width) / width,
+    (MAX_IMAGE_ROWS * cell.height) / height
   );
 
   return {
-    columns: Math.max(1, Math.round((width * scale) / CELL_PIXELS.width)),
-    rows: Math.max(1, Math.round((height * scale) / CELL_PIXELS.height)),
+    columns: Math.max(1, Math.round((width * scale) / cell.width)),
+    rows: Math.max(1, Math.round((height * scale) / cell.height)),
   };
 };
 
 type DetailProps = {
   readonly block: Block;
+  /** The size of a cell, for the shape of pictures. */
+  readonly cellPixels: Size;
   /** The width there is for it. */
   readonly columns: number;
   readonly parts: DetailParts;
@@ -42,6 +42,7 @@ type DetailProps = {
 /** One part of what an expanded call shows. */
 export const Detail = ({
   block,
+  cellPixels,
   columns,
   parts: { Box, Code, Image, Link, Markdown, Text },
 }: DetailProps) => {
@@ -63,7 +64,7 @@ export const Detail = ({
         <Box flexDirection="column">
           {drawing === null ? null : (
             <Image
-              {...fitImage(drawing, columns)}
+              {...fitImage(drawing, columns, cellPixels)}
               alt={drawing.alt}
               source={{ png: drawing.png }}
             />

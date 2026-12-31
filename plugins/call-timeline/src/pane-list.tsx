@@ -1,4 +1,9 @@
-import type { ElementTable, RenderElement, Space } from "claude-code";
+import type {
+  ElementTable,
+  RenderElement,
+  RenderSurface,
+  Space,
+} from "claude-code";
 
 import type { Call, Filter } from "../plugin/types/index.d.ts";
 import type { Block } from "./blocks.ts";
@@ -34,6 +39,8 @@ type CallListProps = {
   readonly drawCollapsed: (listed: ListedCall) => RenderElement;
   readonly drawExpanded: (listed: ExpandedListedCall) => RenderElement;
   readonly expanded: (Details & { readonly id: string }) | null;
+  /** Whether the line that says who made a call is in the list, and not in its entry. */
+  readonly hasCallersApart: boolean;
   /** The space before the line that says who made the calls. */
   readonly callerIndent: Space;
   /** The space between the calls. */
@@ -47,8 +54,10 @@ type CallListProps = {
 /** What the pane is given, whichever way it is laid out. */
 export type TimelineProps = Pick<
   CallListProps,
-  "calls" | "expanded" | "onOpen" | "onToggle"
+  "expanded" | "onOpen" | "onToggle"
 > & {
+  /** The calls that the totals are about. */
+  readonly all: readonly Call[];
   readonly columns: number;
   readonly filter: Filter;
   /** The layout that the person chose. A low terminal pane shows rows all the same. */
@@ -57,6 +66,9 @@ export type TimelineProps = Pick<
   readonly onFilter: (filter: Filter) => Promise<void>;
   readonly parts: DetailParts & Pick<ElementTable, "Button" | "Select">;
   readonly rows: number;
+  /** The calls that the filter shows. */
+  readonly shown: readonly Call[];
+  readonly surface: RenderSurface;
 };
 
 /**
@@ -65,6 +77,10 @@ export type TimelineProps = Pick<
  * Where someone else makes the calls from there on, a line says who. An expanded call
  * of a subagent always has that line, because the list scrolls to it, and the line
  * above the calls before it can be out of view.
+ *
+ * That line is in the entry of the call, so that scrolling to the call shows it too. Only
+ * VS Code needs it apart: it draws a button as one of a list, with its sign beside the
+ * lines of its text, when it is the first thing in its entry.
  */
 export const CallList = ({
   callerIndent,
@@ -73,6 +89,7 @@ export const CallList = ({
   drawExpanded,
   expanded,
   gap,
+  hasCallersApart,
   onOpen,
   onToggle,
   parts,
@@ -81,7 +98,7 @@ export const CallList = ({
 
   return (
     <Box flexDirection="column" rowGap={gap}>
-      {calls.map((call, index) => {
+      {calls.flatMap((call, index) => {
         const isExpanded = call.id === expanded?.id;
 
         const hasCaller =
@@ -96,17 +113,19 @@ export const CallList = ({
           },
         };
 
-        return (
+        const caller = hasCaller ? (
+          <Box flexDirection="column" paddingLeft={callerIndent}>
+            <Caller
+              agent={call.agent}
+              parts={parts}
+              wrap={isExpanded ? "wrap" : "truncate-end"}
+            />
+          </Box>
+        ) : null;
+
+        const entry = (
           <Box flexDirection="column" key={entryKey(call.id, isExpanded)}>
-            {hasCaller ? (
-              <Box flexDirection="column" paddingLeft={callerIndent}>
-                <Caller
-                  agent={call.agent}
-                  parts={parts}
-                  wrap={isExpanded ? "wrap" : "truncate-end"}
-                />
-              </Box>
-            ) : null}
+            {hasCallersApart ? null : caller}
             {isExpanded
               ? drawExpanded({
                   ...listed,
@@ -117,6 +136,8 @@ export const CallList = ({
               : drawCollapsed(listed)}
           </Box>
         );
+
+        return hasCallersApart ? [caller, entry] : [entry];
       })}
     </Box>
   );

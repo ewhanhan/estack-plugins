@@ -1,9 +1,9 @@
-import type { ElementTable, Space } from "claude-code";
+import type { ElementTable, RenderSurface, Space } from "claude-code";
 
 import type { Phase } from "../plugin/types/index.d.ts";
+import { CELL_PIXELS, fitToApp } from "./app-blocks.ts";
 import type { AppGrid } from "./app-grid.ts";
 import { AppSummary, describeCall } from "./app-summary.tsx";
-import type { Block } from "./blocks.ts";
 import type { Layout } from "./layout.ts";
 import { MARKS } from "./marks.ts";
 import { Detail } from "./pane-blocks.tsx";
@@ -13,7 +13,6 @@ import { CONVERSATION } from "./pane-keys.ts";
 import type { ExpandedListedCall, ListedCall } from "./pane-list.tsx";
 
 const EDGES_COLUMNS = 4;
-const HUNK_START = /^@@ -\d+(?:,\d+)? \+\d+(?:,\d+)? @@/mu;
 
 /** How far the text of a call is from the left edge of the list. */
 export const APP_INDENT = "md";
@@ -94,27 +93,19 @@ export const AppCall = ({
   );
 };
 
-const writeOutputAsCode = (block: Block) =>
-  block.kind === "output"
-    ? ({
-        kind: "code",
-        language: HUNK_START.test(block.text) ? "diff" : "log",
-        source: block.text,
-      } satisfies Block)
-    : block;
-
 type ExpandedAppCallProps = AppCallProps &
   ExpandedListedCall & {
     readonly columns: number;
     readonly parts: DetailParts;
+    readonly surface: RenderSurface;
   };
 
 /**
  * A call with what it did below it. Only its first lines and the button at its end can
  * be pressed, because a button can hold boxes and text, but no code.
  *
- * Output is drawn as code too, because the desktop app gives code a button to copy it,
- * and colors. For most output, the language of log files fits best.
+ * A cell of the desktop app is 8.4 by 20 pixels. It keeps the shape of a picture, so in
+ * a box for other cells there would be empty space around it. VS Code draws none.
  *
  * The desktop app pads a box with an edge, unless the box says how much. Here that is
  * nothing, so that the button reaches the edge.
@@ -129,6 +120,7 @@ export const ExpandedAppCall = ({
   onOpen,
   otherConversation,
   parts,
+  surface,
   ...button
 }: ExpandedAppCallProps) => {
   const { Box, Button } = parts;
@@ -164,9 +156,10 @@ export const ExpandedAppCall = ({
         paddingX={APP_INDENT}
         rowGap={1}
       >
-        {blocks.map((block) => (
+        {fitToApp(blocks, { surface, columns: detailColumns }).map((block) => (
           <Detail
-            block={writeOutputAsCode(block)}
+            block={block}
+            cellPixels={CELL_PIXELS}
             columns={detailColumns}
             parts={parts}
           />

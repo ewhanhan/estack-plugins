@@ -9,6 +9,7 @@ const createUse = (
   text = "ok"
 ) => ({ answer: { isError: false, result, text }, input }) satisfies Use;
 
+const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB";
 const UUID = "9f8e7d6c-5b4a-4c3d-8e2f-1a0b9c8d7e6f";
 const HUNK = { lines: [" a", "-b", "+c", "+d"], newStart: 1, oldStart: 1 };
 
@@ -159,6 +160,89 @@ describe(findTool, () => {
     expect(findTool("Read").explain(use)).toMatchObject([{ caption }]);
   });
 
+  it("describes a picture whose size in pixels isn't known", () => {
+    const dimensions = { displayHeight: 720, displayWidth: 1280 };
+    const file = { dimensions, base64: PNG, originalSize: 2048 };
+    const use = createUse({ file_path: "/a/b.png" }, { file, type: "image" });
+
+    expect(findTool("Read").explain(use)).toMatchObject([
+      { caption: "b.png · 2 KB", drawing: null },
+    ]);
+  });
+
+  it("lists the tools that a search found", () => {
+    const input = { query: "select:WebSearch,Monitor" };
+    const result = { matches: ["WebSearch", "Monitor"] };
+    const tool = findTool("ToolSearch");
+
+    expect(tool.explain(createUse(input, result, ""))).toStrictEqual([
+      { kind: "note", text: "select:WebSearch,Monitor" },
+      { kind: "output", text: "WebSearch\nMonitor" },
+    ]);
+    expect(tool.explain(createUse(input, { matches: [] }, ""))).toContainEqual({
+      kind: "note",
+      text: "No tools found",
+    });
+  });
+
+  it.each([undefined, { file: { cells: [null, null] }, type: "notebook" }])(
+    "shows the cells of a notebook, with the result %j",
+    (result) => {
+      const text =
+        '<cell id="a"><cell_type>markdown</cell_type># Revenue</cell id="a">\n<cell id="b">df.sum()</cell id="b">\n\n1284\n';
+
+      const use = {
+        answer: { isError: false, result, text },
+        input: { file_path: "/a/b.ipynb" },
+      };
+
+      expect(findTool("Read").explain(use)).toStrictEqual([
+        {
+          kind: "code",
+          language: "python",
+          source: "# Revenue\n\ndf.sum()\n\n1284",
+        },
+      ]);
+    }
+  );
+
+  it.each([
+    ["Edit", { file_path: "/a.ts", new_string: "c", old_string: "b" }],
+    ["Write", { content: "c", file_path: "/a.ts" }],
+    ["NotebookEdit", { new_source: "c", notebook_path: "/a.ipynb" }],
+  ])("shows what %s was asked when its result is missing", (name, input) => {
+    const { explain } = findTool(name);
+    const text = "The file has been updated. (no need to Read it back)";
+    const answer = { isError: false, result: null, text };
+
+    expect(explain({ answer, input })).toStrictEqual(
+      explain({ answer: null, input })
+    );
+  });
+
+  it("links to a picture of which nothing is known", () => {
+    const answer = { isError: false, result: null, text: "" };
+    const input = { file_path: "/a/b.png" };
+
+    expect(findTool("Read").explain({ answer, input })).toStrictEqual([
+      {
+        caption: "b.png",
+        drawing: null,
+        href: "file:///a/b.png",
+        kind: "image",
+      },
+    ]);
+  });
+
+  it("doesn't say that a result without text is no output", () => {
+    const use = createUse({ app: "Shop" }, [], "");
+
+    expect(findTool("mcp__computer__screenshot").explain(use)).toContainEqual({
+      kind: "note",
+      text: "The result has no text",
+    });
+  });
+
   it("shows a call that it can't read as it came", () => {
     const use = createUse({ file_path: 7 }, "an older format", "the result");
     const tool = findTool("Read");
@@ -179,6 +263,16 @@ describe(findTool, () => {
       { kind: "code", language: "bash", source: "cat a" },
       { kind: "output", text: "no such file" },
     ]);
+  });
+
+  it("leaves out the tags around an error", () => {
+    const text = "<tool_use_error>String not found.</tool_use_error>";
+    const answer = { isError: true, result: `Error: ${text}`, text };
+    const input = { file_path: "/a.ts", new_string: "c", old_string: "b" };
+    const error = { kind: "output", text: "String not found." };
+
+    expect(findTool("Edit").explain({ answer, input })).toContainEqual(error);
+    expect(findTool("Glob").explain({ answer, input })).toContainEqual(error);
   });
 });
 

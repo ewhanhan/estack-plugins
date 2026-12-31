@@ -4,14 +4,16 @@ import type { Subject } from "../plugin/types/index.d.ts";
 import { code, diff, note, output, prose } from "./blocks.ts";
 import type { Block } from "./blocks.ts";
 import { toFileUrl } from "./file-url.ts";
+import { readCells } from "./notebook.ts";
 import { splitPath } from "./paths.ts";
-import { count, shortenEnd, toLines, toOneLine } from "./text.ts";
+import { count, shortenEnd, toLines, toOneLine, writeNumber } from "./text.ts";
 import { anyTool, defineTool } from "./tool.ts";
 import type { Tool } from "./tool.ts";
 
 const MAX_LINE_LENGTH = 4096;
 const KB = 1024;
 const PNG_HEADER = "iVBORw0KGgoAAAANSUhEUg";
+const NOTEBOOK = /\.ipynb$/iu;
 
 /** The largest PNG file that Claude Code draws. */
 export const MAX_PNG_BYTES = 2 * KB * KB;
@@ -33,9 +35,6 @@ const hunksSchema = z.array(
   })
 );
 
-const writeNumber = (amount: number) =>
-  amount.toLocaleString("en-US", { maximumFractionDigits: 1 });
-
 const countChanges = (hunks: z.infer<typeof hunksSchema>) => {
   const lines = hunks.flatMap((hunk) => hunk.lines);
 
@@ -50,7 +49,8 @@ export const imageSchema = z.object({
   base64: z.string(),
   dimensions: z
     .object({ originalHeight: z.number(), originalWidth: z.number() })
-    .optional(),
+    .optional()
+    .catch(undefined),
   originalSize: z.number(),
 });
 
@@ -93,6 +93,28 @@ const explainImage = (
   } satisfies Block;
 };
 
+const linkToPicture = (path: string) =>
+  ({
+    caption: toLine(splitPath(path).name),
+    drawing: null,
+    href: toFileUrl(path),
+    kind: "image",
+  }) satisfies Block;
+
+const readInText = (text: string, path: string) => {
+  if (text === "") {
+    return [linkToPicture(path)];
+  }
+
+  if (NOTEBOOK.test(path)) {
+    const { language, source } = readCells(text);
+
+    return code(source, { language });
+  }
+
+  return output(text);
+};
+
 const read = defineTool({
   input: z.object({ file_path: z.string() }),
   result: z.discriminatedUnion("type", [
@@ -108,6 +130,7 @@ const read = defineTool({
       ? count(toLines(result.file.content).length, "line")
       : "image",
   asked: () => [],
+  answeredInText: (text, input) => readInText(text, input.file_path),
   answered: (result, input) =>
     result.type === "text"
       ? code(result.file.content, {
@@ -132,6 +155,7 @@ const edit = defineTool({
     note("with"),
     ...code(input.new_string, { path: input.file_path }),
   ],
+  answeredInText: () => [],
   answered: (result, input) => diff(input.file_path, result.structuredPatch),
 });
 
@@ -149,6 +173,7 @@ const write = defineTool({
       : countChanges(result.structuredPatch),
   asked: (input) =>
     code(input.content, { path: input.file_path, startLine: 1 }),
+  answeredInText: () => [],
   answered: (result, input) =>
     result.type === "create"
       ? code(result.content, { path: input.file_path, startLine: 1 })
@@ -161,6 +186,7 @@ const notebookEdit = defineTool({
   subject: (input) => toPath(input.notebook_path),
   note: () => "",
   asked: (input) => code(input.new_source, {}),
+  answeredInText: () => [],
   answered: (result) => code(result.new_source, { language: result.language }),
 });
 
@@ -168,6 +194,7 @@ const bash = defineTool({
   input: z.object({ command: z.string() }),
   result: z.object({
     backgroundTaskId: z.string().optional(),
+    isWhole: z.boolean().default(true),
     stderr: z.string(),
     stdout: z.string(),
   }),
@@ -177,7 +204,9 @@ const bash = defineTool({
   asked: (input) => code(input.command, { language: "bash" }),
   answered: (result, input) => [
     ...code(input.command, { language: "bash" }),
-    ...output([result.stdout, result.stderr].filter(Boolean).join("\n")),
+    ...output([result.stdout, result.stderr].filter(Boolean).join("\n"), {
+      isWhole: result.isWhole,
+    }),
   ],
 });
 
@@ -187,6 +216,7 @@ const webFetch = defineTool({
   subject: (input) => toText(input.url),
   note: (result) => `HTTP ${result.code}`,
   asked: (input) => [note(input.url)],
+  answeredInText: (text) => prose(text),
   answered: (result, input) => [note(input.url), ...prose(result.result)],
 });
 
@@ -218,6 +248,18 @@ const webSearch = defineTool({
   ],
 });
 
+const toolSearch = defineTool({
+  input: z.object({ query: lineSchema }),
+  result: z.object({ matches: z.array(z.string()) }),
+  subject: (input) => toText(input.query),
+  note: () => "",
+  asked: (input) => [note(input.query)],
+  answered: (result, input) => [
+    note(input.query),
+    ...output(result.matches.join("\n"), { none: "No tools found" }),
+  ],
+});
+
 const agent = defineTool({
   input: z.object({ description: z.string(), prompt: z.string() }),
   result: z.object({
@@ -243,6 +285,7 @@ const TOOLS: ReadonlyMap<string, Tool> = new Map([
   ["Edit", edit],
   ["NotebookEdit", notebookEdit],
   ["Read", read],
+  ["ToolSearch", toolSearch],
   ["WebFetch", webFetch],
   ["WebSearch", webSearch],
   ["Write", write],
@@ -260,6 +303,9 @@ const TOOLS: ReadonlyMap<string, Tool> = new Map([
  * at the picture itself, because one bad picture keeps the whole pane from being
  * drawn. `Write` shows a new file whole, because it has no changes. An `Agent` in
  * the background has no report to show: that comes later, in the conversation.
+ *
+ * What Claude reads of an edit only says that it worked. So when an edit has no result,
+ * it shows what Claude asked for. A picture that `Read` found has no text.
  */
 export const findTool = (name: string) => TOOLS.get(name) ?? anyTool;
 

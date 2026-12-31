@@ -2,13 +2,20 @@ import { read, update } from "claude-code";
 import type { Args, EngineInterface, On, ResultOf } from "claude-code";
 
 import type { Call, Filter } from "../plugin/types/index.d.ts";
-import { FILTERS } from "./calls.ts";
 import { openConversation } from "./conversation.ts";
 import type { Conversation } from "./conversation.ts";
-import { goToToggled } from "./follow.ts";
+import { addFlight } from "./flights.ts";
+import { chooseFilter, toggleCall } from "./follow.ts";
 import type { Place } from "./follow.ts";
 import { callKey, CONVERSATION, entryKey, PANE } from "./pane-keys.ts";
-import { calls, filter, isDismissed, openedId } from "./state.ts";
+import {
+  calls,
+  filter,
+  flights,
+  isDismissed,
+  openedId,
+  readCalls,
+} from "./state.ts";
 
 const nothing = (value?: never) => ({ value });
 
@@ -64,11 +71,10 @@ export const createPane = async (register: (on: On, place: Place) => void) => {
 
   const layOut = async () => {
     const expandedId = await read($, openedId);
-    const { test } = FILTERS[await read($, filter)];
-    const recorded = await read($, calls);
+    const { shown } = await readCalls($);
     let rows = 0;
 
-    const entries = recorded.filter(test).map(({ id }) => {
+    const entries = shown.map(({ id }) => {
       const isExpanded = id === expandedId;
       const top = rows;
       rows += isExpanded ? EXPANDED_ROWS : CARD_ROWS;
@@ -209,6 +215,7 @@ export const createPane = async (register: (on: On, place: Place) => void) => {
   register(on as On, place);
   await update($, calls, () => []);
   await update($, filter, () => "all");
+  await update($, flights, () => []);
   await update($, isDismissed, () => false);
   await update($, openedId, () => null);
 
@@ -245,8 +252,14 @@ export const createPane = async (register: (on: On, place: Place) => void) => {
     addCalls: async (...added: readonly Call[]) => {
       await update($, calls, (listed) => [...listed, ...added]);
     },
+    addRunningCall: async (call: Call) => {
+      await update($, flights, (all) =>
+        addFlight(all, { agentId: null, id: call.id })
+      );
+      await update($, calls, (listed) => [...listed, call]);
+    },
     chooseFilter: async (chosen: Filter) => {
-      await update($, filter, () => chosen);
+      await chooseFilter($, place, chosen);
     },
     open: async (conversation: Conversation) => {
       await openConversation($, conversation);
@@ -301,11 +314,7 @@ export const createPane = async (register: (on: On, place: Place) => void) => {
       await focusCall(entries.length - 1);
     },
     toggle: async (id: string) => {
-      const nowOpen = await update($, openedId, (current) =>
-        current === id ? null : id
-      );
-
-      await goToToggled($, place, { id, isExpanded: nowOpen === id });
+      await toggleCall($, place, id);
     },
   };
 };

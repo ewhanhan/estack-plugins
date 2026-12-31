@@ -1,10 +1,10 @@
 import type { Phase } from "../plugin/types/index.d.ts";
 import { shortenEnd, toOneLine, toPlain } from "./text.ts";
+import { removeErrorTags } from "./tool.ts";
 import type { Answer } from "./tool.ts";
 import { findTool } from "./tools.ts";
 
 const MAX_PROBLEM_LENGTH = 160;
-const ERROR_TAG = /<\/?tool_use_error>/gu;
 const EXIT_CODE = /^Exit code (?<code>\d+)$/mu;
 const ECHOED_COMMAND = /^[$>] /u;
 const FAILED_TEST = /^[×✖✗✘]/u;
@@ -22,7 +22,7 @@ const isProblem = (line: string) =>
  * like it, or else the last one, where many programs say it.
  */
 export const findProblem = (text: string) => {
-  const lines = toPlain(text.replaceAll(ERROR_TAG, ""))
+  const lines = toPlain(removeErrorTags(text))
     .split("\n")
     .map((line) => line.trim())
     .filter(

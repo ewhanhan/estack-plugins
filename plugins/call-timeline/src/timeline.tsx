@@ -1,16 +1,15 @@
-import { read, update } from "claude-code";
+import { read } from "claude-code";
 import type { On } from "claude-code";
 
 import { AppTimeline } from "./app-pane.tsx";
-import { stopOrphans } from "./calls.ts";
 import { findConversation, openConversation } from "./conversation.ts";
 import { explainCall } from "./explain.ts";
 import { findFlight } from "./flights.ts";
-import { goToEnd, goToToggled } from "./follow.ts";
+import { chooseFilter, toggleCall } from "./follow.ts";
 import type { Place } from "./follow.ts";
 import type { Layout } from "./layout.ts";
 import { PANE } from "./pane-keys.ts";
-import { calls, filter, flights, openedId } from "./state.ts";
+import { filter, flights, openedId, readCalls } from "./state.ts";
 import { FramedTimeline, Timeline } from "./terminal-pane.tsx";
 
 export type TimelineOptions = {
@@ -36,12 +35,7 @@ export const drawTimeline = (on: On, { layout, place }: TimelineOptions) => {
 
   on("ui.render", { component: "Pane", requestId: PANE }, async ($, e) => {
     const running = await read($, flights);
-    const recorded = await read($, calls);
-
-    const listed = stopOrphans(
-      recorded,
-      (id) => findFlight(running, id) !== null
-    );
+    const { all, shown } = await readCalls($);
 
     if (running.length > 0 && !isRedrawPlanned) {
       isRedrawPlanned = true;
@@ -52,7 +46,7 @@ export const drawTimeline = (on: On, { layout, place }: TimelineOptions) => {
     }
 
     const wantedId = await read($, openedId);
-    const opened = listed.find(({ id }) => id === wantedId);
+    const opened = shown.find(({ id }) => id === wantedId);
 
     const { bodyColumns, placement, scroll, view } = e.props;
 
@@ -77,28 +71,25 @@ export const drawTimeline = (on: On, { layout, place }: TimelineOptions) => {
 
     return (
       <Content
-        calls={listed}
+        all={all}
         columns={bodyColumns}
         expanded={expanded}
         filter={await read($, filter)}
         layout={layout}
         now={await $.clock.now()}
         onFilter={async (chosen) => {
-          await update($, filter, () => chosen);
-          await goToEnd($, place);
+          await chooseFilter($, place, chosen);
         }}
         onOpen={async (conversation) => {
           await openConversation($, conversation);
         }}
         onToggle={async ({ id }) => {
-          const nowOpen = await update($, openedId, (current) =>
-            current === id ? null : id
-          );
-
-          await goToToggled($, place, { id, isExpanded: nowOpen === id });
+          await toggleCall($, place, id);
         }}
         parts={$.ui.resolve(e)}
         rows={scroll.bodyRows}
+        shown={shown}
+        surface={e.surface}
       />
     );
   });

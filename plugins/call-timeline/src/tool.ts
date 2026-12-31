@@ -35,7 +35,12 @@ export type Tool = {
 /** A tool in terms of its own input and result, which `defineTool` has checked. */
 export type ToolSpec<Input, Result> = {
   readonly answered: (result: Result, input: Input) => readonly Block[];
-  /** Shows a call that has no result: it still runs, or it failed. */
+  /**
+   * Shows the result when only its text is known. Of the older calls of a subagent,
+   * Claude Code keeps no more than that. Without this, the text is output.
+   */
+  readonly answeredInText?: (text: string, input: Input) => readonly Block[];
+  /** Shows what the call was given, while it has no result to show with it. */
   readonly asked: (input: Input) => readonly Block[];
   readonly input: z.ZodType<Input>;
   readonly note: (result: Result) => string;
@@ -77,15 +82,22 @@ const structureSchema = z.union([
   z.record(z.string(), z.json()),
 ]);
 
+/** Claude Code puts tags around the error of a call that is a mistake. */
+export const removeErrorTags = (text: string) =>
+  text.replaceAll(/<\/?tool_use_error>/gu, "");
+
 const explainText = (text: string) => {
   try {
     const structure = structureSchema.parse(JSON.parse(text));
 
     return code(JSON.stringify(structure, null, 2), { language: "json" });
   } catch {
-    return output(text);
+    return output(text, { none: "The result has no text" });
   }
 };
+
+const explainAnswer = ({ isError, text }: Answer) =>
+  explainText(isError ? removeErrorTags(text) : text);
 
 /**
  * Any tool that has no entry of its own in `tools.ts`, such as those of MCP
@@ -101,7 +113,7 @@ const explainText = (text: string) => {
 export const anyTool: Tool = {
   explain: ({ answer, input }) => [
     ...code(JSON.stringify(input, null, 2), { language: "json" }),
-    ...(answer === null ? [] : explainText(answer.text)),
+    ...(answer === null ? [] : explainAnswer(answer)),
   ],
   readNote: () => "",
   readSubject: ({ input }) => {
@@ -134,6 +146,11 @@ export const anyTool: Tool = {
  * doesn't look like that is shown as `anyTool` shows it.
  */
 export const defineTool = <Input, Result>(spec: ToolSpec<Input, Result>) => {
+  const explainWithoutResult = (answer: Answer, input: Input) =>
+    answer.isError || spec.answeredInText === undefined
+      ? explainAnswer(answer)
+      : spec.answeredInText(answer.text, input);
+
   const readResult = ({ answer }: Use) =>
     answer === null || answer.isError
       ? undefined
@@ -151,7 +168,9 @@ export const defineTool = <Input, Result>(spec: ToolSpec<Input, Result>) => {
       return result === undefined
         ? [
             ...spec.asked(input),
-            ...(use.answer === null ? [] : explainText(use.answer.text)),
+            ...(use.answer === null
+              ? []
+              : explainWithoutResult(use.answer, input)),
           ]
         : spec.answered(result, input);
     },

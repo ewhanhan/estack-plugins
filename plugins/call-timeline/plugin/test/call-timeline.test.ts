@@ -1,4 +1,4 @@
-import type { On } from "claude-code";
+import type { On, SessionMessage } from "claude-code";
 import { describe, expect, test } from "claude-code/testing";
 import type { Engine } from "claude-code/testing";
 
@@ -24,7 +24,7 @@ import {
   startCall,
   succeed,
 } from "./world.ts";
-import type { Input, SavedCall } from "./world.ts";
+import type { Input, SavedCall, World } from "./world.ts";
 
 const PICTURE =
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
@@ -52,6 +52,9 @@ const AS_JPEG = succeed({
   },
   type: "image",
 });
+
+const PRINTED_TOO_MUCH =
+  "<persisted-output>\nOutput too large (39.1KB). Full output saved to: /results/b1.txt\n\nPreview (first 2KB):\nearlier\n...\n</persisted-output>";
 
 const FRAME = "subtle";
 
@@ -465,6 +468,33 @@ describe("an expanded call", () => {
     await finishCalls(world);
   });
 
+  test("shows the end of a large output, which its result doesn't have", async ($, on) => {
+    const world = createWorld(on);
+    world.files.set("/results/b1.txt", `${"earlier\n".repeat(5000)}newest`);
+    await startCall($, world, "test", TEST, {
+      sends: {
+        result: {
+          persistedOutputPath: "/results/b1.txt",
+          persistedOutputSize: 40_006,
+          stderr: "",
+          stdout: "earlier\n".repeat(3000),
+        },
+        text: PRINTED_TOO_MUCH,
+      },
+    });
+    const { pressCall, readTexts, resize } = await mountPane($);
+    await pressCall("test");
+    const texts = await readTexts();
+
+    expect(texts).toContain("… earlier output");
+    expect(texts.some((text) => text.endsWith("earlier\nnewest"))).toBe(true);
+
+    world.files.delete("/results/b1.txt");
+    await resize({ columns: 60 });
+
+    expect(await readTexts()).toContain(texts.at(-1));
+  });
+
   test("is drawn with a control character in its input", async ($, on) => {
     const world = createWorld(on);
     const [query, path] = ["a\u0007b", `${ROOT}/a\u0007b.png`];
@@ -553,6 +583,104 @@ describe("a call that this session can't look up", () => {
   });
 });
 
+type Emptied = {
+  readonly input: Input;
+  readonly result: SessionMessage["toolUses"][number]["result"];
+  readonly text: string;
+};
+
+const expandEmptied = async (
+  $: Engine,
+  world: World,
+  { input, result, text }: Emptied
+) => {
+  const { tool, ...rest } = input;
+  world.saved = [{ ...SAVED, tool }];
+  world.conversation = [
+    { result, text, tool, input: rest, tool_use_id: "saved" },
+  ];
+  const pane = await mountPane($);
+  await pane.pressCall("saved");
+
+  return pane;
+};
+
+describe("an older call behind an app, where its result is saved without the text", () => {
+  const LARGE = {
+    input: TEST,
+    result: {
+      persistedOutputPath: "/results/b1.txt",
+      persistedOutputSize: 40_006,
+      stderr: "",
+      stdout: "",
+    },
+    text: PRINTED_TOO_MUCH,
+  };
+
+  test("shows what a command printed", async ($, on) => {
+    const { readTexts } = await expandEmptied($, createWorld(on), {
+      input: TEST,
+      result: { stderr: "", stdout: "" },
+      text: "2 passed",
+    });
+
+    expect(await readTexts()).toContain("2 passed");
+    expect(await readTexts()).not.toContain("No output");
+  });
+
+  test("shows the end of a large output", async ($, on) => {
+    const world = createWorld(on);
+    world.files.set("/results/b1.txt", `${"earlier\n".repeat(5000)}newest`);
+    const { readTexts } = await expandEmptied($, world, LARGE);
+    const texts = await readTexts();
+
+    expect(texts.some((text) => text.endsWith("earlier\nnewest"))).toBe(true);
+    expect(texts).toContain("… earlier output");
+  });
+
+  test("shows the start of a large output whose file is gone", async ($, on) => {
+    const { readTexts } = await expandEmptied($, createWorld(on), LARGE);
+
+    expect(await readTexts()).toContain("earlier\n… The rest can't be read.");
+  });
+
+  test("shows the lines of a file", async ($, on) => {
+    const { find } = await expandEmptied($, createWorld(on), {
+      input: { file_path: TOTAL, tool: "Read" },
+      result: { file: { content: "", startLine: 7 }, type: "text" },
+      text: "7\tconst sum = 1;\n8\treturn sum;",
+    });
+
+    const code = await find({ type: "Code" });
+
+    expect(code?.props["source"]).toBe("const sum = 1;\nreturn sum;");
+    expect(code?.props["startLine"]).toBe(7);
+  });
+
+  test("draws a PNG file", async ($, on) => {
+    const world = createWorld(on);
+    world.files.set(SCREENSHOT, atob(PICTURE));
+
+    const { find } = await expandEmptied($, world, {
+      input: READ_SCREENSHOT,
+      result: {
+        file: {
+          base64: "",
+          dimensions: { originalHeight: 720, originalWidth: 1280 },
+          originalSize: atob(PICTURE).length,
+          type: "image/png",
+        },
+        type: "image",
+      },
+      text: "",
+    });
+
+    const image = await find({ type: "Image" });
+
+    expect(image?.props["source"]).toEqual({ png: PICTURE });
+  });
+});
+
 describe("the calls of subagents", () => {
   const FIX = "Fix the cart total";
   const CHECK = "Check the tests";
@@ -588,6 +716,18 @@ describe("the calls of subagents", () => {
       `↳ ${CHECK}`,
       "Claude",
     ]);
+  });
+
+  test("have nothing before their button in VS Code, which draws it as text then", async ($, on) => {
+    await startMixed($, on);
+    const vscode = await mountPane($, { surface: "vscode" });
+    const collapsed = await vscode.find({ key: "entry-a-1" });
+    await vscode.pressCall("b-2");
+    const expanded = await vscode.find({ key: "expanded-entry-b-2" });
+
+    expect(collapsed?.text).not.toContain(FIX);
+    expect(expanded?.text).not.toContain(CHECK);
+    expect(await vscode.readCallers()).toContain(`↳ ${CHECK}`);
   });
 
   test("keep the task after the subagent is gone", async ($, on) => {
@@ -907,6 +1047,27 @@ describe("the apps", () => {
     expect(await findPath("src/cart/total.ts")).toMatchObject({ wrap: "wrap" });
   });
 
+  test("give a tall picture a box of its own shape", async ($, on) => {
+    const world = createWorld(on);
+
+    const phone = succeed({
+      file: {
+        base64: PICTURE,
+        dimensions: { originalHeight: 2556, originalWidth: 1179 },
+        originalSize: 86_016,
+        type: "image/png",
+      },
+      type: "image",
+    });
+
+    await startCall($, world, "read", READ_SCREENSHOT, { sends: phone });
+    const { find, pressCall } = await mountPane($, { surface: "desktop" });
+    await pressCall("read");
+    const image = await find({ type: "Image" });
+
+    expect(image?.props).toMatchObject({ columns: 22, rows: 20 });
+  });
+
   test("write a folder that a call is about as it is", async ($, on) => {
     const world = createWorld(on);
     await startCall(
@@ -1049,6 +1210,38 @@ describe("the apps", () => {
     ];
 
     expect(labels).toEqual([lines, lines, lines]);
+  });
+
+  test("draw what a command printed as code that fills the card, to copy it", async ($, on) => {
+    const world = createWorld(on);
+    const shown = "diff --git a/a.ts b/a.ts\n@@ -1 +1 @@\n-one\n+two";
+    await startCall($, world, "test", TEST, { sends: TEST_FAILED });
+    await startCall(
+      $,
+      world,
+      "diff",
+      { command: "git diff", tool: "Bash" },
+      {
+        sends: succeed({ interrupted: false, stderr: "", stdout: shown }),
+      }
+    );
+    const { listCode, pressCall } = await mountPane($, { surface: "desktop" });
+    await pressCall("test");
+
+    expect(await listCode()).toEqual([
+      { language: "bash", source: expect.stringMatching(/^npm test {50,}$/u) },
+      {
+        language: "log",
+        source: expect.stringMatching(/received 110 {30,}$/u),
+      },
+    ]);
+
+    await pressCall("diff");
+
+    expect(await listCode()).toEqual([
+      { language: "bash", source: expect.stringMatching(/^git diff +$/u) },
+      { language: "diff", source: shown },
+    ]);
   });
 
   test("lead from an expanded call to its subagent", async ($, on) => {

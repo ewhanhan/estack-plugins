@@ -40,6 +40,15 @@ describe(output, () => {
   it("says when there is none", () => {
     expect(output("\n")).toStrictEqual([{ kind: "note", text: "No output" }]);
   });
+
+  it("counts no earlier lines when it is only the end of a file", () => {
+    const text = writeLines(300).join("\n");
+
+    expect(output(text, { isWhole: false })[0]).toStrictEqual({
+      kind: "note",
+      text: "… earlier output",
+    });
+  });
 });
 
 describe(prose, () => {

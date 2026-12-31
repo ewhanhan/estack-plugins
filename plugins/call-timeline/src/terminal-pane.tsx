@@ -33,7 +33,7 @@ const COLLAPSED_CALLS: Readonly<
  * above the calls, which scroll.
  */
 export const Timeline = ({
-  calls,
+  all,
   columns,
   expanded,
   filter,
@@ -44,10 +44,9 @@ export const Timeline = ({
   onToggle,
   parts,
   rows,
+  shown,
 }: TimelineProps) => {
   const { Box, Text } = parts;
-  const { none, test } = FILTERS[filter];
-  const shown = calls.filter(test);
   const textColumns = Math.max(1, columns - SCROLLBAR_COLUMNS - EDGE_COLUMNS);
   const grid = measureGrid(shown, textColumns, now);
   const hasSubagents = shown.some(({ agent }) => agent !== null);
@@ -63,7 +62,7 @@ export const Timeline = ({
     <Box flexDirection="column" width={columns}>
       <Box paddingLeft={INDENT_COLUMNS}>
         <Header
-          calls={calls}
+          calls={all}
           filter={filter}
           now={now}
           onFilter={onFilter}
@@ -81,7 +80,7 @@ export const Timeline = ({
       >
         {shown.length === 0 ? (
           <Box paddingLeft={INDENT_COLUMNS}>
-            <Text dimColor>{none}</Text>
+            <Text dimColor>{FILTERS[filter].none}</Text>
           </Box>
         ) : (
           <CallList
@@ -100,6 +99,7 @@ export const Timeline = ({
             )}
             expanded={expanded}
             gap={0}
+            hasCallersApart={false}
             onOpen={onOpen}
             onToggle={onToggle}
             parts={parts}

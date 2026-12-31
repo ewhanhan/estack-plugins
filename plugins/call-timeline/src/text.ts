@@ -54,6 +54,10 @@ export const keepTogether = (words: string) => words.replaceAll(" ", "\u00A0");
 export const toLines = (text: string) =>
   text === "" ? [] : text.replace(/\n$/u, "").split("\n");
 
+/** Writes a number so that it can be read, as in `1,284` and `1.5`. */
+export const writeNumber = (amount: number) =>
+  amount.toLocaleString("en-US", { maximumFractionDigits: 1 });
+
 /** Counts things in words, as in `1 line` and `2 lines`. */
 export const count = (amount: number, noun: string) =>
-  `${amount.toLocaleString("en-US")} ${noun}${amount === 1 ? "" : "s"}`;
+  `${writeNumber(amount)} ${noun}${amount === 1 ? "" : "s"}`;

@@ -1,6 +1,7 @@
 import type { EngineInterface, ToolCallResult } from "claude-code";
 
 import type { Call } from "../plugin/types/index.d.ts";
+import { restoreAnswer } from "./saved-answer.ts";
 import type { Answer, Use } from "./tool.ts";
 
 const MAX_USES = 10;
@@ -39,11 +40,7 @@ export type Found =
   | { readonly kind: "gone" }
   | { readonly kind: "unreadable" };
 
-/**
- * Finds the input and the result of a call. One without a result yet isn't remembered,
- * so that the next look finds the result.
- */
-export const findUse = async ($: EngineInterface, { agent, id }: Call) => {
+const findAsSaved = async ($: EngineInterface, { agent, id }: Call) => {
   const known = recent.get(id);
 
   if (known !== undefined) {
@@ -67,15 +64,25 @@ export const findUse = async ($: EngineInterface, { agent, id }: Call) => {
   }
 
   const { input, isError = false, result, text } = saved;
+  const answer = text === undefined ? null : { isError, result, text };
 
-  const use: Use = {
-    answer: text === undefined ? null : { isError, result, text },
-    input,
-  };
+  return { kind: "found", use: { answer, input } } satisfies Found;
+};
 
-  if (use.answer !== null) {
-    rememberUse(id, use);
+/**
+ * Finds the input and the result of a call, and puts back what is missing from the
+ * result. One without a result yet isn't remembered, so that the next look finds it.
+ */
+export const findUse = async ($: EngineInterface, call: Call) => {
+  const found = await findAsSaved($, call);
+
+  if (found.kind !== "found" || found.use.answer === null) {
+    return found;
   }
+
+  const answer = await restoreAnswer($, call.tool, found.use.answer);
+  const use = { ...found.use, answer };
+  rememberUse(call.id, use);
 
   return { kind: "found", use } satisfies Found;
 };

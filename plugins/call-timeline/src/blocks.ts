@@ -90,18 +90,27 @@ export const code = (
   ] satisfies readonly Block[];
 };
 
-/**
- * What a command printed, or `none` when that is nothing. The end matters most, so the
- * start is cut off.
- */
-export const output = (text: string, none = "No output") => {
+type OutputOptions = {
+  /** Whether the text is all of it. Else it is the end, and nobody counted the rest. */
+  readonly isWhole?: boolean;
+  /** What to say when there is none. */
+  readonly none?: string;
+};
+
+/** What a command printed. The end matters most, so the start is cut off. */
+export const output = (
+  text: string,
+  { isWhole = true, none = "No output" }: OutputOptions = {}
+) => {
   const lines = toLines(toPlain(text).trim());
   const shown = takeFitting(lines.toReversed(), MAX_LINE_LENGTH).toReversed();
 
   return shown.length === 0
     ? [note(none)]
     : ([
-        ...noteHidden(lines.length - shown.length, "earlier line"),
+        ...(isWhole
+          ? noteHidden(lines.length - shown.length, "earlier line")
+          : [note("… earlier output")]),
         { kind: "output", text: shown.join("\n") },
       ] satisfies readonly Block[]);
 };

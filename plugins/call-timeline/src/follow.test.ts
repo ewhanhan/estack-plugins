@@ -1,14 +1,15 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import type { Call, Phase } from "../plugin/types/index.d.ts";
-import { followNewest, goToToggled } from "./follow.ts";
+import { chooseFilter, followNewest, toggleCall } from "./follow.ts";
 import { openTimeline } from "./opening.ts";
 import { createPane } from "./stand-in-pane.ts";
 
 const DONE: Phase = { kind: "done", ms: 5, note: "", problem: "" };
+const RUNNING: Phase = { kind: "running", ms: null, since: 0 };
 const FAILED: Phase = { kind: "failed", ms: 5, note: "exit 1", problem: "No." };
 
-const createCall = (id: string, phase = DONE) =>
+const createCall = (id: string, phase: Phase = DONE) =>
   ({
     id,
     phase,
@@ -57,14 +58,32 @@ describe(followNewest, () => {
   });
 
   it("goes along with the newest of the calls that the filter shows", async () => {
-    const { addCalls, chooseFilter, readMore, runTimeline } =
-      await openPane(FOUR);
+    const pane = await openPane(FOUR);
+    await pane.chooseFilter("failed");
+    await pane.runTimeline();
+    await pane.addCalls(FIFTH);
 
-    await chooseFilter("failed");
-    await runTimeline();
-    await addCalls(FIFTH);
+    await expect(pane.readMore()).resolves.toStrictEqual({
+      above: 3,
+      below: 0,
+    });
+  });
 
-    await expect(readMore()).resolves.toStrictEqual({ above: 3, below: 0 });
+  it("goes along with the newest that still runs, also when a newer one was cut off", async () => {
+    const pane = await openPane([]);
+    await pane.addRunningCall(createCall("first", RUNNING));
+    await pane.addRunningCall(createCall("second", RUNNING));
+    await pane.addRunningCall(createCall("third", RUNNING));
+    await pane.addCalls(createCall("cut off", RUNNING));
+    await pane.chooseFilter("active");
+    await pane.runTimeline();
+    await pane.addRunningCall(createCall("fifth", RUNNING));
+
+    await expect(pane.readFocusedId()).resolves.toBe("third");
+    await expect(pane.readMore()).resolves.toStrictEqual({
+      above: 3,
+      below: 0,
+    });
   });
 
   it("stays where the person scrolled to", async () => {
@@ -107,7 +126,27 @@ describe(followNewest, () => {
   });
 });
 
-describe(goToToggled, () => {
+describe(chooseFilter, () => {
+  it("goes to the newest call it shows, and along with new ones", async () => {
+    const pane = await openPane([...FOUR, FIFTH]);
+    await pane.scrollBy(-4);
+    await pane.chooseFilter("failed");
+
+    await expect(pane.readMore()).resolves.toStrictEqual({
+      above: 3,
+      below: 0,
+    });
+
+    await pane.addCalls(createCall("sixth", FAILED));
+
+    await expect(pane.readMore()).resolves.toStrictEqual({
+      above: 6,
+      below: 0,
+    });
+  });
+});
+
+describe(toggleCall, () => {
   it("shows an expanded call from its first line, with the focus on it", async () => {
     const { pressArrow, readFocusedId, readMore, toggle } =
       await openPane(FOUR);

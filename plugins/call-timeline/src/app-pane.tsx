@@ -16,7 +16,7 @@ import type { TimelineProps } from "./pane-list.tsx";
  * call fills the line it is on, and `measureAppGrid` says what lines up.
  */
 export const AppTimeline = ({
-  calls,
+  all,
   columns,
   expanded,
   filter,
@@ -26,16 +26,16 @@ export const AppTimeline = ({
   onOpen,
   onToggle,
   parts,
+  shown,
+  surface,
 }: Omit<TimelineProps, "rows">) => {
   const { Box, Text } = parts;
-  const { none, test } = FILTERS[filter];
-  const shown = calls.filter(test);
   const grid = measureAppGrid(shown, columns, now);
 
   return (
     <Box flexDirection="column" rowGap={1} width="100%">
       <Header
-        calls={calls}
+        calls={all}
         filter={filter}
         now={now}
         onFilter={onFilter}
@@ -43,7 +43,7 @@ export const AppTimeline = ({
         wrap="wrap"
       />
       {shown.length === 0 ? (
-        <Text dimColor>{none}</Text>
+        <Text dimColor>{FILTERS[filter].none}</Text>
       ) : (
         <CallList
           callerIndent={APP_INDENT}
@@ -65,10 +65,12 @@ export const AppTimeline = ({
               layout={layout}
               now={now}
               parts={parts}
+              surface={surface}
             />
           )}
           expanded={expanded}
           gap={APP_LAYOUTS[layout].gap}
+          hasCallersApart={surface === "vscode"}
           onOpen={onOpen}
           onToggle={onToggle}
           parts={parts}

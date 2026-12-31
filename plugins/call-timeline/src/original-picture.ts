@@ -5,14 +5,20 @@ import type { Use } from "./tool.ts";
 import { imageSchema, MAX_PNG_BYTES } from "./tools.ts";
 import { rememberUse } from "./uses.ts";
 
-const convertedSchema = z.object({
+const pictureSchema = imageSchema.extend({
+  originalSize: z.number().max(MAX_PNG_BYTES),
+});
+
+const withoutOriginalSchema = z.object({
   answer: z.object({
     isError: z.literal(false),
     result: z.object({
-      file: imageSchema.extend({
-        originalSize: z.number().max(MAX_PNG_BYTES),
-        type: z.enum(["image/gif", "image/jpeg", "image/webp"]),
-      }),
+      file: z.union([
+        pictureSchema.extend({ base64: z.literal("") }),
+        pictureSchema.extend({
+          type: z.enum(["image/gif", "image/jpeg", "image/webp"]),
+        }),
+      ]),
       type: z.literal("image"),
     }),
     text: z.string(),
@@ -41,8 +47,9 @@ const readIfUnchanged = async (
 };
 
 /**
- * Puts the original of a PNG file in the place of the copy that Claude Code made of it.
- * Claude gets a large picture as a smaller JPEG, and a terminal draws only PNG.
+ * Puts the original of a PNG file in the place of what Claude Code has of it. That is a
+ * smaller JPEG when the picture is large, and a terminal draws only PNG. Behind an app
+ * it is nothing at all, once the call isn't one of the newest.
  *
  * The file can be another picture by now. So it has to have the size that it had when
  * Claude read it, or the copy stays. The original is remembered with the call, because
@@ -53,13 +60,13 @@ export const restorePicture = async (
   id: string,
   use: Use
 ) => {
-  const { data: converted } = convertedSchema.safeParse(use);
+  const { data: found } = withoutOriginalSchema.safeParse(use);
 
-  if (converted === undefined) {
+  if (found === undefined) {
     return use;
   }
 
-  const { answer, input } = converted;
+  const { answer, input } = found;
   const { file } = answer.result;
 
   const base64 = await readIfUnchanged($, input.file_path, file.originalSize);

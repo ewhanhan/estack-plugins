@@ -1,9 +1,8 @@
 import type { EngineInterface } from "claude-code";
 
+import { readFileEnd } from "./file-end.ts";
 import { startCommand } from "./flights.ts";
 import { changeFlights } from "./state.ts";
-
-const TAIL_BYTES = 16_384;
 
 const SHELLS: ReadonlySet<string> = new Set(["Bash", "Monitor", "PowerShell"]);
 
@@ -35,7 +34,7 @@ const listOutputs = async ($: EngineInterface) => {
 
       return entries
         .filter(({ kind, name }) => kind === "file" && name.endsWith(".output"))
-        .map(({ name, size }) => ({ path: `${folder}/${name}`, size }));
+        .map(({ name }) => `${folder}/${name}`);
     })
   );
 
@@ -44,8 +43,7 @@ const listOutputs = async ($: EngineInterface) => {
 
 /** Prepares to find the output of a command. Wait for it before the command starts. */
 export const watchCommand = async ($: EngineInterface, id: string) => {
-  const outputs = await listOutputs($);
-  const files = outputs.map(({ path }) => path);
+  const files = await listOutputs($);
 
   await changeFlights($, (all) => startCommand(all, id, files));
 };
@@ -72,13 +70,10 @@ export const readLiveOutput = async (
   const outputs = await listOutputs($);
 
   const [file, ...others] = outputs.filter(
-    ({ path }) => !earlierFiles.includes(path)
+    (path) => !earlierFiles.includes(path)
   );
 
   return file === undefined || others.length > 0
     ? null
-    : await $.fs.read(file.path, {
-        length: TAIL_BYTES,
-        offset: Math.max(0, file.size - TAIL_BYTES),
-      });
+    : await readFileEnd($, file);
 };

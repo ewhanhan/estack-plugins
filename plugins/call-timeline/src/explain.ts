@@ -40,7 +40,10 @@ const explainUse = async (
 
   return live === null
     ? [...blocks, note("The output appears when the command finishes.")]
-    : [...blocks, ...output(live, "No output yet")];
+    : [
+        ...blocks,
+        ...output(live.text, { isWhole: live.isWhole, none: "No output yet" }),
+      ];
 };
 
 /**

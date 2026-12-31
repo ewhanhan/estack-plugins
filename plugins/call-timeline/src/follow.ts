@@ -1,9 +1,9 @@
-import { read } from "claude-code";
+import { read, update } from "claude-code";
 import type { EngineInterface, On } from "claude-code";
 
-import { FILTERS } from "./calls.ts";
+import type { Filter } from "../plugin/types/index.d.ts";
 import { callKey, entryKey, PANE } from "./pane-keys.ts";
-import { calls, filter, openedId } from "./state.ts";
+import { filter, openedId, readCalls } from "./state.ts";
 
 const MOVES_INSTEAD_OF_SCROLLS: ReadonlyMap<string, string> = new Map([
   ["pane:scrollDown", "abovePrompt:next"],
@@ -26,9 +26,8 @@ const scrollToEnd = async ($: EngineInterface) => {
 };
 
 const findNewest = async ($: EngineInterface) => {
-  const { test } = FILTERS[await read($, filter)];
-  const recorded = await read($, calls);
-  const id = recorded.findLast(test)?.id ?? null;
+  const { shown } = await readCalls($);
+  const id = shown.at(-1)?.id ?? null;
 
   return { id, isExpanded: id === (await read($, openedId)) };
 };
@@ -45,21 +44,37 @@ export const goToEnd = async ($: EngineInterface, place: Place) => {
   await scrollToEnd($);
 };
 
+/** Shows other calls, from the newest of them on. */
+export const chooseFilter = async (
+  $: EngineInterface,
+  place: Place,
+  chosen: Filter
+) => {
+  await update($, filter, () => chosen);
+  await goToEnd($, place);
+};
+
 /**
- * Goes to a call that was just expanded or collapsed, and puts the focus on it again.
- * Claude Code keeps the focus at its place in the list, and that changes when an
+ * Expands a call, or collapses it. Then it goes to that call, and puts the focus on it
+ * again. Claude Code keeps the focus at its place in the list, and that changes when an
  * expanded call above it collapses.
  */
-export const goToToggled = async (
+export const toggleCall = async (
   $: EngineInterface,
-  { isAtEnd }: Place,
-  { id, isExpanded }: { readonly id: string; readonly isExpanded: boolean }
+  place: Place,
+  id: string
 ) => {
+  const nowOpen = await update($, openedId, (current) =>
+    current === id ? null : id
+  );
+
+  const isExpanded = nowOpen === id;
+
   if (isExpanded) {
     await hasMoved(
       $.ui.scroll({ in: PANE, to: { key: entryKey(id, isExpanded) } })
     );
-  } else if (isAtEnd) {
+  } else if (place.isAtEnd) {
     await scrollToEnd($);
   }
 

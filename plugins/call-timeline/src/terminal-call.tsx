@@ -16,6 +16,7 @@ type Parts = Pick<Elements["terminal"], "Box" | "Button" | "Text">;
 const FOCUS_COLUMNS = 1;
 const BORDER_COLUMNS = 1;
 const PADDING_COLUMNS = 1;
+const CELL_PIXELS = { height: 16, width: 8 };
 
 /** How far the text of a call is from the left edge of the list. */
 export const INDENT_COLUMNS = FOCUS_COLUMNS + BORDER_COLUMNS + PADDING_COLUMNS;
@@ -180,7 +181,12 @@ export const ExpandedCall = ({
           width={grid.textColumns + 2 * PADDING_COLUMNS}
         >
           {blocks.map((block) => (
-            <Detail block={block} columns={grid.textColumns} parts={parts} />
+            <Detail
+              block={block}
+              cellPixels={CELL_PIXELS}
+              columns={grid.textColumns}
+              parts={parts}
+            />
           ))}
           {otherConversation === null ? null : (
             <Box marginLeft={-FOCUS_COLUMNS}>
