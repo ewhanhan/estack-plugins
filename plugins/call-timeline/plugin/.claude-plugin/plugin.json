@@ -7,8 +7,8 @@
     "name": "ewhanhan",
     "url": "https://github.com/ewhanhan"
   },
-  "homepage": "https://github.com/ewhanhan/claude-plugins-estack/tree/main/plugins/call-timeline#readme",
-  "repository": "https://github.com/ewhanhan/claude-plugins-estack",
+  "homepage": "https://github.com/ewhanhan/estack-plugins/tree/main/plugins/call-timeline#readme",
+  "repository": "https://github.com/ewhanhan/estack-plugins",
   "license": "MIT",
   "engines": {
     "claude-code": ">=2.1.358"

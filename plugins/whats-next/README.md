@@ -3,8 +3,8 @@
 A mod for [Claude Code](https://code.claude.com/docs/en/overview) that suggests what to ask next. After each answer, up to three suggestions appear above the prompt box.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ewhanhan/claude-plugins-estack/main/plugins/whats-next/.github/images/suggestions-dark.png">
-  <img alt="Claude answers that a dark mode switch isn't finished. Above the prompt box are three cards: Finish dark mode, Add the dark styles, and Remember the choice. Pressing 1 puts the full prompt of the first card in the prompt box." src="https://raw.githubusercontent.com/ewhanhan/claude-plugins-estack/main/plugins/whats-next/.github/images/suggestions-light.png">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ewhanhan/estack-plugins/main/plugins/whats-next/.github/images/suggestions-dark.png">
+  <img alt="Claude answers that a dark mode switch isn't finished. Above the prompt box are three cards: Finish dark mode, Add the dark styles, and Remember the choice. Pressing 1 puts the full prompt of the first card in the prompt box." src="https://raw.githubusercontent.com/ewhanhan/estack-plugins/main/plugins/whats-next/.github/images/suggestions-light.png">
 </picture>
 
 ## Install
@@ -12,12 +12,12 @@ A mod for [Claude Code](https://code.claude.com/docs/en/overview) that suggests 
 You need Claude Code 2.1.358 or newer. Run this command, then start a new session:
 
 ```bash
-claude plugin install whats-next --marketplace ewhanhan/claude-plugins-estack
+claude plugin install whats-next --marketplace ewhanhan/estack-plugins
 ```
 
 During the installation, Claude Code warns that a hook may approve or rewrite every tool call. It says so because it can't check the mod's code. The mod has no hooks on tool calls.
 
-To update the mod, run `claude plugin update whats-next@ewhanhan-plugins`. To remove it, run the same command with `uninstall` instead of `update`.
+To update the mod, run `claude plugin update whats-next@estack-plugins`. To remove it, run the same command with `uninstall` instead of `update`.
 
 ## Use
 
@@ -56,7 +56,7 @@ If you never see any, start Claude Code with `claude --debug-file whats-next.log
 
 ## Contribute
 
-See [CONTRIBUTING.md](https://github.com/ewhanhan/claude-plugins-estack/blob/main/plugins/whats-next/CONTRIBUTING.md).
+See [CONTRIBUTING.md](https://github.com/ewhanhan/estack-plugins/blob/main/plugins/whats-next/CONTRIBUTING.md).
 
 ## License
 

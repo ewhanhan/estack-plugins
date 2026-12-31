@@ -1,5 +1,5 @@
 {
-  "name": "claude-plugins-estack",
+  "name": "estack-plugins",
   "private": true,
   "description": "Mods for Claude Code.",
   "license": "MIT",

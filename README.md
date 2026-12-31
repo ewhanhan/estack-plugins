@@ -1,6 +1,6 @@
-# Claude plugins
+# estack plugins
 
-Mods for [Claude Code](https://code.claude.com/docs/en/overview). You can install each one alone.
+Mods for [Claude Code](https://code.claude.com/docs/en/overview). You can install each one alone. For my skills, see [estack](https://github.com/ewhanhan/estack).
 
 | Mod | What it does |
 | --- | --- |
@@ -13,9 +13,9 @@ Mods for [Claude Code](https://code.claude.com/docs/en/overview). You can instal
 You need Claude Code 2.1.358 or newer. Run the command of the mod that you want, then start a new session:
 
 ```bash
-claude plugin install whats-next --marketplace ewhanhan/claude-plugins-estack
-claude plugin install code-card --marketplace ewhanhan/claude-plugins-estack
-claude plugin install call-timeline --marketplace ewhanhan/claude-plugins-estack
+claude plugin install whats-next --marketplace ewhanhan/estack-plugins
+claude plugin install code-card --marketplace ewhanhan/estack-plugins
+claude plugin install call-timeline --marketplace ewhanhan/estack-plugins
 ```
 
 The page of each mod says how to use it, what it costs, and what it does with your data.

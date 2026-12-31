@@ -1,5 +1,5 @@
 {
-  "name": "ewhanhan-plugins",
+  "name": "estack-plugins",
   "owner": {
     "name": "ewhanhan",
     "url": "https://github.com/ewhanhan"
@@ -10,10 +10,10 @@
       "name": "whats-next",
       "displayName": "What's next",
       "description": "Suggests what to ask next, as buttons above the prompt box.",
-      "homepage": "https://github.com/ewhanhan/claude-plugins-estack/tree/main/plugins/whats-next#readme",
+      "homepage": "https://github.com/ewhanhan/estack-plugins/tree/main/plugins/whats-next#readme",
       "source": {
         "source": "url",
-        "url": "https://github.com/ewhanhan/claude-plugins-estack.git",
+        "url": "https://github.com/ewhanhan/estack-plugins.git",
         "ref": "release/whats-next"
       }
     },
@@ -21,10 +21,10 @@
       "name": "code-card",
       "displayName": "Code card",
       "description": "Puts a copy button on each code block, and on each command in it.",
-      "homepage": "https://github.com/ewhanhan/claude-plugins-estack/tree/main/plugins/code-card#readme",
+      "homepage": "https://github.com/ewhanhan/estack-plugins/tree/main/plugins/code-card#readme",
       "source": {
         "source": "url",
-        "url": "https://github.com/ewhanhan/claude-plugins-estack.git",
+        "url": "https://github.com/ewhanhan/estack-plugins.git",
         "ref": "release/code-card"
       }
     },
@@ -32,10 +32,10 @@
       "name": "call-timeline",
       "displayName": "Call timeline",
       "description": "A live pane of Claude's tool calls: what failed, what is slow, and what is running.",
-      "homepage": "https://github.com/ewhanhan/claude-plugins-estack/tree/main/plugins/call-timeline#readme",
+      "homepage": "https://github.com/ewhanhan/estack-plugins/tree/main/plugins/call-timeline#readme",
       "source": {
         "source": "url",
-        "url": "https://github.com/ewhanhan/claude-plugins-estack.git",
+        "url": "https://github.com/ewhanhan/estack-plugins.git",
         "ref": "release/call-timeline"
       }
     }
