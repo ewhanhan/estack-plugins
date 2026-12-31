@@ -1,6 +1,7 @@
 import path from "node:path";
 
-import type { Call as AnyCall } from "./api.ts";
+import type { Call as AnyCall } from "@estack/mod-testing";
+
 import { FILES } from "./project.ts";
 
 /** What the person writes, so that Claude makes the calls of the next turn. */

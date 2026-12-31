@@ -3,13 +3,13 @@ import { readdir } from "node:fs/promises";
 import { createServer } from "node:net";
 import path from "node:path";
 
+import { createSession } from "@estack/mod-testing";
 import { expect } from "@playwright/test";
 
 import { test } from "../fixtures/session.fixture.ts";
 import { hasFinished } from "../helpers/session/answers.ts";
 import { NEXT_TURN } from "../helpers/session/calls.ts";
 import { CALLS } from "../helpers/session/scenario.ts";
-import { createSession } from "../helpers/session/session.ts";
 import { MOD } from "../mod.ts";
 
 test("a turn isn't finished when Claude Code asks for something else", async ({

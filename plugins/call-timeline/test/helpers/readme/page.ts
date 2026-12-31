@@ -1,4 +1,4 @@
-import type { Cell } from "@microsoft/tui-test";
+import type { Cell } from "@estack/mod-testing";
 
 const CELL = { height: 18, width: 8.4 };
 const MARGIN = 12;

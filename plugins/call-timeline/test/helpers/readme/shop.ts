@@ -1,7 +1,6 @@
 import path from "node:path";
 
-import type { Answer, Request } from "../session/api.ts";
-import type { Scenario } from "../session/session.ts";
+import type { Answer, Request, Scenario } from "@estack/mod-testing";
 
 const CART = "src/cart/total.js";
 const CART_TEST = "test/total.test.js";

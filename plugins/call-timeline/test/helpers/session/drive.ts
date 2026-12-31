@@ -1,6 +1,7 @@
+import { drive } from "@estack/mod-testing";
+
 import { MOD } from "../../mod.ts";
 import { createTimeline } from "../../pages/terminal.page.ts";
-import { drive } from "./driver.ts";
 import { CALLS } from "./scenario.ts";
 
 await drive({

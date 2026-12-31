@@ -1,12 +1,11 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 
+import { createHome, startClaude } from "@estack/mod-testing";
 import type { Browser } from "@playwright/test";
 import { z } from "zod";
 
 import type { View } from "../../../plugin/test/views.ts";
-import { startClaude } from "../session/terminal.ts";
-import { createHome } from "./home.ts";
 import { checkRoom } from "./room.ts";
 import type { Draw } from "./room.ts";
 

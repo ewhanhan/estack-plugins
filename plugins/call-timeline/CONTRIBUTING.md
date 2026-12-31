@@ -64,7 +64,8 @@ Files named `terminal-` draw only in a terminal, those named `app-` only in the 
 | `test/e2e/` | Lets Claude Code make real calls, and checks what the pane then shows |
 | `test/fixtures/` | Starts the session that a test needs, and ends it |
 | `test/pages/` | Does what a person does with the timeline, in a terminal and in an app |
-| `test/helpers/` | Runs the apps, prepares the sessions, and makes the drawings and the pictures of the README |
+| `test/mod.ts` | Says what the drivers of `packages/mod-testing` have to know about the timeline, such as where it is on the screen |
+| `test/helpers/` | Holds the calls and the project of the sessions, runs the apps for the pictures, and makes the drawings and the pictures of the README |
 | `test/reporters/` | Shows all the pictures on one page |
 
 A test of a file in `src/` is beside that file. `claude plugin test` finds only the tests in `plugin/`, so those of the whole mod are there. The name of a test ends with `.test.ts`, and that of a step that other tests need first with `.setup.ts`. The linter refuses `.spec.ts`, and a folder with the name `tests`.
@@ -226,14 +227,14 @@ Each step leaves the screen as a text and as a picture in `test/out/drive/last`.
 You can also write down the calls of a session with the real Claude, for example of a tool that the tests don't have:
 
 ```bash
-CALLS_FILE="$PWD/test/out/calls.json" claude --plugin-dir plugin --plugin-dir test/helpers/session/recorder
+CALLS_FILE="$PWD/test/out/calls.json" claude --plugin-dir plugin --plugin-dir ../../packages/mod-testing/recorder
 ```
 
 ### Add a call or an app
 
 To check another call, add it to `test/helpers/session/calls.ts`, and the files it needs to `test/helpers/session/project.ts`. To let a connected server answer something else, change `TOOLS` in `test/helpers/session/scenario.ts`. Then approve the texts.
 
-The messages between an app and Claude Code aren't documented. If an update changes them, correct `test/helpers/session/app.ts`. It stops with the error that Claude Code answered, and `claude-1-messages.log` has the message before it.
+The messages between an app and Claude Code aren't documented. If an update changes them, correct `packages/mod-testing/src/app.ts`. It stops with the error that Claude Code answered, and `claude-1-messages.log` has the message before it.
 
 ### What to try by hand
 

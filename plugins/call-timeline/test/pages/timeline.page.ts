@@ -1,7 +1,9 @@
+import { findPart, listParts, readWhenStill } from "@estack/mod-testing";
+import type { App, AppView, Surface } from "@estack/mod-testing";
+
 import { VIEWS } from "../../plugin/test/views.ts";
 import type { View } from "../../plugin/test/views.ts";
 import { callKey, entryKey } from "../../src/pane-keys.ts";
-import type { App, AppView, Surface } from "../helpers/session/app.ts";
 import { nameCall, NEXT_TURN } from "../helpers/session/calls.ts";
 import type { Call } from "../helpers/session/calls.ts";
 import type { CallDrawing } from "../helpers/session/drawings.ts";
@@ -11,8 +13,6 @@ import {
   outline,
   readLine,
 } from "../helpers/session/outline.ts";
-import { findPart, listParts } from "../helpers/session/parts.ts";
-import { readWhenStill } from "../helpers/session/wait.ts";
 import { waitUntil } from "../helpers/wait-until.ts";
 
 const COLLAPSED = callKey("", false);

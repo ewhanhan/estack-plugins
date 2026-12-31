@@ -1,7 +1,7 @@
+import { hideSession, listParts } from "@estack/mod-testing";
+import type { Part } from "@estack/mod-testing";
+
 import { CONVERSATION } from "../../../src/pane-keys.ts";
-import { listParts } from "./parts.ts";
-import type { Part } from "./parts.ts";
-import { hideSession } from "./session.ts";
 
 const SHOWN_LINES = 8;
 const MOST_NATURAL_SPACES = 20;

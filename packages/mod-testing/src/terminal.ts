@@ -4,8 +4,8 @@ import path from "node:path";
 import { TuiTest } from "@microsoft/tui-test";
 import { expect } from "@playwright/test";
 
-import type { Home } from "../apps/home.ts";
 import type { Mode, View } from "./drawing.ts";
+import type { Home } from "./home.ts";
 import type { Screen } from "./mod.ts";
 import type { Session } from "./session.ts";
 import { PATIENCE } from "./wait.ts";

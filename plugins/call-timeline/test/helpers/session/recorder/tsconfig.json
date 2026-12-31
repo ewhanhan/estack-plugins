@@ -1,8 +1,0 @@
-{
-  "extends": "../../../../../../tooling/tsconfig/mod.json",
-  "include": [
-    "hooks",
-    "../../../../plugin/types",
-    "../../../../plugin/.claude-plugin/types"
-  ]
-}

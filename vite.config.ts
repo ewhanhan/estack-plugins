@@ -7,6 +7,7 @@ import vitest from "ultracite/oxlint/vitest";
 import { defineConfig } from "vite-plus";
 
 const generated = [
+  "packages/mod-testing/types/**",
   "plugins/*/plugin/hooks/*.js",
   "plugins/*/plugin/.claude-plugin/types/**",
   "plugins/call-timeline/test/*/__snapshots__/**",

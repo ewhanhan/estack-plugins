@@ -1,12 +1,12 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 
+import { findPart, partSchema } from "@estack/mod-testing";
 import type { RenderElement, RenderNode } from "claude-code";
 
 import type { View } from "../../../plugin/test/views.ts";
 import { entryKey } from "../../../src/pane-keys.ts";
 import { hasDetails } from "./outline.ts";
-import { findPart, partSchema } from "./parts.ts";
 
 const FOLDER = path.join(import.meta.dirname, "../../out/e2e/drawings");
 

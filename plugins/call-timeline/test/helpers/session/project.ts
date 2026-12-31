@@ -1,12 +1,13 @@
 import { Buffer } from "node:buffer";
 
+import type { Scenario } from "@estack/mod-testing";
+
 import {
   JPEG,
   PANORAMA,
   PHONE_SCREENSHOT,
   PICTURE,
 } from "../../../plugin/test/pictures.ts";
-import type { Scenario } from "./session.ts";
 
 const LONG_FILE_LINES = 1400;
 const LARGE_BYTES = 120_000;

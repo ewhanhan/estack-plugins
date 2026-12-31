@@ -1,6 +1,13 @@
 import type { UserConfig } from "vite-plus";
 
-type Tasks = NonNullable<UserConfig["run"]>["tasks"];
+type Tasks = NonNullable<NonNullable<UserConfig["run"]>["tasks"]>;
+
+/** Downloads the types of the mod API, for the Claude Code that is installed. */
+export const downloadTypes = (folder: string) =>
+  ({
+    cache: false,
+    command: `curl -fsSL --create-dirs -o ${folder}/claude-code/index.d.ts https://raw.githubusercontent.com/anthropics/claude-code/v$(claude --version | cut -d' ' -f1)/mods/types/claude-code.d.ts`,
+  }) satisfies Tasks[string];
 
 /**
  * What can be run in every plugin.
@@ -17,11 +24,7 @@ export const pluginTasks = {
     cwd: "plugin",
     dependsOn: ["build"],
   },
-  types: {
-    cache: false,
-    command:
-      "curl -fsSL --create-dirs -o plugin/.claude-plugin/types/claude-code/index.d.ts https://raw.githubusercontent.com/anthropics/claude-code/v$(claude --version | cut -d' ' -f1)/mods/types/claude-code.d.ts",
-  },
+  types: downloadTypes("plugin/.claude-plugin/types"),
   validate: {
     cache: false,
     command: "claude plugin validate plugin",

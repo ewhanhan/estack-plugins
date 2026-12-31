@@ -2,11 +2,11 @@ import { randomBytes } from "node:crypto";
 import { cp, lstat, mkdir, realpath, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 
-import { createHome } from "../apps/home.ts";
-import type { Home } from "../apps/home.ts";
 import { startApi } from "./api.ts";
 import type { Answer, Request } from "./api.ts";
 import type { Mode } from "./drawing.ts";
+import { createHome } from "./home.ts";
+import type { Home } from "./home.ts";
 import type { Mod } from "./mod.ts";
 import type { ToolAnswer } from "./tool-answer.ts";
 
@@ -91,7 +91,7 @@ const connectServers = async (
       server: [
         name,
         {
-          args: [path.join(import.meta.dirname, "tools.ts"), file],
+          args: [path.join(import.meta.dirname, "serve.ts"), file],
           command: process.execPath,
         },
       ],

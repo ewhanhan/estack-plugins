@@ -1,11 +1,11 @@
+import { readWhenStill } from "@estack/mod-testing";
+import type { Session, Terminal } from "@estack/mod-testing";
+
 import { hasFinished } from "../helpers/session/answers.ts";
 import type { Planned } from "../helpers/session/answers.ts";
 import { createCalls, NEXT_TURN } from "../helpers/session/calls.ts";
-import { findCards } from "../helpers/session/screen.ts";
-import type { Card } from "../helpers/session/screen.ts";
-import type { Session } from "../helpers/session/session.ts";
-import type { Terminal } from "../helpers/session/terminal.ts";
-import { readWhenStill } from "../helpers/session/wait.ts";
+import { findCards } from "../helpers/session/cards.ts";
+import type { Card } from "../helpers/session/cards.ts";
 import { waitUntil } from "../helpers/wait-until.ts";
 
 const CLICK_COLUMN = 8;

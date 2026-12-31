@@ -60,7 +60,7 @@ When a test fails:
 
 1. Read the message. It names the call by its ID, such as `toolu_turn2_4`, or shows which lines of `test/e2e/__snapshots__` differ.
 2. Open the test's folder in `test/out/e2e/results`. `CONTRIBUTING.md` lists what is in it. Search for the ID of the call in the messages and in the transcript, and for `hook skipped` in the log.
-3. Find out whether the mod, Claude Code or the test is wrong, and say which. After an update of Claude Code, it's often the messages between it and an app, in `test/helpers/session/app.ts`.
+3. Find out whether the mod, Claude Code or the test is wrong, and say which. After an update of Claude Code, it's often the messages between it and an app, in `packages/mod-testing/src/app.ts` of the repository.
 4. If you need to know what Claude Code tells a mod about a call, [drive a session](#drive-a-session-yourself) to that call, and end with `type:/calls see:Wrote`. Then read `calls.json`.
 5. If only the text is new, and it's right, read all of the difference. Then run `pnpm run test:e2e --project=sessions -u`, and once more without `-u`.
 

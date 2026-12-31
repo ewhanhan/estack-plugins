@@ -1,14 +1,13 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 
+import { createHome, startClaude } from "@estack/mod-testing";
 import { expect, test } from "@playwright/test";
 import type { RenderElement } from "claude-code";
 
 import type { View } from "../../plugin/test/views.ts";
 import { openInDesktop } from "../helpers/apps/desktop.ts";
-import { createHome } from "../helpers/apps/home.ts";
 import { openInVsCode } from "../helpers/apps/vscode.ts";
-import { startClaude } from "../helpers/session/terminal.ts";
 
 const DESKTOP: View = {
   app: "desktop",

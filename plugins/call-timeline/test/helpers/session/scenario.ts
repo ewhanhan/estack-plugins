@@ -1,10 +1,10 @@
+import type { Scenario, ToolAnswer } from "@estack/mod-testing";
+
 import { PICTURE } from "../../../plugin/test/pictures.ts";
 import { answerWith } from "./answers.ts";
 import type { Planned } from "./answers.ts";
 import { createCalls, SERVER } from "./calls.ts";
 import { PROJECT } from "./project.ts";
-import type { Scenario } from "./session.ts";
-import type { ToolAnswer } from "./tool-answer.ts";
 
 const image = { data: PICTURE, mimeType: "image/png", type: "image" } as const;
 

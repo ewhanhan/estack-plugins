@@ -3,7 +3,7 @@ import path from "node:path";
 import type { Answer } from "./api.ts";
 import type { Session } from "./session.ts";
 
-const RECORDER = path.join(import.meta.dirname, "recorder");
+const RECORDER = path.join(import.meta.dirname, "../recorder");
 
 /**
  * Adds the command `/calls` to a session. It writes a file with what a mod gets to know

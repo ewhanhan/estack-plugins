@@ -1,7 +1,8 @@
 import path from "node:path";
 
+import type { Mod } from "@estack/mod-testing";
+
 import { PANE } from "../src/pane-keys.ts";
-import type { Mod } from "./helpers/session/mod.ts";
 
 /** The timeline, as the drivers know it. In a terminal, Claude Code draws a frame around it. */
 export const MOD: Mod = {

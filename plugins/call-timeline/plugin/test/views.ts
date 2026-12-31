@@ -1,8 +1,7 @@
+import type { Mode, View } from "@estack/mod-testing/drawing";
 import type { RenderElement } from "claude-code";
 
-import type { Mode, View } from "../../test/helpers/session/drawing.ts";
-
-export type { Mode, View } from "../../test/helpers/session/drawing.ts";
+export type { Mode, View } from "@estack/mod-testing/drawing";
 
 /**
  * Where `pnpm run test:visual` draws the cases. The room is what the app gives the pane in

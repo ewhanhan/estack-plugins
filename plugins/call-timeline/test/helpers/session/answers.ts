@@ -1,4 +1,5 @@
-import type { Answer, Request } from "./api.ts";
+import type { Answer, Request } from "@estack/mod-testing";
+
 import { NEXT_TURN, SUBAGENT_PROMPT } from "./calls.ts";
 import type { Calls } from "./calls.ts";
 

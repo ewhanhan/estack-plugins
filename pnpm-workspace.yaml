@@ -1,4 +1,5 @@
 packages:
+  - packages/*
   - plugins/*
 
 # Every version is here. A package.json says only `catalog:`.

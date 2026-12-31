@@ -1,6 +1,7 @@
+import { createModTest } from "@estack/mod-testing";
+
 import { createCalls } from "../helpers/session/calls.ts";
 import type { Calls } from "../helpers/session/calls.ts";
-import { createModTest } from "../helpers/session/mod-test.ts";
 import { CALLS } from "../helpers/session/scenario.ts";
 import { MOD } from "../mod.ts";
 import { createTimeline } from "../pages/terminal.page.ts";
