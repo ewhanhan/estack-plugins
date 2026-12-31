@@ -1,26 +1,14 @@
 // src/spinner.tsx
-const MARKS = [
-	"·",
-	"✢",
-	"*",
-	"✶",
-	"✻",
-	"✽",
-	"✽",
-	"✻",
-	"✶",
-	"*",
-	"✢",
-	"·"
-];
-const FRAME_MS = 120;
+const MARKS = "····✢✢*✶✻✻✽✽✽✽✻✻✶*✢✢";
+const FRAME_MS = 100;
 const FRAMES_PER_LETTER = 2;
 const LIT_LETTERS = 3;
-const STEPS_BETWEEN_LIGHTS = 8;
+const STEPS_BETWEEN_LIGHTS = 20;
 /**
 * Looks like the line that Claude Code shows while Claude works: a mark that
 * grows and shrinks, and a light that runs through the label from right to left.
-* It stands still for a person who asked for less motion.
+* It stands still for a person who asked for less motion. The timing was measured
+* from Claude Code 2.1.358 in a terminal.
 *
 * It is a file of its own in the build, because Claude Code runs a `Client`
 * apart from the hooks. So it imports nothing, or the build would add another
@@ -57,6 +45,6 @@ const Spinner = ({ label }, surface) => {
 		maxLines: 1,
 		size: "footnote",
 		wrap: "truncate-end"
-	}, isStill ? "✻" : MARKS[frame % MARKS.length], " ", isStill ? label : /* @__PURE__ */ h(Text, null, label.slice(0, start), /* @__PURE__ */ h(Text, { color: "claudeShimmer" }, label.slice(start, end)), label.slice(end))));
+	}, isStill ? "✻" : MARKS[frame % 20], " ", isStill ? label : /* @__PURE__ */ h(Text, null, label.slice(0, start), /* @__PURE__ */ h(Text, { color: "claudeShimmer" }, label.slice(start, end)), label.slice(end))));
 };
 export { Spinner };
