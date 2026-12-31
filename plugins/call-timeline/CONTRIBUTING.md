@@ -200,17 +200,7 @@ pnpm run test:e2e --project=sessions -u
 
 Then run it again without `-u`. The three tests of an app share a text, and only that shows whether they agree on the new one.
 
-Each test leaves what it did in a folder of its own in `test/out/e2e/results`, also when it passes. The next run removes it. When a test fails, [the report](#look-at-the-pane-in-every-app) has all of these files but `home`, below the steps of the test.
-
-| File | What it has |
-| --- | --- |
-| `claude-debug.log`, `claude-1-debug.log` | The log of Claude Code. When a part of the mod fails, only this says so: search for `hook skipped` |
-| `claude-1-messages.log` | What the app and Claude Code said to each other. Long messages are cut off. If Claude Code ended by itself, its last words are here |
-| `claude-1-last-drawing.json` | What the mod drew last for the app, in full |
-| `claude-screen.txt`, `claude-screen.png` | What the terminal showed last |
-| `desktop-actual.txt`, `desktop-expected.txt` | If a text differs: what the pane showed, and what it has to show |
-| `api.jsonl` | Each request of Claude Code, in order. `answer` is what it got: the calls that Claude made, or what it said when they were done. `asked` is what was new in the conversation, such as the result of a call. `settings` is the rest, such as the tools. If there was no answer, `mistake` says why. Long texts are cut off |
-| `home` | The home folder of the session: its transcript and saved results in `settings/projects`, and the files of the project |
+Each test leaves what it did in a folder of its own in `test/out/e2e/results`, also when it passes. The next run removes it. [The page of `packages/mod-testing`](../../packages/mod-testing/README.md#find-out-why-a-test-failed) says what each file has. If a text differs, `desktop-actual.txt` has what the pane showed, and `desktop-expected.txt` what it has to show. When a test fails, [the report](#look-at-the-pane-in-every-app) has all of these files but `home`, below the steps of the test.
 
 A resumed session has files with `claude-2` too. The pictures are in `test/out/e2e/pictures`, and the drawings that they were made from in `test/out/e2e/drawings`. Their names end with the ID of the call, such as `toolu_turn2_4`. The texts, the logs and the transcript have the same ID, so you can search for it everywhere.
 

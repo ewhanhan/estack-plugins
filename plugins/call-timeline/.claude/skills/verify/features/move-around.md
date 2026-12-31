@@ -35,4 +35,4 @@ Preconditions: take at least two turns, because the calls of the first one all f
 - After you used the keys, press Escape before the next `turn`. Otherwise the prompt goes to the timeline.
 - At the filter, Up and Down move in its menu, and don't go back to the calls. Enter and then Tab do.
 - The keys work only in a terminal. In the desktop app and VS Code, the app decides about the focus and the scrolling, and no test sees that.
-- Two quick clicks at the same place select a word, and keys that arrive in the same moment only scroll. A person is never that fast. The driver and `test/pages/terminal.page.ts` avoid both, so use them.
+- Two quick clicks at the same place select a word, and keys that arrive in the same moment only scroll. A person is never that fast. `pnpm run drive` and the `terminal` of a test avoid both, so use them.

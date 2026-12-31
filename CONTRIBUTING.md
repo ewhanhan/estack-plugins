@@ -8,7 +8,7 @@ pnpm run types
 pnpm run verify
 ```
 
-`pnpm run types` downloads the types of the mod API for your version of Claude Code. Run it again after you update Claude Code.
+`pnpm run types` downloads the types of the mod API for your version of Claude Code, for every mod and for `packages/mod-testing`. Run it again after you update Claude Code.
 
 `pnpm run verify` checks, builds and tests every mod. To run only a part, use `pnpm run check` or `pnpm run test`.
 
@@ -28,6 +28,10 @@ To try your copy, start a session with it. The session loads the mod again each 
 ```bash
 claude --plugin-dir plugin
 ```
+
+## Test a mod in a real session
+
+`claude plugin test` runs a mod without Claude Code around it. To see what a mod does in a real session, in a terminal and behind an app, use [`packages/mod-testing`](packages/mod-testing/README.md). The tests of the timeline show how.
 
 ## Find the shared settings
 

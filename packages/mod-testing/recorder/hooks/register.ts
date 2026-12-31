@@ -8,10 +8,9 @@ type Ran = {
 const ran = new Map<string, Ran>();
 
 /**
- * A mod for `pnpm run play` and `pnpm run drive`. Its command `/calls` writes a file with
- * what the timeline gets to know about each call: `hook` is what the hook of the call got
- * when it was over, and `conversation` is what the conversation has of it now. The
- * timeline shows a new call from the first, and an older one from the second.
+ * A mod for `play` and `drive`. Its command `/calls` writes a file with what a mod gets to
+ * know about each call: `hook` is what the hook of the call got when it was over, and
+ * `conversation` is what the conversation has of it now, which can be less.
  */
 export const register: Register = (on) => {
   on("session.start", async ($, event, next) => {
