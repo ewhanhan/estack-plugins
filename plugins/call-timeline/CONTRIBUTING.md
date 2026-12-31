@@ -119,7 +119,7 @@ pnpm exec playwright install chromium
    BASELINE=before pnpm run test:visual
    ```
 
-3. Open `test/out/visual/overview.html`. Pictures with a pink outline are new, changed or broken. A changed one shows how it was, how it is, and the difference. If only a few pixels at the edge of a letter differ, such as those of a "-" that became a "–", there is no picture of the difference. A broken one says why, for example that a text sticks out of its card. To see one case alone, choose it at the bottom of the page.
+3. Open `test/out/visual/overview.html`. Pictures with a pink outline are new, changed or broken. A changed one shows how it was, how it is, and the difference. It also says how many pixels differ, by how much and where, because a few pixels at the edge of a letter are easy to miss. A broken one says why, for example that a text sticks out of its card. To see one case alone, choose it at the bottom of the page.
 4. If they look as you want, approve them with `pnpm run test:visual -u all`. With `-u` alone, a picture that is nearly the same as before stays unapproved.
 
 To draw only some of them, add a part of their name, for example `pnpm run test:visual -g "a change"`.

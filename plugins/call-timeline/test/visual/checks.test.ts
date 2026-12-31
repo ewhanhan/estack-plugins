@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 import type { View } from "../../plugin/test/views.ts";
 import { findOutside } from "../helpers/apps/outside.ts";
 import { createPage } from "../helpers/apps/page.ts";
+import { findChange } from "../helpers/pictures/change.ts";
 
 const VIEW: View = {
   app: "desktop",
@@ -45,4 +46,33 @@ test("a word that is cut off makes a picture broken, spaces don't", async ({
   expect(await page.locator("#pane").evaluate(findOutside)).toEqual([
     expect.stringMatching(/^"a-long-script" sticks out by \d+ pixels$/u),
   ]);
+});
+
+test("a change is found and measured, but not another way to pack the same picture", async ({
+  page,
+}) => {
+  const draw = async (color: string, height: number) => {
+    await page.setViewportSize({ height, width: 200 });
+
+    await page.setContent(
+      `<div style="background: ${color}; height: 2px; left: 30px; position: absolute; top: 20px; width: 3px"></div>`
+    );
+
+    return await page.screenshot();
+  };
+
+  const before = await draw("rgb(100 100 100)", 100);
+  const packed = Buffer.concat([before, Buffer.from("more")]);
+  const lighter = await draw("rgb(100 101 100)", 100);
+  const higher = await draw("rgb(100 100 100)", 120);
+
+  await expect(findChange(page, before, packed)).resolves.toBeNull();
+
+  await expect(findChange(page, before, lighter)).resolves.toMatchObject({
+    words: "6 pixels differ, by at most 1 of 255, between 30,20 and 32,21.",
+  });
+
+  await expect(findChange(page, before, higher)).resolves.toMatchObject({
+    words: "It was 200 × 100 pixels, and is 200 × 120 now.",
+  });
 });

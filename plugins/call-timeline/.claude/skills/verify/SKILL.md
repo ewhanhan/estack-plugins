@@ -42,7 +42,7 @@ A run of the pictures ends with an error as long as one waits for approval. So r
 3. Run `pnpm run test`, and then `BASELINE=before pnpm run test:visual`. Both build the mod, so don't run them at the same time. What differs comes from your change, and not from an update of an app.
 4. **Look at the pictures yourself.** Read every sheet that the run lists at its end. Each is a picture in `test/out/visual/sheets` with all the widths of one case in one app. A high one is in several parts, such as `a-long-change-cards-dark-desktop-1-of-3.png`, and you have to read all of them. Look for text that is cut off, parts that overlap, columns that don't line up, and things that are missing. Look at the narrowest width first. Before you call something broken, read "What the pictures don't show" in `CONTRIBUTING.md`.
 5. If a picture looks wrong, fix the code, and go back to step 3.
-6. Tell the user what changed in each app, and show them the sheets that matter.
+6. Tell the user what changed in each app, and show them the sheets that matter. The end of the run says how much each picture changed, and where.
 7. If all of them look as the user wants, run `pnpm run test:visual` without `BASELINE`. It can list more pictures, because an app was updated since they were approved. Look at those too, and tell the user. Then run `pnpm run test:visual -u all`. Never approve a picture that you didn't look at.
 
 If nothing changed though you expected it, the cases don't show your change. Add one to `CASES` in `plugin/test/cases.ts`.

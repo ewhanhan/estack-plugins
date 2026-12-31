@@ -12,7 +12,11 @@ import type {
   TestCase,
 } from "@playwright/test/reporter";
 
-import { NEARLY_THE_SAME, PICTURE } from "../helpers/pictures/compare.ts";
+import {
+  CHANGE,
+  NEARLY_THE_SAME,
+  PICTURE,
+} from "../helpers/pictures/compare.ts";
 
 const PICTURES = "visual/cases.test.ts";
 const OUT = path.join(import.meta.dirname, "../out/visual");
@@ -67,6 +71,7 @@ const escapeHtml = (text: string) =>
 type State = "broken" | "changed" | "new" | "same";
 
 type Result = {
+  readonly change: string;
   readonly errors: readonly string[];
   readonly images: readonly string[];
   readonly state: State;
@@ -114,6 +119,7 @@ const readState = ({ errors, hasApproved, status }: Outcome) => {
 
 const readResult = async (test: TestCase) => {
   const {
+    annotations = [],
     attachments = [],
     errors: found = [{ message: "This picture wasn't drawn." }],
     status = "skipped",
@@ -129,6 +135,9 @@ const readResult = async (test: TestCase) => {
     readImage(attachments, "-diff.png"),
   ]);
 
+  const { description: change = "" } =
+    annotations.find(({ type }) => type === CHANGE) ?? {};
+
   const state = readState({
     errors,
     status,
@@ -136,9 +145,10 @@ const readResult = async (test: TestCase) => {
   });
 
   return {
+    change,
+    state,
     errors: errors.filter((error) => !isAboutApproval(error)),
     images: state === "changed" ? [...before, ...now, ...difference] : now,
-    state,
   } satisfies Result;
 };
 
@@ -149,17 +159,14 @@ type Drawn = {
   readonly width: string;
 };
 
-const COMPARED = ["before", "now", "difference"];
-
-const captionPictures = ({ images, state }: Result) => {
+const captionPictures = ({ change, images, state }: Result) => {
   if (state !== "changed") {
     return [state === "same" ? "" : ` (${state})`];
   }
 
-  const change =
-    images.length === COMPARED.length ? "changed" : "changed in a few pixels";
+  const compared = ["before", "now", change || "difference"];
 
-  return images.map((_, index) => ` (${change}: ${COMPARED[index]})`);
+  return images.map((_, index) => ` (changed: ${compared[index]})`);
 };
 
 const writeColumn = ({ app, result, width }: Drawn) => {
@@ -217,6 +224,22 @@ const readTest = async (test: TestCase) => {
     width,
     result: await readResult(test),
   } satisfies Drawn;
+};
+
+const nameDrawn = (drawn: Drawn) => `${readRow(drawn)} ${drawn.width}`;
+
+const listFacts = (
+  title: string,
+  drawn: readonly Drawn[],
+  read: (drawn: Drawn) => string
+) => {
+  const facts = drawn.flatMap((each) => {
+    const fact = read(each);
+
+    return fact === "" ? [] : [`\n  ${nameDrawn(each)}: ${fact}`];
+  });
+
+  return facts.length === 0 ? "" : `\n${title}${facts.join("")}`;
 };
 
 const takeSheets = async (section: Locator, name: string) => {
@@ -307,6 +330,12 @@ export default class Overview implements Reporter {
 
     const sheets = toLookAt.map((file) => `\n  ${file}`);
 
-    console.log(`\n${counts.join(", ")}. See ${PAGE}${sheets.join("")}`);
+    console.log(
+      [
+        `\n${counts.join(", ")}. See ${PAGE}`,
+        ...sheets,
+        listFacts("What changed:", drawn, ({ result }) => result.change),
+      ].join("")
+    );
   }
 }
