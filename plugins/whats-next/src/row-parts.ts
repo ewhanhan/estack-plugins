@@ -36,7 +36,7 @@ export type Actions = {
 };
 
 /**
- * The icon that stands before a name, in a color of the person's theme. U+FE0E
+ * The icon before a name in the terminal, in a color of the person's theme. U+FE0E
  * asks for plain text where a character can also be an emoji. The others go
  * without it: after "✎", the terminal prints it as `<U+FE0E>`.
  */
@@ -65,12 +65,12 @@ export const KIND_ICONS: Readonly<
   other: { color: "inactive", icon: "•" },
 };
 
-/** The least width of a card, to fit a few words on a line. */
+/** The least width of a card in the terminal, to fit a few words on a line. */
 export const CARD_COLUMNS = 24;
 
 /**
- * The frame of a card, which lights up under the mouse. Cards beside each other
- * share the width evenly.
+ * The frame of a card in the terminal, which lights up under the mouse. Cards
+ * beside each other share the width evenly.
  */
 export const cardFrame = {
   borderColor: "promptBorder",
@@ -85,9 +85,10 @@ export const cardFrame = {
 
 /**
  * Underlines a name, like a link, while the mouse is over the Box around it and
- * its prompt, to show that a click picks it. Without a click layer, as in VS Code
- * and on phones, it also shows where to click, because only the name works there.
- * Claude Code refuses it when no Box around the name has a `key`.
+ * its prompt, to show that a click picks it. In an app without a click layer, it
+ * shows where to click, because only the name works there. VS Code doesn't draw it,
+ * but lights up the button itself. Claude Code refuses it when no Box around the
+ * name has a `key`.
  */
 export const underlineOnHover = { hover: { underline: true } } as const;
 

@@ -351,7 +351,7 @@ export const register: Register = (on, options) => {
 
     return e.surface === "terminal"
       ? drawTerminalRow(parts, e.props, content, actions)
-      : drawAppRow(parts, content, actions);
+      : drawAppRow(parts, e.surface, content, actions);
   });
 
   on("ui.fault", async (_$, e, next) => {

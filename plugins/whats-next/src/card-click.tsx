@@ -7,10 +7,11 @@ const MORE_THAN_ANY_CARD = 1000;
 const layerKey = (index: number) => `${LAYER_KEY}${index}`;
 
 /**
- * Makes a whole card clickable, as the last child of its Box: a layer that can't
- * be seen lies over the rest of the card, its name included. The card can't be a
- * Button instead, because Claude Code refuses a Markdown in one. Without a
- * `Client` there is no layer, and only the name can be clicked.
+ * Makes a whole card clickable, or a whole row in an app, as the last child of its
+ * Box: a layer that can't be seen lies over the rest of it, its name included. It
+ * can't be a Button instead: Claude Code refuses a Markdown in one, and the desktop
+ * app puts the key of such a Button in its corner. Without a `Client` there is no
+ * layer, and only the name can be clicked.
  *
  * The desktop app makes a `Client` as tall as its Box only when that Box has a
  * height in lines. Otherwise it is one line tall. A card's height isn't known

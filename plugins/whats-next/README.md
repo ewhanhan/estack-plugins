@@ -29,7 +29,7 @@ While the prompt box is empty, press a number:
 - **4** shows only the names, or brings the full prompts back.
 - **0** hides the suggestions, or stops waiting for them.
 
-You can also click anywhere on a card. In VS Code and on phones, only its name works. In VS Code, clicking is the only way.
+You can also click anywhere on a suggestion. In VS Code and on phones, only its name works. In VS Code, clicking is the only way.
 
 To ask for suggestions yourself, run `/whats-next`. If there are none, it says why.
 

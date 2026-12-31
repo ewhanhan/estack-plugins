@@ -66,6 +66,7 @@ const NAMES_WITH_ICONS = [
   "↑ Commit this",
 ];
 
+const HEADING = "Suggested next";
 const LOADING = "Suggesting…";
 const SMALL_BUTTONS = new Set(["Dismiss", "Less", "More"]);
 const NOTHING: readonly string[] = [];
@@ -290,7 +291,10 @@ const mountRow = async <Surface extends RenderSurface>(
   });
 };
 
-const readRow = (ui: Pick<Mounted, "drawn" | "find" | "findAll" | "press">) => {
+const readRow = (
+  ui: Pick<Mounted, "drawn" | "find" | "findAll" | "press">,
+  surface: RenderSurface
+) => {
   const readButtons = async () => await ui.findAll({ type: "Button" });
 
   const readNames = async () => {
@@ -331,6 +335,12 @@ const readRow = (ui: Pick<Mounted, "drawn" | "find" | "findAll" | "press">) => {
   };
 
   const readPrompts = async () => {
+    if (surface !== "terminal") {
+      const dimTexts = await readDimTexts();
+
+      return dimTexts.filter((text) => text !== HEADING);
+    }
+
     const blocks = await ui.findAll({ type: "Markdown" });
 
     return blocks.map(({ props: { text } }) => String(text));
@@ -422,7 +432,7 @@ const show = async (
   $: Engine,
   surface: RenderSurface = "terminal",
   props: RowProps = {}
-) => readRow(await mountRow($, surface, props));
+) => readRow(await mountRow($, surface, props), surface);
 
 const CARD_SIZE = { columns: 30, rows: 6 };
 const BELOW_NAME = { x: 9, y: 2 };
@@ -433,7 +443,7 @@ const showWithMouse = async (
   props: RowProps = {}
 ) => {
   const ui = await mountRow($, surface, props);
-  const row = readRow(ui);
+  const row = readRow(ui, surface);
 
   const click = async (
     name: string,
@@ -1238,41 +1248,76 @@ describe("the full prompts", () => {
 });
 
 describe("the look", () => {
-  for (const surface of SURFACES) {
-    test(`each name has the icon of its kind, also without the full prompts, and the label is the name alone (${surface})`, async ($, on) => {
-      const { clock } = createWorld(on, { surfaces: [surface] });
-      await answerOnce($);
-      await clock.settle();
-      const { press, readButtonTexts, readNames } = await show($, surface);
+  test("each name has the icon of its kind in the terminal, also without the full prompts, and the label is the name alone", async ($, on) => {
+    const { clock } = createWorld(on);
+    await answerOnce($);
+    await clock.settle();
+    const { press, readButtonTexts, readNames } = await show($);
 
-      expect(await readButtonTexts()).toEqual(
-        expect.arrayContaining(NAMES_WITH_ICONS)
-      );
-      expect(await readNames()).toEqual(NAMES);
+    expect(await readButtonTexts()).toEqual(
+      expect.arrayContaining(NAMES_WITH_ICONS)
+    );
+    expect(await readNames()).toEqual(NAMES);
 
-      await press("Less");
+    await press("Less");
 
-      expect(await readButtonTexts()).toEqual(
-        expect.arrayContaining(NAMES_WITH_ICONS)
-      );
-      expect(await readNames()).toEqual(NAMES);
-    });
+    expect(await readButtonTexts()).toEqual(
+      expect.arrayContaining(NAMES_WITH_ICONS)
+    );
+    expect(await readNames()).toEqual(NAMES);
+  });
 
-    test(`only the mark of the heading and the icons have a color (${surface})`, async ($, on) => {
+  test("only the mark of the heading and the icons have a color in the terminal", async ($, on) => {
+    const { clock } = createWorld(on);
+    await answerOnce($);
+    await clock.settle();
+    const { readColors } = await show($);
+
+    expect(await readColors()).toEqual([
+      ["✻", "claude"],
+      ["▶\uFE0E", "success"],
+      ["✚", "suggestion"],
+      ["↑", "merged"],
+    ]);
+  });
+
+  for (const surface of APPS) {
+    test(`only the mark of the heading has a color in the apps (${surface})`, async ($, on) => {
       const { clock } = createWorld(on, { surfaces: [surface] });
       await answerOnce($);
       await clock.settle();
       const { readColors } = await show($, surface);
 
-      expect(await readColors()).toEqual([
-        ["✻", "claude"],
-        ["▶\uFE0E", "success"],
-        ["✚", "suggestion"],
-        ["↑", "merged"],
-      ]);
+      expect(await readColors()).toEqual([["✻", "claude"]]);
     });
+  }
 
-    test(`the card under the mouse lights up and underlines its name (${surface})`, async ($, on) => {
+  for (const { hovers, name, surface } of [
+    {
+      hovers: [
+        '{"borderColor":"suggestion","borderDimColor":false}',
+        '{"underline":true}',
+      ],
+      name: "lights up its card and underlines its name",
+      surface: "terminal",
+    },
+    {
+      hovers: ['{"backgroundColor":"#80808020"}'],
+      name: "turns its whole row gray",
+      surface: "desktop",
+    },
+    {
+      hovers: ['{"underline":true}'],
+      name: "underlines only its name, where only that can be clicked",
+      surface: "vscode",
+    },
+    {
+      hovers: ['{"underline":true}'],
+      name: "underlines only its name, where only that can be clicked",
+      surface: "mobile",
+    },
+  ] as const) {
+    test(`the mouse over a suggestion ${name} (${surface})`, async ($, on) => {
       const { clock } = createWorld(on, {
         modelReply: replyWith(RUN),
         surfaces: [surface],
@@ -1282,12 +1327,43 @@ describe("the look", () => {
       await clock.settle();
       const { readHovers } = await show($, surface);
 
-      expect(await readHovers()).toEqual([
-        '{"borderColor":"suggestion","borderDimColor":false}',
-        '{"underline":true}',
-      ]);
+      expect(await readHovers()).toEqual(hovers);
     });
   }
+
+  test("the keys come before the names in the desktop app, which puts them there on plain buttons", async ($, on) => {
+    const { clock } = createWorld(on, { surfaces: ["desktop"] });
+    await answerOnce($);
+    await clock.settle();
+    const { press, readButtons } = await show($, "desktop");
+
+    const readPlain = async () => {
+      const buttons = await readButtons();
+
+      return buttons.flatMap(({ props: { label, plain } }) =>
+        plain === true ? [label] : []
+      );
+    };
+
+    expect(await readPlain()).toEqual(["Less", ...NAMES]);
+
+    await press("Less");
+
+    expect(await readPlain()).toEqual([...NAMES, "More"]);
+  });
+
+  test("the button that dismisses stays beside long prompts in VS Code, which wraps Boxes on its own", async ($, on) => {
+    const { clock } = createWorld(on, {
+      modelReply: replyWith(FINISH),
+      surfaces: ["vscode"],
+    });
+
+    await answerOnce($);
+    await clock.settle();
+    const { readWrap } = await show($, "vscode");
+
+    expect(await readWrap()).toBe("nowrap");
+  });
 
   test("a suggestion without a known kind has a dot", async ($, on) => {
     const { clock } = createWorld(on, { modelReply: replyWith(PUSH) });
@@ -1305,7 +1381,7 @@ describe("the look", () => {
     const { press, readDimTexts } = await show($);
 
     expect(await readDimTexts()).toEqual([
-      "Suggested next",
+      HEADING,
       "▴ Less",
       "✕ Dismiss",
       RUN.prompt,
@@ -1333,18 +1409,19 @@ describe("the look", () => {
   });
 
   for (const surface of APPS) {
-    test(`the small buttons have no marks in the apps, and the prompts aren't dim (${surface})`, async ($, on) => {
+    test(`the buttons have no marks or icons in the apps, and the heading and the prompts are dim (${surface})`, async ($, on) => {
       const { clock } = createWorld(on, { surfaces: [surface] });
       await answerOnce($);
       await clock.settle();
-      const { readButtonTexts, readDimTexts } = await show($, surface);
 
-      expect(await readButtonTexts()).toEqual([
-        "Less",
-        ...NAMES_WITH_ICONS,
-        "Dismiss",
-      ]);
-      expect(await readDimTexts()).toEqual(["Suggested next"]);
+      const { press, readButtonTexts, readDimTexts } = await show($, surface);
+
+      expect(await readButtonTexts()).toEqual(["Less", ...NAMES, "Dismiss"]);
+      expect(await readDimTexts()).toEqual([HEADING, RUN.prompt, LIST]);
+
+      await press("Less");
+
+      expect(await readButtonTexts()).toEqual([...NAMES, "More", "Dismiss"]);
     });
   }
 });
@@ -1408,7 +1485,7 @@ describe("picking a suggestion", () => {
 
 describe("a click on a card", () => {
   for (const { layout, props, surface } of [
-    { layout: "cards", props: {}, surface: "desktop" },
+    { layout: "rows", props: {}, surface: "desktop" },
     { layout: "cards", props: {}, surface: "terminal" },
     { layout: "a list", props: { columns: 55 }, surface: "terminal" },
   ] as const) {
