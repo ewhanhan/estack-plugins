@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="background" x1="0" y1="0" x2=".2" y2="1">
+      <stop offset="0" stop-color="#f6f8fb"/>
+      <stop offset="1" stop-color="#cdd5e0"/>
+    </linearGradient>
+    <linearGradient id="key-side" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ff5a4a"/>
+      <stop offset=".72" stop-color="#d92a22"/>
+      <stop offset="1" stop-color="#a51512"/>
+    </linearGradient>
+    <linearGradient id="key-top" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ff5f4e"/>
+      <stop offset="1" stop-color="#ff7a68"/>
+    </linearGradient>
+    <linearGradient id="key-rim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity=".75"/>
+      <stop offset=".4" stop-color="#fff" stop-opacity=".12"/>
+      <stop offset="1" stop-color="#fff" stop-opacity=".4"/>
+    </linearGradient>
+    <filter id="wide-blur" x="-40%" y="-40%" width="180%" height="200%">
+      <feGaussianBlur stdDeviation="44"/>
+    </filter>
+    <filter id="close-blur" x="-40%" y="-40%" width="180%" height="200%">
+      <feGaussianBlur stdDeviation="14"/>
+    </filter>
+    <filter id="arrow-shadow" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="6" stdDeviation="5" flood-color="#a51512" flood-opacity=".5"/>
+    </filter>
+  </defs>
+
+  <rect width="1024" height="1024" fill="url(#background)"/>
+
+  <g id="shadow">
+    <rect x="232" y="330" width="560" height="560" rx="150" fill="#8f2a2a" opacity=".38" filter="url(#wide-blur)"/>
+    <rect x="216" y="262" width="592" height="584" rx="156" fill="#5e1010" opacity=".4" filter="url(#close-blur)"/>
+  </g>
+
+  <g id="key">
+    <rect x="204" y="204" width="616" height="624" rx="164" fill="url(#key-side)"/>
+    <rect x="262" y="226" width="500" height="496" rx="128" fill="url(#key-top)"/>
+    <rect x="264" y="228" width="496" height="492" rx="126" fill="none" stroke="url(#key-rim)" stroke-width="5"/>
+  </g>
+
+  <path id="arrow" d="M400 474H622M528 372L630 474L528 576" fill="none" stroke="#fff" stroke-width="62" stroke-linecap="round" stroke-linejoin="round" filter="url(#arrow-shadow)"/>
+</svg>

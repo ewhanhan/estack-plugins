@@ -1,0 +1,6 @@
+node_modules/
+.DS_Store
+plugin/.claude-plugin/types/
+plugin/hooks/*.js
+evals/previous.ts
+evals/results/
