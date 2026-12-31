@@ -166,11 +166,13 @@ The report shows each action, and which line of the test asked for it:
 pnpm exec playwright show-report test/out/report
 ```
 
+When a part of your mod fails, such as a hook that throws, Claude Code goes on without it, and only its log says so. So a session fails at its end when its log has such a line, and the error lists it. A `Client` is the exception: an app runs it itself, and `startApp` doesn't do that. Test it with `terminal`.
+
 Each test also leaves these files in its folder below `outputDir`:
 
 | File | What it has |
 | --- | --- |
-| `claude-debug.log`, `claude-1-debug.log` | The log of Claude Code. When a part of a mod fails, only this says so: search for `hook skipped` |
+| `claude-debug.log`, `claude-1-debug.log` | The log of Claude Code |
 | `claude-screen.txt`, `claude-screen.png` | What the terminal showed last. tui-test can't draw every sign, such as "⚗︎". Then there's no picture, and `claude-screen-no-picture.txt` says why |
 | `claude-1-messages.log` | What the app and Claude Code said to each other. Long messages are cut off. If Claude Code ended by itself, its last words are here |
 | `claude-1-last-drawing.json` | What the mod drew last for the app, in full |
@@ -190,7 +192,8 @@ The number counts the apps that the test has started.
 | `src/terminal.ts`, `src/screen.ts` | Start Claude Code in a terminal, act as the person in front of it, and find a text on its screen |
 | `src/app.ts`, `src/parts.ts` | Start Claude Code as an app does, and find the parts of what a mod draws. The messages between the two aren't documented, so an update of Claude Code can change them |
 | `src/drive.ts`, `src/play.ts` | Start a session for an agent, and for a person |
-| `src/record.ts`, `recorder/` | Add the command `/calls`, which is a mod too |
+| `src/run-session.ts`, `recorder/` | Run such a session, and add the command `/calls`, which is a mod too |
+| `src/failures.ts` | Finds the parts of a mod that failed in the logs of Claude Code. An update can change the words there. Then the tests that begin with "a session fails" fail, in `plugins/call-timeline/test/e2e/drivers.test.ts` |
 | `src/wait.ts` | Says how often and how long to look for a change |
 | `src/mod.ts`, `src/drawing.ts` | Hold the types that describe a mod, and where it's drawn. Tests for `claude plugin test` can import the types of `@estack/mod-testing/drawing`, but no code |
 

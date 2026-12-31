@@ -1,6 +1,11 @@
-import { readFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import path from "node:path";
 
-import { createModTest } from "@estack/mod-testing";
+import {
+  createModTest,
+  createSession,
+  openTerminal,
+} from "@estack/mod-testing";
 import type { Answer, Scenario } from "@estack/mod-testing";
 import { expect } from "@playwright/test";
 
@@ -35,6 +40,63 @@ const PROMPTS = [
   "I like it ❤️",
   "👍",
 ];
+
+const BROKEN = [
+  {
+    errors:
+      /^(?=.*the hook)(?=.*the timer)(?=.*the promise)(?=.*the drawing)/su,
+    module: `
+      const fail = async (part) => {
+        throw new Error(part);
+      };
+
+      export const register = (on) => {
+        on("session.start", async ($) => {
+          $.clock.after(1, () => fail("the timer"));
+          void fail("the promise");
+          await fail("the hook");
+        });
+
+        on("ui.render", { component: "AbovePrompt" }, ($, event) => {
+          const { Client } = $.ui.resolve(event);
+
+          return h(Client, { key: "part", module: "./part.js" });
+        });
+      };`,
+    title: "parts of the mod fail",
+  },
+  {
+    errors: /the module/u,
+    module: `
+      export const register = () => {};
+
+      throw new Error("the module");`,
+    title: "the mod can't be loaded",
+  },
+];
+
+const writeMod = async (root: string, module: string) => {
+  const files = {
+    ".claude-plugin/plugin.json": JSON.stringify({
+      name: "broken",
+      description: "Fails",
+      version: "0.0.0",
+    }),
+    "hooks/hooks.json": JSON.stringify({ modules: ["./register.js"] }),
+    "hooks/part.js": `export const Part = () => {
+      throw new Error("the drawing");
+    };`,
+    "hooks/register.js": module,
+  };
+
+  await Promise.all(
+    Object.entries(files).map(async ([name, content]) => {
+      const file = path.join(root, "plugin", name);
+      await mkdir(path.dirname(file), { recursive: true });
+      await writeFile(file, content);
+    })
+  );
+};
 
 const test = createModTest({ mod: MOD, scenario: LISTEN });
 const testNotes = createModTest({ mod: MOD, scenario: READ_NOTES });
@@ -78,3 +140,28 @@ testNotes(
       .toStrictEqual({ words: "Finished." });
   }
 );
+
+for (const { errors, module, title } of BROKEN) {
+  test(`a session fails when ${title}, and says why`, async ({
+    window,
+  }, info) => {
+    const root = info.outputPath("mod");
+    const results = info.outputPath("claude");
+    await writeMod(root, module);
+
+    const session = await createSession({
+      mod: { ...MOD, root, name: "broken" },
+      scenario: LISTEN,
+    });
+
+    const terminal = await openTerminal({ results, session, window });
+
+    await expect
+      .poll(async () => await readFile(`${results}-debug.log`, "utf-8"))
+      .toMatch(errors);
+
+    await terminal.close();
+
+    await expect(session.close(info.outputPath())).rejects.toThrow(errors);
+  });
+}

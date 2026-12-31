@@ -5,6 +5,7 @@ import path from "node:path";
 import { startApi } from "./api.ts";
 import type { Answer, Request } from "./api.ts";
 import type { Mode } from "./drawing.ts";
+import { findFailures } from "./failures.ts";
 import { createHome } from "./home.ts";
 import type { Home } from "./home.ts";
 import type { Mod } from "./mod.ts";
@@ -49,7 +50,8 @@ export type Session<Reply extends Answer = Answer> = {
   readonly args: readonly string[];
   /**
    * Ends the session, and moves its files to a folder. It fails when the scenario had no
-   * answer for Claude Code.
+   * answer for Claude Code, or when a part of the mod failed. Only the logs say the latter,
+   * so they have to be in the same folder. Close the terminal and the apps first.
    */
   readonly close: (results: string) => Promise<void>;
   readonly home: Home;
@@ -168,9 +170,21 @@ export const createSession = async <Reply extends Answer>({
       const [mistake] = api.mistakes;
 
       if (mistake !== undefined) {
-        throw new Error("The stand-in for Claude had no answer.", {
-          cause: mistake,
-        });
+        throw new Error(
+          `The stand-in for Claude had no answer: ${mistake.message}`,
+          { cause: mistake }
+        );
+      }
+
+      const failures = await findFailures(results, mod.name);
+
+      if (failures.length > 0) {
+        throw new Error(
+          [
+            `A part of ${mod.name} failed. Claude Code went on without it, but its log says:`,
+            ...failures,
+          ].join("\n")
+        );
       }
     },
   };

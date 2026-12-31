@@ -1,4 +1,3 @@
-import { mkdir, rm } from "node:fs/promises";
 import path from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import { parseArgs } from "node:util";
@@ -7,8 +6,7 @@ import { expect } from "@playwright/test";
 
 import type { Answer } from "./api.ts";
 import type { Mod } from "./mod.ts";
-import { addRecorder } from "./record.ts";
-import { createSession } from "./session.ts";
+import { runSession } from "./run-session.ts";
 import type { Scenario, Session } from "./session.ts";
 import { openTerminal } from "./terminal.ts";
 import type { Terminal } from "./terminal.ts";
@@ -214,16 +212,9 @@ export const drive = async <Page, Reply extends Answer>({
 
   const window = readSize(values.size);
   const out = findFolder(mod, values.name);
-  await rm(out, { force: true, recursive: true });
-  await mkdir(out, { recursive: true });
 
-  const session = addRecorder(
-    await createSession({ mod, scenario }),
-    path.join(out, "calls.json")
-  );
-
-  const act = async (terminal: Terminal) => {
-    const here = { page: createPage(terminal, session), terminal };
+  const act = async (here: Here) => {
+    const { terminal } = here;
     await readWhenStill(terminal.readScreen);
 
     // oxlint-disable no-await-in-loop -- A person does one thing after the other.
@@ -236,7 +227,7 @@ export const drive = async <Page, Reply extends Answer>({
     // oxlint-enable no-await-in-loop
   };
 
-  try {
+  await runSession({ mod, out, scenario }, async (session) => {
     const terminal = await openTerminal({
       results: path.join(out, "claude"),
       session,
@@ -244,7 +235,7 @@ export const drive = async <Page, Reply extends Answer>({
     });
 
     try {
-      await act(terminal);
+      await act({ page: createPage(terminal, session), terminal });
     } catch (error) {
       process.exitCode = 1;
       console.error(`It stopped here: ${String(error)}`);
@@ -252,8 +243,5 @@ export const drive = async <Page, Reply extends Answer>({
       console.log(await terminal.readScreen());
       await terminal.close();
     }
-  } finally {
-    await session.close(out);
-    console.log(`What each step left is in ${path.relative("", out)}.`);
-  }
+  });
 };
