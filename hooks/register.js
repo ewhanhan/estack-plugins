@@ -7827,6 +7827,9 @@ const splitCommands = (language, source) => {
 * Draws the code blocks of a reply as cards with a copy button. A shell block
 * with several commands also gets a button for each of them.
 *
+* Another mod may draw a block as something else, such as a diagram in place of its
+* source. That drawing stays as it is. One of the type `engine` is Claude Code's own.
+*
 * When Claude Code loads the mod again, the timer that takes "copied" away stops,
 * but the state stays. So the start of a session clears it.
 */
@@ -7839,6 +7842,8 @@ const register = (on, options) => {
 	});
 	on("ui.render", { component: "CodeBlock" }, async ($, e, next) => {
 		if (!getsCard(e.props, e.viewport)) return await next(e);
+		const drawn = await next(e);
+		if (drawn.type !== "engine") return drawn;
 		const { language, source } = e.props;
 		const elements = $.ui.resolve(e);
 		const copied = await read($, copiedButton);
