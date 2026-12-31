@@ -44,7 +44,7 @@ A run of the pictures ends with an error as long as one waits for approval. So r
    - Some changed, though the code didn't: an app was updated. Look at them as in step 4, tell the user, and then run `pnpm run test:visual -u all`.
 2. Make the change.
 3. Run `pnpm run test`, and then `pnpm run test:visual`. Both build the mod, so don't run them at the same time.
-4. **Look at the pictures yourself.** Read every sheet that the run lists at its end. Each is a picture in `test/out/visual/sheets` with all the widths of one case in one app. A high one is in several parts, such as `a-long-change-cards-dark-desktop-1-of-3.png`, and you have to read all of them. Look for text that is cut off, parts that overlap, columns that don't line up, and things that are missing. Look at the narrowest width first. Before you call something broken, read "What the pictures don't show" in `CONTRIBUTING.md`.
+4. **Look at the pictures yourself.** When many changed, or to find out what a change did, begin with `test/out/visual/changes`. It has only the parts that differ, before above now. It doesn't show what is around them, so it doesn't replace the sheets. Then read every sheet that the run lists at its end. Each is a picture in `test/out/visual/sheets` with all the widths of one case in one app. A high one is in several parts, such as `a-long-change-cards-dark-desktop-1-of-3.png`, and you have to read all of them. Look for text that is cut off, parts that overlap, columns that don't line up, and things that are missing. Look at the narrowest width first. Before you call something broken, read "What the pictures don't show" in `CONTRIBUTING.md`.
 5. If a picture looks wrong, fix the code, and go back to step 3.
 6. If all of them look as the user wants, run `pnpm run test:visual -u all`. Never approve a picture that you didn't look at.
 7. Tell the user what changed in each app, and show them the sheets that matter.
@@ -105,7 +105,7 @@ pnpm run drive --name narrow --size 120x40 turn type:/timeline "see:All ▾" "cl
 
 | Run | What it leaves |
 | --- | --- |
-| `test:visual` | `test/out/visual/sheets`, `test/out/visual/overview.html`, and what the mod drew in `test/out/visual/drawings.json` |
+| `test:visual` | `test/out/visual/sheets`, `test/out/visual/changes`, `test/out/visual/overview.html`, and what the mod drew in `test/out/visual/drawings.json` |
 | `test:e2e` | A folder for each test in `test/out/e2e/results`, and `test/out/e2e/pictures` |
 | `drive` | `test/out/drive/<name>` |
 

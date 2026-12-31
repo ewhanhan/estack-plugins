@@ -4,7 +4,7 @@ import { pathToFileURL } from "node:url";
 import { stripVTControlCharacters } from "node:util";
 
 import { chromium } from "@playwright/test";
-import type { Locator } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import type {
   FullConfig,
   Reporter,
@@ -13,11 +13,14 @@ import type {
 } from "@playwright/test/reporter";
 
 import { NEARLY_THE_SAME, PICTURE } from "../helpers/pictures/compare.ts";
+import { writeChanges } from "./changes.ts";
 
 const PICTURES = "visual/cases.test.ts";
 const OUT = path.join(import.meta.dirname, "../out/visual");
 const PAGE = path.join(OUT, "overview.html");
 const SHEETS = path.join(OUT, "sheets");
+const CHANGES_PAGE = path.join(OUT, "changes.html");
+const CHANGES = path.join(OUT, "changes");
 
 const TERMINAL_SCALE = 0.75;
 const APP_SCALE = 0.5;
@@ -33,6 +36,7 @@ const STYLE = `
   figure { margin: 0; }
   figcaption { background: #777; padding: 4px 0; position: sticky; top: 0; }
   img { display: block; }
+  hr { border: 0; border-top: 4px solid #ff2d95; margin: 4px 0; }
   pre { background: #000; margin: 0; max-width: 480px; padding: 12px; white-space: pre-wrap; }
   nav { background: #ddd; border-radius: 9px; bottom: 16px; display: flex; font-size: 13px; left: 50%; padding: 2px; position: fixed; translate: -50%; white-space: nowrap; }
   nav a { border-radius: 7px; color: #222; padding: 5px 10px; text-decoration: none; }
@@ -162,9 +166,10 @@ const captionPictures = ({ images, state }: Result) => {
   return images.map((_, index) => ` (${change}: ${COMPARED[index]})`);
 };
 
-const writeColumn = ({ app, result, width }: Drawn) => {
+const writeColumn = (one: Drawn) => {
+  const { result, width } = one;
   const { errors, images, state } = result;
-  const scale = app === "terminal" ? TERMINAL_SCALE : APP_SCALE;
+  const scale = readScale(one);
 
   const figures = captionPictures(result).map((caption, index) => {
     const source = images[index];
@@ -181,6 +186,19 @@ const writeColumn = ({ app, result, width }: Drawn) => {
 </div>`;
 };
 
+const readScale = ({ app }: Drawn) =>
+  app === "terminal" ? TERMINAL_SCALE : APP_SCALE;
+
+const writeChange = async (page: Page, one: Drawn) => {
+  const [before = "", now = ""] = one.result.images;
+  const changes = await writeChanges(page, { before, now });
+
+  return `<figure>
+  <figcaption>${one.width}</figcaption>
+  <div style="zoom: ${readScale(one)}">${changes}</div>
+</figure>`;
+};
+
 const readRow = ({ app, subject }: Drawn) => `${subject}, ${app}`;
 
 const nameFile = (row: string) => row.replaceAll(/[ ,]+/gu, "-");
@@ -190,7 +208,10 @@ const readCase = ({ subject }: Drawn) => subject.split(",", 1).join("");
 const writeLink = (name: string) =>
   `<a href="#${nameFile(name)}">${escapeHtml(name)}</a>`;
 
-const writePage = (drawn: readonly Drawn[]) => `<!doctype html>
+const writePage = (
+  drawn: readonly Drawn[],
+  write: (one: Drawn) => string
+) => `<!doctype html>
 <meta charset="utf-8">
 <title>How the timeline looks</title>
 <style>${STYLE}</style>
@@ -201,7 +222,7 @@ ${[...Map.groupBy(drawn, readRow)]
       columns,
     ]) => `<section data-case="${nameFile(columns.map(readCase)[0] ?? "")}" id="${nameFile(row)}">
   <h2>${escapeHtml(row)}</h2>
-  <div>${columns.map(writeColumn).join("")}</div>
+  <div>${columns.map(write).join("")}</div>
 </section>`
   )
   .join("")}
@@ -219,7 +240,10 @@ const readTest = async (test: TestCase) => {
   } satisfies Drawn;
 };
 
-const takeSheets = async (section: Locator, name: string) => {
+const takeSheets = async (
+  section: Locator,
+  { folder, name }: { readonly folder: string; readonly name: string }
+) => {
   const { height, visible } = await section.evaluate(
     (element, { mostHeight, mostPixels }) => {
       const room = Math.floor(mostPixels / element.clientWidth);
@@ -235,7 +259,7 @@ const takeSheets = async (section: Locator, name: string) => {
 
   const files = Array.from({ length: count }, (_, index) =>
     path.join(
-      SHEETS,
+      folder,
       count === 1 ? `${name}.png` : `${name}-${index + 1}-of-${count}.png`
     )
   );
@@ -253,6 +277,25 @@ const takeSheets = async (section: Locator, name: string) => {
   return files;
 };
 
+type Place = { readonly file: string; readonly folder: string };
+
+const takePage = async (page: Page, { file, folder }: Place) => {
+  await rm(folder, { force: true, recursive: true });
+  await mkdir(folder, { recursive: true });
+  await page.goto(pathToFileURL(file).href);
+  await page.addStyleTag({ content: SHEET_STYLE });
+  const sheets = new Map<string, readonly string[]>();
+
+  // oxlint-disable no-await-in-loop -- A page takes one picture at a time.
+  for (const section of await page.locator("section").all()) {
+    const name = (await section.getAttribute("id")) ?? "";
+    sheets.set(name, await takeSheets(section, { folder, name }));
+  }
+  // oxlint-enable no-await-in-loop
+
+  return sheets;
+};
+
 /**
  * Shows all pictures on one page, with a row for each case and app. The switch at the
  * bottom shows a single case, and the address keeps which. It also makes a picture of
@@ -261,6 +304,9 @@ const takeSheets = async (section: Locator, name: string) => {
  * 3.7 million of them, in a smaller size, in which small text is hard to read. Each begins
  * with the end of the one before it, so that a line that is cut in one is whole in the
  * other.
+ *
+ * A second page has only the parts that changed. It helps to find out what a change did,
+ * but not whether a picture is right, because what is around those parts is missing.
  */
 export default class Overview implements Reporter {
   #tests: readonly TestCase[] = [];
@@ -277,36 +323,47 @@ export default class Overview implements Reporter {
     }
 
     const drawn = await Promise.all(this.#tests.map(readTest));
-    await rm(SHEETS, { force: true, recursive: true });
-    await mkdir(SHEETS, { recursive: true });
-    await writeFile(PAGE, writePage(drawn));
-
+    const changed = drawn.filter(({ result }) => result.state === "changed");
     const browser = await chromium.launch();
     const page = await browser.newPage();
-    await page.goto(pathToFileURL(PAGE).href);
-    await page.addStyleTag({ content: SHEET_STYLE });
-    const toLookAt: string[] = [];
 
-    // oxlint-disable no-await-in-loop -- A page takes one picture at a time.
-    for (const [row, columns] of Map.groupBy(drawn, readRow)) {
-      const name = nameFile(row);
-      const files = await takeSheets(page.locator(`[id="${name}"]`), name);
+    const changes = new Map<Drawn, string>();
 
-      if (columns.some(({ result }) => result.state !== "same")) {
-        toLookAt.push(...files);
-      }
+    // oxlint-disable no-await-in-loop -- The pixels of all pictures at once are too many.
+    for (const one of changed) {
+      changes.set(one, await writeChange(page, one));
     }
     // oxlint-enable no-await-in-loop
 
+    await writeFile(PAGE, writePage(drawn, writeColumn));
+    await writeFile(
+      CHANGES_PAGE,
+      writePage(changed, (one) => changes.get(one) ?? "")
+    );
+
+    const sheets = await takePage(page, { file: PAGE, folder: SHEETS });
+    await takePage(page, { file: CHANGES_PAGE, folder: CHANGES });
     await browser.close();
+
+    const toLookAt = [...Map.groupBy(drawn, readRow)].flatMap(
+      ([row, columns]) =>
+        columns.some(({ result }) => result.state !== "same")
+          ? (sheets.get(nameFile(row)) ?? [])
+          : []
+    );
+
     const states = Map.groupBy(drawn, ({ result }) => result.state);
 
     const counts = [...states].map(
       ([state, { length }]) => `${length} ${state}`
     );
 
-    const sheets = toLookAt.map((file) => `\n  ${file}`);
+    const lines = [
+      `${counts.join(", ")}. See ${PAGE}`,
+      ...toLookAt.map((file) => `  ${file}`),
+      ...(changed.length > 0 ? [`Only what changed: ${CHANGES}`] : []),
+    ];
 
-    console.log(`\n${counts.join(", ")}. See ${PAGE}${sheets.join("")}`);
+    console.log(`\n${lines.join("\n")}`);
   }
 }

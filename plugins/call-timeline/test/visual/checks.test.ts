@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 import type { View } from "../../plugin/test/views.ts";
 import { findOutside } from "../helpers/apps/outside.ts";
 import { createPage } from "../helpers/apps/page.ts";
+import { findChanges } from "../reporters/changes.ts";
 
 const VIEW: View = {
   app: "desktop",
@@ -46,3 +47,55 @@ test("a word that is cut off makes a picture broken, spaces don't", async ({
     expect.stringMatching(/^"a-long-script" sticks out by \d+ pixels$/u),
   ]);
 });
+
+const BEFORE = ["red", "green", "blue", "gray", "white"];
+
+const CHANGES = [
+  { name: "nothing", now: BEFORE, parts: [] },
+  {
+    name: "a line",
+    now: ["red", "black", "blue", "gray", "white"],
+    parts: [{ bottom: 200, top: 100 }],
+  },
+  {
+    name: "two lines far from each other",
+    now: ["black", "green", "blue", "gray", "black"],
+    parts: [
+      { bottom: 100, top: 0 },
+      { bottom: 500, top: 400 },
+    ],
+  },
+  {
+    name: "a line that was added",
+    now: ["red", "black", "green", "blue", "gray", "white"],
+    parts: [{ bottom: 200, top: 100 }],
+  },
+  {
+    name: "a line that was removed",
+    now: ["red", "blue", "gray", "white"],
+    parts: [{ bottom: 200, top: 100 }],
+  },
+];
+
+for (const { name, now, parts } of CHANGES) {
+  test(`the changes of a picture show ${name}`, async ({ page }) => {
+    const draw = async (colors: readonly string[]) => {
+      const lines = colors.map(
+        (color) => `<div style="background: ${color}; height: 100px"></div>`
+      );
+
+      await page.setContent(
+        `<main style="width: 50px">${lines.join("")}</main>`
+      );
+      const picture = await page.locator("main").screenshot({ scale: "css" });
+
+      return `data:image/png;base64,${picture.toString("base64")}`;
+    };
+
+    const pair = { before: await draw(BEFORE), now: await draw(now) };
+
+    expect(await findChanges(page, pair)).toEqual(
+      parts.map((part) => ({ ...part, left: 0, right: 50 }))
+    );
+  });
+}
