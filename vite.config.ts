@@ -15,7 +15,7 @@ const generated = [
 ];
 
 export default defineConfig({
-  test: { projects: ["plugins/*"] },
+  test: { projects: ["packages/*", "plugins/*"] },
   lint: {
     extends: [core, vitest, antiSlop, landmines, selectJsPlugins(["sonarjs"])],
     env: { browser: true, node: true },

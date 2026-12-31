@@ -162,10 +162,7 @@ export const createSession = async <Reply extends Answer>({
       });
       await rm(folder, { force: true, recursive: true });
 
-      await writeFile(
-        path.join(results, "api.jsonl"),
-        api.log.map((reply) => `${JSON.stringify(reply)}\n`).join("")
-      );
+      await writeFile(path.join(results, "api.jsonl"), api.log);
 
       const [mistake] = api.mistakes;
 

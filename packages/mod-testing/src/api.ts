@@ -10,30 +10,31 @@ const MESSAGES = "/v1/messages";
 const EVENTS = { "content-type": "text/event-stream" };
 const JSON_DATA = { "content-type": "application/json" };
 const USAGE = { input_tokens: 10, output_tokens: 10 };
+const LONG_TEXT = 200;
 
-const blockSchema = z.object({
-  text: z.string().default(""),
-  type: z.string(),
-});
-
-const requestSchema = z.object({
+const requestSchema = z.looseObject({
   messages: z.array(
-    z.object({
+    z.looseObject({
       content: z.union([
         z.string().transform((text) => [{ text, type: "text" }]),
-        z.array(blockSchema),
+        z.array(
+          z.looseObject({ text: z.string().optional(), type: z.string() })
+        ),
       ]),
+      role: z.string(),
     })
   ),
   model: z.string(),
   stream: z.literal(true),
-  tools: z.array(z.unknown()).default([]),
+  tools: z.array(z.looseObject({ name: z.string() })).default([]),
 });
+
+type Asked = Readonly<z.infer<typeof requestSchema>>;
 
 /** What Claude Code asks of Claude. */
 export type Request = {
   /** The whole conversation so far: what everybody said, the calls, and their results. */
-  readonly blocks: readonly Readonly<z.infer<typeof blockSchema>>[];
+  readonly blocks: readonly { readonly text: string; readonly type: string }[];
   /** The folder of the project. */
   readonly project: string;
 };
@@ -113,8 +114,8 @@ const writeEvents = (
     .join("");
 };
 
-const readRequest = async (request: IncomingMessage) => {
-  const { data, error } = requestSchema.safeParse(await json(request));
+const readRequest = (body: Json) => {
+  const { data, error } = requestSchema.safeParse(body);
 
   if (error !== undefined) {
     throw new Error(
@@ -124,6 +125,38 @@ const readRequest = async (request: IncomingMessage) => {
 
   return data;
 };
+
+const readBlocks = ({ messages }: Asked) =>
+  messages.flatMap(({ content }) =>
+    content.map(({ text = "", type }) => ({ text, type }))
+  );
+
+const describeAsked = ({ messages, tools, ...settings }: Asked) => {
+  const last = messages.findLastIndex(({ role }) => role === "assistant");
+
+  return {
+    asked: messages.slice(last + 1),
+    settings: { ...settings, tools: tools.map(({ name }) => name) },
+  };
+};
+
+type Known = {
+  readonly asked?: Asked["messages"] | Json;
+  readonly settings?: ReturnType<typeof describeAsked>["settings"];
+};
+
+type Entry =
+  | (Known & { readonly answer: Answer })
+  | (Known & { readonly mistake: string })
+  | { readonly refused: string };
+
+const shorten = (_name: string, value: Json) =>
+  // oxlint-disable-next-line anti-slop/no-runtime-typeof -- That is what tells a text from any other value.
+  typeof value === "string" && value.length > LONG_TEXT
+    ? `${value.slice(0, LONG_TEXT)}… (${value.length} characters)`
+    : value;
+
+const writeLine = (entry: Entry) => `${JSON.stringify(entry, shorten)}\n`;
 
 const describeMistake = (message: string) =>
   JSON.stringify({
@@ -144,22 +177,25 @@ type ApiOptions<Reply extends Answer> = {
  * In between, Claude Code asks for a title of the session. Such a request quotes the
  * person, but has no tools. It belongs to no turn, so `answer` doesn't get to see it. It is
  * only in the log.
+ *
+ * The log has a line for each request. Every request repeats the whole conversation, so
+ * `asked` has only what is new in it. `settings` is all the rest, with only the names of the
+ * tools. A request that got no answer is there too, with the reason.
  */
 export const startApi = async <Reply extends Answer>({
   answer,
   project,
 }: ApiOptions<Reply>) => {
   const answers: Reply[] = [];
-  const log: Answer[] = [];
+  const log: string[] = [];
   const mistakes: Error[] = [];
 
-  const findAnswer = ({ messages, tools }: z.infer<typeof requestSchema>) => {
-    if (tools.length === 0) {
+  const findAnswer = (asked: Asked) => {
+    if (asked.tools.length === 0) {
       return ASIDE;
     }
 
-    const blocks = messages.flatMap(({ content }) => content);
-    const reply = answer({ blocks, project });
+    const reply = answer({ blocks: readBlocks(asked), project });
     answers.push(reply);
 
     return reply;
@@ -169,23 +205,31 @@ export const startApi = async <Reply extends Answer>({
     request: IncomingMessage,
     response: ServerResponse
   ) => {
-    const { pathname } = new URL(request.url ?? "", "http://localhost");
+    const { method = "", url = "" } = request;
+    const { pathname } = new URL(url, "http://localhost");
 
-    if (request.method !== "POST" || pathname !== MESSAGES) {
+    if (method !== "POST" || pathname !== MESSAGES) {
+      log.push(writeLine({ refused: `${method} ${url}` }));
       response.writeHead(404).end();
 
       return;
     }
 
+    let known: Known = {};
+
     try {
-      const asked = await readRequest(request);
+      const body = z.json().parse(await json(request));
+      known = { asked: body };
+      const asked = readRequest(body);
+      known = describeAsked(asked);
       const reply = findAnswer(asked);
-      log.push(reply);
+      log.push(writeLine({ answer: reply, ...known }));
       const message = { id: `msg_${log.length}`, model: asked.model };
       response.writeHead(200, EVENTS).end(writeEvents(reply, message));
     } catch (error) {
       const mistake = error instanceof Error ? error : new Error(String(error));
       mistakes.push(mistake);
+      log.push(writeLine({ mistake: mistake.message, ...known }));
       response.writeHead(400, JSON_DATA).end(describeMistake(mistake.message));
     }
   };

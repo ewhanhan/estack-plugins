@@ -209,7 +209,7 @@ Each test leaves what it did in a folder of its own in `test/out/e2e/results`, a
 | `claude-1-last-drawing.json` | What the mod drew last for the app, in full |
 | `claude-screen.txt`, `claude-screen.png` | What the terminal showed last |
 | `desktop-actual.txt`, `desktop-expected.txt` | If a text differs: what the pane showed, and what it has to show |
-| `api.jsonl` | What the stand-in for the API answered, in order: the calls that Claude made, and what it said when they were done |
+| `api.jsonl` | Each request of Claude Code, in order. `answer` is what it got: the calls that Claude made, or what it said when they were done. `asked` is what was new in the conversation, such as the result of a call. `settings` is the rest, such as the tools. If there was no answer, `mistake` says why. Long texts are cut off |
 | `home` | The home folder of the session: its transcript and saved results in `settings/projects`, and the files of the project |
 
 A resumed session has files with `claude-2` too. The pictures are in `test/out/e2e/pictures`, and the drawings that they were made from in `test/out/e2e/drawings`. Their names end with the ID of the call, such as `toolu_turn2_4`. The texts, the logs and the transcript have the same ID, so you can search for it everywhere.
