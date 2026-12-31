@@ -1,6 +1,8 @@
 ## toolu_subagent_1 · Bash · echo from-the-subagent
 
-✓ Bash  echo from-the-subage…
+✓ Bash  Say hello from the subagent
+
+Say hello from the subagent
 
 echo from-the-subagent
 
@@ -36,7 +38,7 @@ small.png
 
 ## toolu_subagent_5 · Read · IMG_20250914_183022_HDR_portrait_edited_edited.jpeg
 
-✓ Read  …t_edited_edited.jpeg  image
+✓ Read  …_portrait_edited_edited.jpeg  image
 
 IMG_20250914_183022_HDR_portrait_edited_edited.jpeg · 160×90 · 2 KB· Open picture file:///session/
 project/IMG_20250914_183022_HDR_portrait_edited_edited.jpeg
@@ -155,3 +157,36 @@ seq 1 20000; exit 3
 ✓ Read  empty.txt  0 lines
 
 
+
+## toolu_subagent_16 · PowerShell · 1..20000; exit 3
+
+✗ PowerShell  1..20000; exit 3  exit 3
+▎ 62
+
+1..20000; exit 3
+
+… 1,976 earlier lines
+
+5974
+5975
+5976
+5977
+(158 lines)
+6136
+6137
+6138
+6139
+6140
+6141
+6142
+6143
+
+## toolu_subagent_17 · PowerShell · $null
+
+✓ PowerShell  Do nothing in PowerShell
+
+Do nothing in PowerShell
+
+$null
+
+No output

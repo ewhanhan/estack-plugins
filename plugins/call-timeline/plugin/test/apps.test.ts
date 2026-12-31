@@ -143,7 +143,7 @@ describe("the apps", () => {
     });
     await finishCalls(world);
 
-    const { findBox, listBars, resize } = await mountPane($, {
+    const { findBox, resize } = await mountPane($, {
       columns: 80,
       surface: "desktop",
     });
@@ -155,13 +155,11 @@ describe("the apps", () => {
       width: 0,
     });
     expect(await findBox("+1 −1")).toMatchObject({ minWidth: 6 });
-    expect(await listBars()).toEqual([6]);
 
     await resize({ columns: 79 });
 
     expect(await findBox("Edit")).toMatchObject({ width: 12 });
     expect(await findBox("+1 −1")).toMatchObject({ minWidth: 0 });
-    expect(await listBars()).toEqual([]);
   });
 
   test("leave no empty line between cards in VS Code, which draws only their text", async ($, on) => {

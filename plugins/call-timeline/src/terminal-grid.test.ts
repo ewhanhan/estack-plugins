@@ -32,11 +32,9 @@ describe(measureGrid, () => {
     (textColumns) => {
       const grid = measureGrid([slow], textColumns, 0);
 
-      const extras = [
-        grid.barColumns,
-        grid.factColumns,
-        grid.durationColumns,
-      ].filter((width) => width > 0);
+      const extras = [grid.factColumns, grid.durationColumns].filter(
+        (width) => width > 0
+      );
 
       const taken =
         2 +
@@ -63,7 +61,6 @@ describe(measureGrid, () => {
     };
 
     expect(measureGrid([quick], 120, 0)).toMatchObject({
-      barColumns: 0,
       durationColumns: 0,
       factColumns: 0,
     });
@@ -78,26 +75,19 @@ describe(measureExpanded, () => {
     tool: "Edit",
   };
 
-  const measureInList = (textColumns: number) =>
-    measureExpanded(edited, measureGrid([slow, edited], textColumns, 0), 0);
-
   it("leaves no room for a time that the call itself doesn't have", () => {
-    expect(measureInList(120)).toMatchObject({
+    expect(measureExpanded(edited, 120, 0)).toMatchObject({
       durationColumns: 0,
       factColumns: 5,
     });
   });
 
   it("gives up the fact to show the path on one line", () => {
-    const { factColumns, nameColumns } = measureInList(28);
+    const { factColumns, nameColumns } = measureExpanded(edited, 28, 0);
 
     expect(factColumns).toBe(0);
     expect(28 - 2 - nameColumns - 1).toBeGreaterThanOrEqual(
       edited.subject.text.length
     );
-  });
-
-  it("compares the bar with those of the other calls", () => {
-    expect(measureInList(120).longestMs).toBe(62_000);
   });
 });

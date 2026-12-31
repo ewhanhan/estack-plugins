@@ -10,6 +10,7 @@ const PLUGIN = path.join(ROOT, "plugin");
 const OUT = path.join(ROOT, "test/out/visual");
 const COPY = path.join(OUT, "plugin");
 const MARK = "DRAWING ";
+const HANDLE = /"handle":\d+/gu;
 const MAX_OUTPUT = 100_000_000;
 
 await rm(COPY, { force: true, recursive: true });
@@ -57,7 +58,10 @@ const drawCases = async () => {
 const { code, stderr, stdout } = await drawCases();
 const lines = `${stdout}\n${stderr}`.split("\n");
 const isDrawing = (line: string) => line.startsWith(MARK);
-const drawings = lines.filter(isDrawing).map((line) => line.slice(MARK.length));
+
+const drawings = lines
+  .filter(isDrawing)
+  .map((line) => line.slice(MARK.length).replaceAll(HANDLE, '"handle":0'));
 
 if (code !== 0 || drawings.length === 0) {
   const words = lines.filter((line) => !isDrawing(line)).join("\n");

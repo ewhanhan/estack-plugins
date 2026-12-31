@@ -1,3 +1,5 @@
+import path from "node:path";
+
 import type { Scenario, ToolAnswer } from "@estack/mod-testing";
 
 import { PICTURE } from "../../../plugin/test/pictures.ts";
@@ -40,7 +42,8 @@ const TOOLS = {
 
 /**
  * The session of the tests: Claude makes the calls in `calls.ts`, turn by turn. Each tool of
- * the connected server gives an answer that has a form of its own.
+ * the connected server gives an answer that has a form of its own. A Mac has no PowerShell,
+ * so the tool is turned on, and a stand-in runs its commands.
  */
 export const CALLS: Scenario<Planned> = {
   allowedTools: [
@@ -48,11 +51,14 @@ export const CALLS: Scenario<Planned> = {
     "Bash",
     "Edit",
     "NotebookEdit",
+    "PowerShell",
     "Read",
     "ToolSearch",
     "Write",
   ],
   answer: ({ blocks, project }) => answerWith(createCalls(project), blocks),
+  env: { CLAUDE_CODE_USE_POWERSHELL_TOOL: "1" },
   files: PROJECT,
+  programs: { pwsh: path.join(import.meta.dirname, "powershell.ts") },
   servers: { [SERVER]: TOOLS },
 };

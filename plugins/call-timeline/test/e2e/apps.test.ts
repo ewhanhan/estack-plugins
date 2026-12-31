@@ -1,8 +1,10 @@
 import { expect } from "@playwright/test";
 
 import { test } from "../fixtures/session.fixture.ts";
+import { hasFinished } from "../helpers/session/answers.ts";
 import { describeCalls, findSlowCall } from "../helpers/session/calls.ts";
 import { DURATION } from "../helpers/session/outline.ts";
+import { waitUntil } from "../helpers/wait-until.ts";
 import { openTimeline } from "../pages/timeline.page.ts";
 
 const SURFACES = ["desktop", "vscode"] as const;
@@ -51,7 +53,7 @@ for (const surface of SURFACES) {
 
       await timeline.chooseFilter("failed");
 
-      await expect.poll(timeline.countCalls).toBe(6);
+      await expect.poll(timeline.countCalls).toBe(7);
 
       await timeline.chooseFilter("active");
 
@@ -64,6 +66,7 @@ for (const surface of SURFACES) {
 
     test("shows the same in a resumed session", async ({
       calls: { subagent, turns },
+      session,
       startApp,
     }) => {
       const calls = [...turns.flat(), ...subagent];
@@ -73,6 +76,14 @@ for (const surface of SURFACES) {
         // oxlint-disable-next-line no-await-in-loop -- One turn follows the other.
         await timeline.takeTurn();
       }
+
+      await waitUntil(
+        async () =>
+          await Promise.resolve(
+            hasFinished(session.answers, { turns }, turns.length)
+          ),
+        "the subagent is finished"
+      );
 
       await expect.poll(timeline.countCalls).toBe(calls.length);
 

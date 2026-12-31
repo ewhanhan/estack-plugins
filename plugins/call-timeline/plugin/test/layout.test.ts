@@ -78,17 +78,12 @@ describe("the layout", () => {
 });
 
 describe("a small pane", () => {
-  test("drops the bar, then the fact, then the duration", async ($, on) => {
+  test("drops the fact, then the duration", async ($, on) => {
     const world = createWorld(on);
     await startCall($, world, "edit", EDIT, { sends: EDITED });
     await startCall($, world, "test", TEST, { runSeconds: 5, sends: TESTED });
     await world.clock.advance(5 * SECOND);
-    const { readRow, resize } = await mountPane($, { columns: 71 });
-
-    expect(await readRow("edit")).toBe("✓ Edit src/cart/total.ts +1 −1");
-    expect(await readRow("test")).toBe("✓ Bash npm test ━━━━━━ 5.0s");
-
-    await resize({ columns: 46 });
+    const { readRow, resize } = await mountPane($, { columns: 46 });
 
     expect(await readRow("edit")).toBe("✓ Edit src/cart/total.ts +1 −1");
     expect(await readRow("test")).toBe("✓ Bash npm test 5.0s");

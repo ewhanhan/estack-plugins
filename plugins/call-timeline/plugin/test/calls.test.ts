@@ -44,7 +44,7 @@ describe("a call's row", () => {
 
     await world.clock.advance(4 * SECOND);
 
-    expect(await readRow("test")).toBe("✓ Bash npm test ━━━━━━ 5.0s");
+    expect(await readRow("test")).toBe("✓ Bash npm test 5.0s");
   });
 
   test("says why a command failed", async ($, on) => {

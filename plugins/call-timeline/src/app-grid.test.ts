@@ -29,17 +29,15 @@ describe(measureAppGrid, () => {
     });
   });
 
-  it("lines up the bars, facts and durations only in a wide pane", () => {
+  it("lines up the facts and durations only in a wide pane", () => {
     expect(measureAppGrid([slow, quick], 79, 0)).toMatchObject({
       durationColumns: 0,
       factColumns: 0,
-      hasBars: false,
     });
 
     expect(measureAppGrid([slow, quick], 80, 0)).toMatchObject({
       durationColumns: "1m 02s".length,
       factColumns: "3 results".length,
-      hasBars: true,
     });
   });
 
@@ -47,7 +45,6 @@ describe(measureAppGrid, () => {
     expect(measureAppGrid([quick], 120, 0)).toMatchObject({
       durationColumns: 0,
       factColumns: 0,
-      hasBars: false,
     });
   });
 
@@ -63,7 +60,6 @@ describe(measureAppGrid, () => {
 
   it("measures a pane without calls", () => {
     expect(measureAppGrid([], 120, 0)).toMatchObject({
-      hasBars: false,
       nameColumns: 0,
     });
   });

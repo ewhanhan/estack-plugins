@@ -15,13 +15,13 @@ import {
 import { waitUntil } from "../helpers/wait-until.ts";
 
 const BUTTON = /^\s*[╭│╰]/u;
-const BAR_OR_SPACE = /[ ━]{2,}/gu;
+const SPACES = / {2,}/gu;
 
 const describeHead = (head: readonly string[]) =>
   hideChanging(
     head
       .map((line) =>
-        line.replace(DURATION, "").replaceAll(BAR_OR_SPACE, "  ").trimEnd()
+        line.replace(DURATION, "").replaceAll(SPACES, "  ").trimEnd()
       )
       .join("\n")
   );

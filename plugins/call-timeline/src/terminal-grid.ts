@@ -1,12 +1,10 @@
 import type { Call } from "../plugin/types/index.d.ts";
-import { measure } from "./calls.ts";
 import {
   findWidest,
   measureNames,
   readDuration,
   readFact,
 } from "./pane-facts.ts";
-import { measureBar } from "./timing.ts";
 
 const MIN_SUBJECT_COLUMNS = 14;
 
@@ -32,74 +30,44 @@ export const keepFitting = (widths: readonly number[], room: number) => {
   });
 };
 
-type Room = {
-  readonly longestMs: number;
-  readonly minSubjectColumns: number;
-  readonly now: number;
-  readonly textColumns: number;
-};
-
-const fitColumns = (
-  calls: readonly Call[],
-  { longestMs, minSubjectColumns, now, textColumns }: Room
-) => {
-  const nameColumns = measureNames(calls, textColumns);
-
-  const [durationColumns = 0, factColumns = 0, barColumns = 0] = keepFitting(
-    [
-      findWidest(calls, (call) => readDuration(call, now).length),
-      findWidest(calls, ({ phase }) => readFact(phase).length),
-      findWidest(calls, (call) => measureBar(measure(call, now), longestMs)),
-    ],
-    textColumns - ICON_COLUMNS - nameColumns - 2 * WORD_GAP - minSubjectColumns
-  );
-
-  return {
-    barColumns,
-    durationColumns,
-    factColumns,
-    longestMs,
-    nameColumns,
-    textColumns,
-  };
-};
-
-/** The widths of the columns, and what the bars in them compare with. */
-export type Grid = ReturnType<typeof fitColumns>;
-
 /**
  * Measures the columns that these calls share, in lines that are `textColumns`
  * wide. What a call is about gets the room that the others leave, and the others
- * leave it at least 14 columns, as long as there are that many.
+ * leave it at least `minSubjectColumns`, as long as there are that many.
  */
 export const measureGrid = (
   calls: readonly Call[],
   textColumns: number,
-  now: number
-) =>
-  fitColumns(calls, {
-    now,
-    textColumns,
-    longestMs: findWidest(calls, (call) => measure(call, now)),
-    minSubjectColumns: MIN_SUBJECT_COLUMNS,
-  });
+  now: number,
+  minSubjectColumns = MIN_SUBJECT_COLUMNS
+) => {
+  const nameColumns = measureNames(calls, textColumns);
+
+  const [durationColumns = 0, factColumns = 0] = keepFitting(
+    [
+      findWidest(calls, (call) => readDuration(call, now).length),
+      findWidest(calls, ({ phase }) => readFact(phase).length),
+    ],
+    textColumns - ICON_COLUMNS - nameColumns - 2 * WORD_GAP - minSubjectColumns
+  );
+
+  return { durationColumns, factColumns, nameColumns, textColumns };
+};
+
+/** The widths of the columns. */
+export type Grid = ReturnType<typeof measureGrid>;
 
 /**
  * Measures the columns of a call that is expanded, so it needn't line up with the
  * others in the grid. Its path is shown whole, so the other columns make room for all
- * of it. Its bar still compares with those of the others.
+ * of it.
  */
-export const measureExpanded = (
-  call: Call,
-  { longestMs, textColumns }: Grid,
-  now: number
-) =>
-  fitColumns([call], {
-    longestMs,
-    now,
+export const measureExpanded = (call: Call, textColumns: number, now: number) =>
+  measureGrid(
+    [call],
     textColumns,
-    minSubjectColumns:
-      call.subject.kind === "path"
-        ? call.subject.text.length
-        : MIN_SUBJECT_COLUMNS,
-  });
+    now,
+    call.subject.kind === "path"
+      ? call.subject.text.length
+      : MIN_SUBJECT_COLUMNS
+  );

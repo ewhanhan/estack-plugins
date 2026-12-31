@@ -1,6 +1,7 @@
 ## toolu_turn1_1 · Bash · printf '\033[32mok\033[0m \033[1m1,284 tests\033[0m\n'; echo…
 
-✓ Bash printf '\033[32mok\033[0m \033[1m1,284 tests\033[0m\n'; echo 'warning: slow' >&2
+✓ Bash Print how many tests passed, in color
+Print how many tests passed, in color
 [bash, fills the card]
 | printf '\033[32mok\033[0m \033[1m1,284 tests\033[0m\n'; echo 'warning: slow' >&2
 [log, fills the card]
@@ -9,7 +10,8 @@
 
 ## toolu_turn1_2 · Bash · true
 
-✓ Bash true
+✓ Bash Do nothing
+Do nothing
 [bash, fills the card]
 | true
 No output
@@ -41,7 +43,8 @@ No output
 
 ## toolu_turn1_4 · Bash · for i in $(seq 0 20 100); do printf '\r%s%%' $i; done; echo
 
-✓ Bash for i in $(seq 0 20 100); do printf '\r%s%%' $i; done; echo
+✓ Bash Count to 100% on one line
+Count to 100% on one line
 [bash, fills the card]
 | for i in $(seq 0 20 100); do printf '\r%s%%' $i; done; echo
 [log, fills the card]
@@ -73,7 +76,8 @@ No output
 
 ## toolu_turn1_8 · Bash · printf 'NAME\tSIZE\n割引コード\t1\nJo\t12345678\n'
 
-✓ Bash printf 'NAME\tSIZE\n割引コード\t1\nJo\t12345678\n'
+✓ Bash 割引コードの表を表示する
+割引コードの表を表示する
 [bash, fills the card]
 | printf 'NAME\tSIZE\n割引コード\t1\nJo\t12345678\n'
 [log, fills the card]
@@ -83,7 +87,8 @@ No output
 
 ## toolu_turn1_9 · Bash · png;base64,$(base64 < chart.png | tr -d '\n')"
 
-✓ Bash echo "data:image/png;base64,$(base64 < chart.png | tr -d '\n')" image
+✓ Bash Print the chart as a picture image
+Print the chart as a picture
 [bash, fills the card]
 | echo "data:image/png;base64,$(base64 < chart.png | tr -d '\n')"
 [picture, 19 × 5]
@@ -312,6 +317,27 @@ select:WebSearch
 [log, fills the card]
 | WebSearch
 
+## toolu_turn4_7 · Monitor · echo watched
+
+✓ Monitor Changes in the log of the shop
+[json, fills the card]
+| {
+|   "command": "echo watched",
+|   "description": "Changes in the log of the shop",
+|   "timeout_ms": 20000
+| }
+[log]
+| Monitor started (task (id), expires in 20s unless the source ends first; you get one notice at expiry — re-arm if you still need the watch). You will be notified on each event. Keep working — do not poll or sleep. Events may arrive while you are waiting for the user — an event is not their reply.
+
+## toolu_turn4_8 · PowerShell · Write-Output '1,284 割引'
+
+✓ PowerShell Count the discounts
+Count the discounts
+[powershell, fills the card]
+| Write-Output '1,284 割引'
+[log, fills the card]
+| 1,284 割引
+
 ## toolu_turn5_1 · Agent · Prüfe die Benachrichtigungseinstellungen
 
 ✓ Agent Prüfe die Benachrichtigungseinstellungen in background
@@ -321,7 +347,8 @@ select:WebSearch
 ## toolu_subagent_1 · Bash · echo from-the-subagent
 
 ↳ Prüfe die Benachrichtigungseinstellungen
-✓ Bash echo from-the-subagent
+✓ Bash Say hello from the subagent
+Say hello from the subagent
 [bash, fills the card]
 | echo from-the-subagent
 [log, fills the card]
@@ -490,3 +517,38 @@ The result has no text
 ✓ Read 0 lines empty.txt
 [code, from line 1]
 | 
+
+## toolu_subagent_16 · PowerShell · 1..20000; exit 3
+
+↳ Prüfe die Benachrichtigungseinstellungen
+✗ PowerShell 1..20000; exit 3 exit 3 62
+[powershell, fills the card]
+| 1..20000; exit 3
+… 1,976 earlier lines
+[log, fills the card]
+| 5974
+| 5975
+| 5976
+| 5977
+| 5978
+| 5979
+| 5980
+| 5981
+| (234 lines)
+| 6216
+| 6217
+| 6218
+| 6219
+| 6220
+| 6221
+| 62
+| … The rest can't be read.
+
+## toolu_subagent_17 · PowerShell · $null
+
+↳ Prüfe die Benachrichtigungseinstellungen
+✓ PowerShell Do nothing in PowerShell
+Do nothing in PowerShell
+[powershell, fills the card]
+| $null
+No output

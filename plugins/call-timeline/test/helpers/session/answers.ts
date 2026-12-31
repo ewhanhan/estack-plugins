@@ -40,7 +40,7 @@ export const answerWith = (calls: Calls, blocks: Request["blocks"]) => {
 /** Whether all the calls of a turn are made. The last turn ends with the subagent. */
 export const hasFinished = (
   answers: readonly Planned[],
-  { turns }: Calls,
+  { turns }: Pick<Calls, "turns">,
   turn: number
 ) => {
   const last = turn < turns.length ? turn : SUBAGENT;

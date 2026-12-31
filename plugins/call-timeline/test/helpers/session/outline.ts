@@ -8,12 +8,14 @@ const MOST_NATURAL_SPACES = 20;
 
 const RESULTS_FOLDER = /\/[\da-f-]{36}\/tool-results/gu;
 const RESULT_ID = /blob-\d+-\w+/gu;
+const TASK_ID = /\(task \w+/gu;
 
 /** Takes out what is another one in every session. */
 export const hideChanging = (text: string) =>
   hideSession(text)
     .replaceAll(RESULTS_FOLDER, "/(id)/tool-results")
-    .replaceAll(RESULT_ID, "blob-(id)");
+    .replaceAll(RESULT_ID, "blob-(id)")
+    .replaceAll(TASK_ID, "(task (id)");
 
 /** Leaves out most of a long text, which would only hide what matters. */
 export const shortenLines = (lines: readonly string[]) => {

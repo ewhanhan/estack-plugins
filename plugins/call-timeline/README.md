@@ -23,7 +23,9 @@ To update the mod, run `claude plugin update call-timeline@estack-plugins`. To r
 
 The timeline opens at Claude's first tool call, if Claude Code uses the [full screen](https://code.claude.com/docs/en/fullscreen) and the terminal is wide enough. Claude Code decides how wide that is, and asks for less once you have opened the timeline yourself. Anywhere else, run `/timeline` to open it. Once you close it, it stays closed for the rest of the session, or until you run `/timeline` again.
 
-Click a call to see what it did, such as the diff of an edit or the output of a command. In a terminal, you can also use the keyboard. Run `/timeline`, then press a key:
+A command is listed by what Claude says it does, such as `Run the tests`. If Claude doesn't say, you see the command itself.
+
+Click a call to see what it did, such as the diff of an edit, or a command and its output. In a terminal, you can also use the keyboard. Run `/timeline`, then press a key:
 
 - **Up** or **Down** goes to another call, or to the filter at the top.
 - **Enter** expands the call, or collapses it.
@@ -45,7 +47,7 @@ To change these settings, run `/config`:
 
 The mod asks no model for anything, so it uses no tokens.
 
-The newest calls, at most 200, are saved with the conversation on your computer, with their file paths, commands, and error lines. The mod sends nothing anywhere.
+The newest calls, at most 200, are saved with the conversation on your computer, with their file paths, commands or descriptions of them, and error lines. The mod sends nothing anywhere.
 
 While the mod is on, a web fetch or a web search can't move to the background. The conversation also doesn't show the live output of tools that another mod provides.
 

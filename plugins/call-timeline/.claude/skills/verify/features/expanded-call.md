@@ -5,6 +5,7 @@ A press on a call shows what it did, below its line: the diff of an edit, the li
 ## Sub-features
 
 - `expand-tools`: each kind of tool shows its input and its result in its own way. A tool that the timeline doesn't know shows JSON.
+- `expand-described`: a Bash or PowerShell call that Claude described shows the whole description, and below it the command.
 - `expand-running`: a running command shows its latest output, once a second.
 - `expand-later`: an older call shows the same as a new one, also in a resumed session.
 - `expand-pictures`: the desktop app draws PNG files, and so do some terminals. VS Code writes the name.
@@ -32,6 +33,7 @@ Preconditions: for the pictures, Chromium, the desktop app and VS Code are insta
 - Only in a resumed session does everything come from the conversation. For the terminal, no test does that.
 - The desktop app and VS Code get less from Claude Code than a terminal does. When something is missing only there, that's often why.
 - `echo later` ran in the background, so "No output" is right for it.
+- PowerShell is a stand-in, which knows only `Write-Output '…'`, `1..20`, `Start-Sleep 6`, `exit 3` and `$null`, with `; ` between them. Any other command fails, and says so. What Claude Code makes of its output is real. What PowerShell itself prints isn't.
 - While two commands run, neither shows its output before it ends.
 - A few things have no real call: the web tools, tables in Markdown, long diffs, and calls that were refused or stopped. The pictures and `pnpm run test` have those.
 - Whether a terminal draws a picture, and what a click on the link below it does, only a real terminal shows: kitty, Ghostty or iTerm2.

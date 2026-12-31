@@ -1,6 +1,8 @@
 ## toolu_turn1_1 · Bash · printf '\033[32mok\033[0m \033[1m1,284 tests\033[0m\n'; echo…
 
-✓ Bash  printf '\033[32mok\0…
+✓ Bash  Print how many tests passed,…
+
+Print how many tests passed, in color
 
 printf '\033[32mok\033[0m \033[1m1,284 tests\033[0m\n'; echo 'warning: slow' >&2
 
@@ -9,7 +11,9 @@ warning: slow
 
 ## toolu_turn1_2 · Bash · true
 
-✓ Bash  true
+✓ Bash  Do nothing
+
+Do nothing
 
 true
 
@@ -39,7 +43,9 @@ seq 1 20000
 
 ## toolu_turn1_4 · Bash · for i in $(seq 0 20 100); do printf '\r%s%%' $i; done; echo
 
-✓ Bash  for i in $(seq 0 20 …
+✓ Bash  Count to 100% on one line
+
+Count to 100% on one line
 
 for i in $(seq 0 20 100); do printf '\r%s%%' $i; done; echo
 
@@ -63,7 +69,7 @@ No output
 
 ## toolu_turn1_7 · Bash · echo 'AssertionError: expected 90, received 110' >&2; exit 3
 
-✗ Bash  echo 'AssertionError…  exit 3
+✗ Bash  echo 'AssertionError: expect…  exit 3
 ▎ AssertionError: expected 90, received 110
 
 echo 'AssertionError: expected 90, received 110' >&2; exit 3
@@ -73,7 +79,9 @@ AssertionError: expected 90, received 110
 
 ## toolu_turn1_8 · Bash · printf 'NAME\tSIZE\n割引コード\t1\nJo\t12345678\n'
 
-✓ Bash  printf 'NAME\tSIZE\n…
+✓ Bash  割引コードの表を表示する
+
+割引コードの表を表示する
 
 printf 'NAME\tSIZE\n割引コード\t1\nJo\t12345678\n'
 
@@ -83,7 +91,9 @@ Jo      12345678
 
 ## toolu_turn1_9 · Bash · png;base64,$(base64 < chart.png | tr -d '\n')"
 
-✓ Bash  echo "data:image/png…  image
+✓ Bash  Print the chart as a picture  image
+
+Print the chart as a picture
 
 echo "data:image/png;base64,$(base64 < chart.png | tr -d '\n')"
 
@@ -140,7 +150,7 @@ phone.png
 
 ## toolu_turn2_7 · Read · IMG_20250914_183022_HDR_portrait_edited_edited.jpeg
 
-✓ Read  …t_edited_edited.jpeg  image
+✓ Read  …_portrait_edited_edited.jpeg  image
 
 IMG_20250914_183022_HDR_portrait_edited_edited.jpeg · 160×90 · 2 KB· Open picture file:///session/
 project/IMG_20250914_183022_HDR_portrait_edited_edited.jpeg
@@ -233,7 +243,7 @@ df.sum()  # 東京
 
 ## toolu_turn3_8 · Read · Q3 Board Deck — FINAL (revised) v12 [approved by legal].pdf
 
-✓ Read  …proved by legal].pdf
+✓ Read  … v12 [approved by legal].pdf
 
 PDF file read:
 /session/project/Q3 Board Deck —FINAL (revised) v12 [approved by legal].pdf (193 bytes)
@@ -326,8 +336,33 @@ select:WebSearch
 
 WebSearch
 
+## toolu_turn4_7 · Monitor · echo watched
+
+✓ Monitor  Changes in the log of the sh…
+
+{
+  "command": "echo watched",
+  "description": "Changes in the log of the shop",
+  "timeout_ms": 20000
+}
+
+Monitor started (task (id), expires in 20s unless the source
+ends first; you get one notice at expiry — re-arm if you still needthe watch). You will be notified on each event. Keep working — do
+not poll or sleep. Events may arrive while you are waiting for the
+user — an event is not their reply.
+
+## toolu_turn4_8 · PowerShell · Write-Output '1,284 割引'
+
+✓ PowerShell  Count the discounts
+
+Count the discounts
+
+Write-Output '1,284 割引'
+
+1,284 割引
+
 ## toolu_turn5_1 · Agent · Prüfe die Benachrichtigungseinstellungen
 
-✓ Agent  Prüfe die Benachrich…  in background
+✓ Agent  Prüfe die Benachrichtigungse…  in background
 
 Make your own calls.

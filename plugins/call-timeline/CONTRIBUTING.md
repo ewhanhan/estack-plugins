@@ -35,6 +35,7 @@ Files named `terminal-` draw only in a terminal, those named `app-` only in the 
 | `src/marks.ts` | Holds the icon and the color of each phase of a call |
 | `src/layout.ts` | Names the layouts, and says when cards don't fit |
 | `src/tools.ts` | Says for each tool what its calls are about and what they show |
+| `src/shells.ts` | Lists the tools that run a command and answer like Bash |
 | `src/tool.ts`, `src/blocks.ts` | Hold what those descriptions are made of |
 | `src/outcome.ts` | Tells failures, refusals and stopped calls apart |
 | `src/calls.ts`, `src/state.ts` | Hold the list, the filters and what is saved |
@@ -51,7 +52,7 @@ Files named `terminal-` draw only in a terminal, those named `app-` only in the 
 | `src/live-output.ts` | Reads what a running command has printed |
 | `src/file-end.ts` | Reads the last lines of a file |
 | `src/text.ts` | Removes terminal codes from texts, and shortens them |
-| `src/timing.ts` | Writes durations, and measures their bars |
+| `src/timing.ts` | Writes durations |
 | `src/stand-in-pane.ts` | Stands in for Claude Code's pane in the tests of `src/follow.ts` |
 | `src/stand-in-state.ts` | Stands in for the module `claude-code` in the unit tests |
 | `src/icon.svg` | The plugin's icon, which `plugin/.claude-plugin/icon.png` is drawn from |
@@ -75,9 +76,9 @@ A test of a file in `src/` is beside that file. `claude plugin test` finds only 
 A tool that the mod doesn't know shows its input and its answer. To show more for it:
 
 1. Look up its input and its result in `plugin/.claude-plugin/types/claude-code-tools/index.d.ts`. Claude Code writes that file when you start a session with your copy.
-2. Describe it with `defineTool` in `src/tools.ts`, and add it to `TOOLS`. For a path, an address or a search, use `lineSchema`.
+2. If it runs a command and answers like Bash, add it to `SHELLS` in `src/shells.ts`. If not, describe it with `defineTool` in `src/tools.ts`, and add it to `TOOLS`. For a path, an address or a search, use `lineSchema`. For a description, use `descriptionSchema`, which refuses a blank one.
 3. Add an example to the first test in `src/tools.test.ts`.
-4. If it runs commands in a shell, add its name to `SHELLS` in `src/live-output.ts`.
+4. If it isn't in `SHELLS`, but Claude Code writes its output to a file while it runs, as for Monitor, add it to `hasLiveOutput` in `src/live-output.ts`.
 5. Let Claude use it in a session, and expand the call. No check notices a field with a wrong name. The call then looks like one of a tool that the mod doesn't know.
 
 ## Add a setting
@@ -120,6 +121,9 @@ pnpm exec playwright install chromium
    ```
 
 3. Open `test/out/visual/overview.html`. Pictures with a pink outline are new, changed or broken. A changed one shows how it was, how it is, and the difference. It also says how many pixels differ, by how much and where, because a few pixels at the edge of a letter are easy to miss. A broken one says why, for example that a text sticks out of its card. To see one case alone, choose it at the bottom of the page.
+
+   When many changed, `test/out/visual/changes.html` helps to find out what your change did. It has only the parts that differ, before and now, and a pink line shows where in them. It leaves out what is around them, so look at the whole pictures before you approve them.
+
 4. If they look as you want, approve them with `pnpm run test:visual -u all`. With `-u` alone, a picture that is nearly the same as before stays unapproved.
 
 To draw only some of them, add a part of their name, for example `pnpm run test:visual -g "a change"`.
@@ -172,7 +176,7 @@ It shows the first ten places, with 300 characters before and after each. Add a 
 
 The tests of `src/` and the pictures use calls that somebody wrote down. The tests of `src/follow.ts` and `src/conversation.ts` also have stand-ins: one for a pane that scrolls the way that of Claude Code 2.1.358 does, and one for the conversations. None of them can notice when a new version of Claude Code stores its calls or scrolls in another way.
 
-`pnpm run test:e2e` can. It starts the Claude Code that you have installed, with the mod in it. A stand-in for the API makes Claude and a subagent use about fifty tools. The tools are the real ones, so their results are too. You need no account, and your own settings and sessions stay as they are.
+`pnpm run test:e2e` can. It starts the Claude Code that you have installed, with the mod in it. A stand-in for the API makes Claude and a subagent use about fifty tools. The tools are the real ones, so their results are too. Only PowerShell is a stand-in, `test/helpers/session/powershell.ts`, so you needn't install it. You need no account, and your own settings and sessions stay as they are.
 
 | Project | What it checks | What it needs |
 | --- | --- | --- |
@@ -230,7 +234,7 @@ CALLS_FILE="$PWD/test/out/calls.json" claude --plugin-dir plugin --plugin-dir ..
 
 ### Add a call or an app
 
-To check another call, add it to `test/helpers/session/calls.ts`, and the files it needs to `test/helpers/session/project.ts`. To let a connected server answer something else, change `TOOLS` in `test/helpers/session/scenario.ts`. Then approve the texts.
+To check another call, add it to `test/helpers/session/calls.ts`, and the files it needs to `test/helpers/session/project.ts`. To let a connected server answer something else, change `TOOLS` in `test/helpers/session/scenario.ts`. If it's a command for PowerShell, `test/helpers/session/powershell.ts` has to know it, or the call fails. Then approve the texts. To only try a call, [drive a session](#click-through-a-session-yourself) with `call:`.
 
 The messages between an app and Claude Code aren't documented. If an update changes them, correct `packages/mod-testing/src/app.ts`. It stops with the error that Claude Code answered, and `claude-1-messages.log` has the message before it.
 

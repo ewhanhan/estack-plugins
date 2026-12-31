@@ -28,6 +28,7 @@ First see whether all is well: `pnpm run drive turn "click:sleep 0.2" "see:No ou
 | What the pane looks like, its texts or its widths | [The pictures](#verify-how-the-pane-looks) |
 | What the mod reads from a call, a click, the keys or the scrolling | [Whole sessions](#check-what-it-shows-in-a-real-session) |
 | The space inside a card, or how wide its parts are | `pnpm run test:visual edge.test width.test real.test`, which measures it |
+| Code in `src/` that shouldn't change what the pane shows | `pnpm run test`, and [the drawings](#compare-the-drawings) |
 | Only `test/` | `pnpm run check`, and the tests that use it |
 | Nothing, but Claude Code or an app was updated | All of it |
 
@@ -40,12 +41,22 @@ A run of the pictures ends with an error as long as one waits for approval. So r
 1. **Before you edit**, run `BASELINE=before pnpm run test:visual -u all`. It stores how the pane looks now in `test/out/baselines/before`. The approved pictures stay as they are.
 2. Make the change.
 3. Run `pnpm run test`, and then `BASELINE=before pnpm run test:visual`. Both build the mod, so don't run them at the same time. What differs comes from your change, and not from an update of an app.
-4. **Look at the pictures yourself.** Read every sheet that the run lists at its end. Each is a picture in `test/out/visual/sheets` with all the widths of one case in one app. A high one is in several parts, such as `a-long-change-cards-dark-desktop-1-of-3.png`, and you have to read all of them. Look for text that is cut off, parts that overlap, columns that don't line up, and things that are missing. Look at the narrowest width first. Before you call something broken, read "What the pictures don't show" in `CONTRIBUTING.md`.
+4. **Look at the pictures yourself.** When many changed, or to find out what a change did, begin with `test/out/visual/changes`. It has only the parts that differ, before above now. It doesn't show what is around them, so it doesn't replace the sheets. Then read every sheet that the run lists at its end. Each is a picture in `test/out/visual/sheets` with all the widths of one case in one app. A high one is in several parts, such as `a-long-change-cards-dark-desktop-1-of-3.png`, and you have to read all of them. Look for text that is cut off, parts that overlap, columns that don't line up, and things that are missing. Look at the narrowest width first. Before you call something broken, read "What the pictures don't show" in `CONTRIBUTING.md`.
 5. If a picture looks wrong, fix the code, and go back to step 3.
 6. Tell the user what changed in each app, and show them the sheets that matter. The end of the run says how much each picture changed, and where.
 7. If all of them look as the user wants, run `pnpm run test:visual` without `BASELINE`. It can list more pictures, because an app was updated since they were approved. Look at those too, and tell the user. Then run `pnpm run test:visual -u all`. Never approve a picture that you didn't look at.
 
 If nothing changed though you expected it, the cases don't show your change. Add one to `CASES` in `plugin/test/cases.ts`.
+
+## Compare the drawings
+
+When you only clean up code, the mod has to draw the same as before in every case. That is quicker to find out than with pictures, and exact:
+
+```bash
+pnpm exec vp pack && node test/helpers/pictures/draw.ts && cp test/out/visual/drawings.json test/out/before.json
+```
+
+Make the change, and do the first two again. Then `cmp test/out/before.json test/out/visual/drawings.json` has to say nothing. To see that a case covers your code, break it on purpose once: then the files have to differ.
 
 ## Check what it shows in a real session
 
@@ -55,8 +66,8 @@ Run it when a change touches what the mod reads from a call, what a click does, 
 
 When a test fails:
 
-1. Read the message. It names the call by its ID, such as `toolu_turn2_4`, or shows which lines of `test/e2e/__snapshots__` differ.
-2. Open the test's folder in `test/out/e2e/results`. `packages/mod-testing/README.md` of the repository says what each file has. Search for the ID of the call in the messages and in the transcript, and for `hook skipped` in the log.
+1. Read the message. It names the call by its ID, such as `toolu_turn2_4`, shows which lines of `test/e2e/__snapshots__` differ, or lists the parts of the mod that failed.
+2. Open the test's folder in `test/out/e2e/results`. `packages/mod-testing/README.md` of the repository says what each file has. Search for the ID of the call in the messages and in the transcript.
 3. Find out whether the mod, Claude Code or the test is wrong, and say which. After an update of Claude Code, it's often the messages between it and an app, in `packages/mod-testing/src/app.ts` of the repository.
 4. If you need to know what Claude Code tells a mod about a call, [drive a session](#drive-a-session-yourself) to that call, and end with `type:/calls see:Wrote`. Then read `calls.json`.
 5. If only the text is new, and it's right, read all of the difference. Then run `pnpm run test:e2e --project=sessions -u`, and once more without `-u`.
@@ -76,6 +87,12 @@ The approved pictures aren't in Git. So a picture that is new or changed doesn't
 pnpm run drive --name narrow --size 120x40 turn type:/timeline "see:All ▾" "click:sleep 0.2" "see:No output"
 ```
 
+- To try a call that the session doesn't make, use `call:` with the tool and its input as JSON. The drive goes on while it runs, so you can look at it before it ends:
+
+  ```bash
+  pnpm run drive "call:PowerShell {\"command\":\"Write-Output 'early'; Start-Sleep 6\"}" "see:Write-Output" "click:Write-Output" wait:2
+  ```
+
 - It stops at the first step that fails, says why, and ends with an error. A step that worked proves little: read what the screen showed after it.
 - Each step leaves `claude-<number>.txt` and `.png` in `test/out/drive/<name>`, and the end of the session leaves the log, the transcript and the files. The next drive with that name removes them.
 - To run several at once, build first, and start each with `node test/helpers/session/drive.ts` and a name of its own. Four at once work well.
@@ -86,11 +103,11 @@ pnpm run drive --name narrow --size 120x40 turn type:/timeline "see:All ▾" "cl
 
 | Run | What it leaves |
 | --- | --- |
-| `test:visual` | `test/out/visual/sheets`, `test/out/visual/overview.html`, and what the mod drew in `test/out/visual/drawings.json` |
+| `test:visual` | `test/out/visual/sheets`, `test/out/visual/changes`, `test/out/visual/overview.html`, and what the mod drew in `test/out/visual/drawings.json` |
 | `test:e2e` | A folder for each test in `test/out/e2e/results`, and `test/out/e2e/pictures` |
 | `drive` | `test/out/drive/<name>` |
 
-`packages/mod-testing/README.md` of the repository says what each file of a session has. When a part of the mod fails, only the log of Claude Code says so: search for `hook skipped`. `drawings.json` and the files in `home` are large, so don't read them whole. Look at their shape first, for example with `jq 'keys'`, and then at one entry. In `api.jsonl`, the start of each line has what matters: `cut -c1-600 api.jsonl`.
+`packages/mod-testing/README.md` of the repository says what each file of a session has. When a part of the mod fails, only the log of Claude Code says so. `test:e2e`, `drive` and `play` look for that, and end with an error that lists it. It names the event or the timer and the error, but no line, so look for those in `src/`. `drawings.json` and the files in `home` are large, so don't read them whole. Look at their shape first, for example with `jq 'keys'`, and then at one entry. In `api.jsonl`, the start of each line has what matters: `cut -c1-600 api.jsonl`.
 
 Copy what you want to keep before the next run removes it. All of `test/out` stays out of Git, and so has to stay everything that has paths of this computer or comes from a session of the user.
 

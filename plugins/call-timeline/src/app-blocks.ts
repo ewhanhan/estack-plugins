@@ -2,6 +2,7 @@ import type { RenderSurface } from "claude-code";
 
 import { note } from "./blocks.ts";
 import type { Block } from "./blocks.ts";
+import { SHELLS } from "./shells.ts";
 import { writeNumber } from "./text.ts";
 
 const HUNK_START = /^@@ -\d+(?:,\d+)? \+\d+(?:,\d+)? @@/mu;
@@ -33,10 +34,14 @@ const fitNumbers = (block: Block & { readonly kind: "code" }) => {
     : [note(describeLines(startLine, last)), unnumbered];
 };
 
+const COMMAND_LANGUAGES: ReadonlySet<string | undefined> = new Set(
+  SHELLS.values()
+);
+
 const isSafeToFill = ({ language, source }: Block & { kind: "code" }) =>
   language === "json" ||
   language === "log" ||
-  (language === "bash" && !source.includes("\n"));
+  (COMMAND_LANGUAGES.has(language) && !source.includes("\n"));
 
 const fillWidth = (text: string, columns: number) => {
   const lines = text.split("\n");

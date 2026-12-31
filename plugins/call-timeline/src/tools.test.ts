@@ -51,6 +51,41 @@ describe(findTool, () => {
       "image",
     ],
     [
+      "Bash",
+      {
+        command: "date; uptime",
+        description: "Show current date and system uptime",
+      },
+      { stderr: "", stdout: "11:32 up 7 days" },
+      { kind: "text", text: "Show current date and system uptime" },
+      "",
+    ],
+    [
+      "Monitor",
+      {
+        command: "tail -f app.log | grep ERROR",
+        description: "Errors in the app log",
+        timeout_ms: 300_000,
+      },
+      { taskId: "b1", timeoutMs: 300_000 },
+      { kind: "text", text: "Errors in the app log" },
+      "",
+    ],
+    [
+      "PowerShell",
+      { command: "Get-Date -Format D", description: "Show the date" },
+      { stderr: "", stdout: "Thursday, December 31, 2026" },
+      { kind: "text", text: "Show the date" },
+      "",
+    ],
+    [
+      "PowerShell",
+      { command: "npm run dev" },
+      { backgroundTaskId: "b1", stderr: "", stdout: "" },
+      { kind: "text", text: "npm run dev" },
+      "in background",
+    ],
+    [
       "WebSearch",
       { query: "claude code mods" },
       {
@@ -303,6 +338,87 @@ describe(findTool, () => {
       kind: "output",
       text: "the result",
     });
+  });
+
+  it.each([[" "], [null], [7]])(
+    "shows a command by itself when its description is %j",
+    (description) => {
+      const use = createUse({ command: "date", description });
+
+      expect(findTool("Bash").explain(use)).toContainEqual({
+        kind: "code",
+        language: "bash",
+        source: "date",
+      });
+    }
+  );
+
+  it.each(
+    ["Bash", "Monitor", "PowerShell"].flatMap((name) =>
+      [{}, { description: " " }, { description: null }, { description: 7 }].map(
+        (described) => [name, described] as const
+      )
+    )
+  )("names a call of %s with %j by its command", (name, described) => {
+    const use = createUse({ command: "date", ...described });
+
+    expect(findTool(name).readSubject(use)).toStrictEqual({
+      kind: "text",
+      text: "date",
+    });
+  });
+
+  it("shows all that a watch was given, and what came back", () => {
+    const input = {
+      description: "Deployments",
+      timeout_ms: 300_000,
+      ws: { url: "wss://example.com/deployments" },
+    };
+
+    const use = createUse(input, { taskId: "b1" }, "Monitor started");
+
+    expect(findTool("Monitor").explain(use)).toStrictEqual([
+      {
+        kind: "code",
+        language: "json",
+        source: JSON.stringify(input, null, 2),
+      },
+      { kind: "output", text: "Monitor started" },
+    ]);
+  });
+
+  it.each([
+    ["runs", null],
+    ["is over", { isError: false, result: { stderr: "", stdout: "11:32" } }],
+    ["failed", { isError: true, result: "Error: no" }],
+  ])(
+    "shows the whole description above a command that %s",
+    (_when, answered) => {
+      const input = {
+        command: "date; uptime",
+        description: "Show current date\nand \u001B[1msystem uptime",
+      };
+
+      const answer = answered === null ? null : { ...answered, text: "11:32" };
+
+      expect(
+        findTool("Bash").explain({ answer, input }).slice(0, 2)
+      ).toStrictEqual([
+        { kind: "note", text: "Show current date and system uptime" },
+        { kind: "code", language: "bash", source: "date; uptime" },
+      ]);
+    }
+  );
+
+  it("shows a command of PowerShell like one of Bash, in its own language", () => {
+    const input = { command: "Get-Date", description: "Show the date" };
+    const use = createUse(input, { stderr: "", stdout: "Thursday" });
+
+    expect(findTool("PowerShell").explain(use)).toStrictEqual([
+      { kind: "note", text: "Show the date" },
+      { kind: "code", language: "powershell", source: "Get-Date" },
+      { kind: "output", text: "Thursday" },
+    ]);
   });
 
   it("shows the command and the error of a command that failed", () => {

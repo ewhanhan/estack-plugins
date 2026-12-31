@@ -7,6 +7,7 @@ import { toFileUrl } from "./file-url.ts";
 import { readCells } from "./notebook.ts";
 import { splitPath } from "./paths.ts";
 import { picture, readPrinted } from "./pictures.ts";
+import { SHELLS } from "./shells.ts";
 import { count, shortenEnd, toLines, toOneLine, writeNumber } from "./text.ts";
 import { anyTool, defineTool } from "./tool.ts";
 import type { Tool } from "./tool.ts";
@@ -20,6 +21,7 @@ const toText = (text: string) => ({ kind: "text", text }) satisfies Subject;
 const toLine = (text: string) => shortenEnd(toOneLine(text), MAX_LINE_LENGTH);
 
 const lineSchema = z.string().transform(toLine);
+const descriptionSchema = lineSchema.pipe(z.string().min(1));
 
 const hunksSchema = z.array(
   z.object({
@@ -173,36 +175,66 @@ const explainPrinted = (text: string) => {
   return printed === null ? output(text) : [printed];
 };
 
-const bash = defineTool({
-  input: z.object({ command: z.string() }),
-  result: z.object({
-    backgroundTaskId: z.string().optional(),
-    isImage: z.boolean().default(false),
-    isWhole: z.boolean().default(true),
-    stderr: z.string(),
-    stdout: z.string(),
-  }),
-  subject: (input) => toText(input.command),
-  note: (result) => {
-    if (result.isImage) {
-      return "image";
-    }
-
-    return result.backgroundTaskId === undefined ? "" : "in background";
-  },
-  asked: (input) => code(input.command, { language: "bash" }),
-  answered: (result, input) => [
-    ...code(input.command, { language: "bash" }),
-    ...(result.isImage
-      ? [
-          ...explainPrinted(result.stdout),
-          ...(result.stderr === "" ? [] : output(result.stderr)),
-        ]
-      : output([result.stdout, result.stderr].filter(Boolean).join("\n"), {
-          isWhole: result.isWhole,
-        })),
-  ],
+const commandSchema = z.object({
+  command: z.string(),
+  description: descriptionSchema.optional().catch(undefined),
 });
+
+const printedSchema = z.object({
+  backgroundTaskId: z.string().optional(),
+  isImage: z.boolean().default(false),
+  isWhole: z.boolean().default(true),
+  stderr: z.string(),
+  stdout: z.string(),
+});
+
+const defineShell = (language: string) => {
+  const explainCommand = ({
+    command,
+    description,
+  }: z.infer<typeof commandSchema>) => [
+    ...(description === undefined ? [] : [note(description)]),
+    ...code(command, { language }),
+  ];
+
+  return defineTool({
+    input: commandSchema,
+    result: printedSchema,
+    subject: ({ command, description }) => toText(description ?? command),
+    note: (result) => {
+      if (result.isImage) {
+        return "image";
+      }
+
+      return result.backgroundTaskId === undefined ? "" : "in background";
+    },
+    asked: explainCommand,
+    answered: (result, input) => [
+      ...explainCommand(input),
+      ...(result.isImage
+        ? [
+            ...explainPrinted(result.stdout),
+            ...(result.stderr === "" ? [] : output(result.stderr)),
+          ]
+        : output([result.stdout, result.stderr].filter(Boolean).join("\n"), {
+            isWhole: result.isWhole,
+          })),
+    ],
+  });
+};
+
+const watchSchema = z.object({ description: descriptionSchema });
+
+const monitor: Tool = {
+  ...anyTool,
+  readSubject: (use) => {
+    const { data } = watchSchema.safeParse(use.input);
+
+    return data === undefined
+      ? anyTool.readSubject(use)
+      : toText(data.description);
+  },
+};
 
 const webFetch = defineTool({
   input: z.object({ url: lineSchema }),
@@ -274,9 +306,13 @@ const agent = defineTool({
 });
 
 const TOOLS: ReadonlyMap<string, Tool> = new Map([
+  ...Array.from(
+    SHELLS,
+    ([tool, language]) => [tool, defineShell(language)] as const
+  ),
   ["Agent", agent],
-  ["Bash", bash],
   ["Edit", edit],
+  ["Monitor", monitor],
   ["NotebookEdit", notebookEdit],
   ["Read", read],
   ["ToolSearch", toolSearch],
@@ -289,8 +325,13 @@ const TOOLS: ReadonlyMap<string, Tool> = new Map([
  * Finds what the timeline knows about a tool. To show another tool better than
  * `anyTool` does, define it above and add it to `TOOLS`.
  *
- * Paths, addresses and searches are read as one line without terminal codes, because a
- * single control character keeps the whole pane from being drawn.
+ * Paths, addresses, searches and the descriptions of commands are read as one line
+ * without terminal codes, because a single control character keeps the whole pane from
+ * being drawn.
+ *
+ * Claude describes most commands in a few words, which say more in a short line than the
+ * start of the command does. That is Claude's word for it, so an expanded call has the
+ * command itself below.
  *
  * Every picture that `Read` found has a link to its file, which needs the path as it
  * came. `Write` shows a new file whole, because it has no changes. An `Agent` in

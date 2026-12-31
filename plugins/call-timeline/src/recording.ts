@@ -4,7 +4,7 @@ import type { EngineInterface, On } from "claude-code";
 import type { Agent, Phase, Subject } from "../plugin/types/index.d.ts";
 import { addCall, changePhase } from "./calls.ts";
 import { addFlight, endFlight, endTurn, findFlight } from "./flights.ts";
-import { isShell, watchCommand } from "./live-output.ts";
+import { hasLiveOutput, watchCommand } from "./live-output.ts";
 import { readOutcome } from "./outcome.ts";
 import { removeRoot } from "./paths.ts";
 import { changeCalls, changeFlights, flights } from "./state.ts";
@@ -123,7 +123,7 @@ export const recordCalls = (on: On) => {
       return await next(e);
     }
 
-    if (isShell(tool)) {
+    if (hasLiveOutput(tool)) {
       await watchCommand($, id);
     }
 
