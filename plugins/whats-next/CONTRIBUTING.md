@@ -1,22 +1,8 @@
 # Development
 
-You need Node 22.18 or newer, [pnpm](https://pnpm.io), and the `claude` command.
+First, [set up the repository](../../CONTRIBUTING.md). That page also says how to try your copy, change the icon and release a version.
 
-```bash
-pnpm install
-pnpm run types
-pnpm run verify
-```
-
-`pnpm run types` downloads the types of the mod API for your version of Claude Code. Run it again after you update Claude Code.
-
-`pnpm run verify` checks, builds and tests the mod. To run only a part, use `pnpm run check` or `pnpm run test`.
-
-To try your copy, start a session with it. The session loads the mod again each time you run `pnpm run build`:
-
-```bash
-claude --plugin-dir plugin
-```
+Run the commands on this page in `plugins/whats-next`.
 
 | File | What it does |
 | --- | --- |
@@ -36,16 +22,6 @@ claude --plugin-dir plugin
 | `plugin/` | What people install. The build adds `hooks/register.js`, `hooks/click-layer.js` and `hooks/spinner.js` |
 | `evals/` | Measures how good the suggestions are |
 
-## Change the icon
-
-Edit `src/icon.svg`, then draw the PNG from it again, and commit both. This needs [resvg](https://github.com/linebender/resvg), for example from `brew install resvg`:
-
-```bash
-pnpm run icon
-```
-
-The plugin directory keeps the icon from the first time the plugin is saved or submitted there. A later change doesn't reach the listing.
-
 ## Check the quality of the suggestions
 
 The tests can't tell whether a suggestion is useful. After you change the instructions in `src/suggestions.ts`, run this command:
@@ -61,7 +37,7 @@ Each run also plays a control, `evals/control.ts`: a short prompt with none of t
 To compare your change with the last commit, save the old file and name it:
 
 ```bash
-git show HEAD:src/suggestions.ts > evals/previous.ts
+git show HEAD:./src/suggestions.ts > evals/previous.ts
 pnpm run eval --against evals/previous.ts
 ```
 
@@ -76,15 +52,3 @@ Each run is saved in `evals/results/`, with the prompts, the conversations, the 
 The two models see only the names and the prompts, so the tables say nothing about the icons. To check those, look at the `kind` of each suggestion in that file.
 
 A single run shows only large differences. For smaller ones, add `--runs 3`. To check the setting for one or two suggestions, add `--count 1` or `--count 2`.
-
-## Release a version
-
-1. Raise `version` in `plugin/.claude-plugin/plugin.json`, and commit it. People get an update only when this number changes.
-2. Tag the commit with the same number, and push both:
-
-   ```bash
-   git tag -m "Release 0.1.0" v0.1.0
-   git push origin main v0.1.0
-   ```
-
-GitHub Actions then builds the mod, tests it, and puts it on the `release` branch. People install from that branch, because `main` doesn't contain the built file.

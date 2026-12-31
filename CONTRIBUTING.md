@@ -1,0 +1,70 @@
+# Development
+
+You need Node 22.18 or newer, [pnpm](https://pnpm.io), and the `claude` command. Run this in the root of the repository:
+
+```bash
+pnpm install
+pnpm run types
+pnpm run verify
+```
+
+`pnpm run types` downloads the types of the mod API for your version of Claude Code. Run it again after you update Claude Code.
+
+`pnpm run verify` checks, builds and tests every mod. To run only a part, use `pnpm run check` or `pnpm run test`.
+
+## Work on one mod
+
+Each mod has a folder in `plugins/`. Its `CONTRIBUTING.md` says which file does what, and what else you can run there. These commands work in the folder of every mod:
+
+| Command | What it does |
+| --- | --- |
+| `pnpm run verify` | Checks, builds and tests this mod |
+| `pnpm exec vp run build` | Builds it |
+| `pnpm exec vp run types` | Downloads the types of the mod API, for this mod only |
+| `pnpm exec vp run icon` | Draws its icon again |
+
+To try your copy, start a session with it. The session loads the mod again each time you build it:
+
+```bash
+claude --plugin-dir plugin
+```
+
+## Find the shared settings
+
+| File | What it does |
+| --- | --- |
+| `vite.config.ts` | Holds the rules of the linter and the formatter. A rule for one mod goes under `overrides` |
+| `tooling/pack.ts` | Says how a mod is built |
+| `tooling/tasks.ts` | Holds the commands that every mod has |
+| `tooling/tsconfig/node.json` | Has the TypeScript settings for code that runs in Node. The other two extend it |
+| `tooling/tsconfig/mod.json` | Has those for the code of a mod |
+| `tooling/tsconfig/browser.json` | Has those for tests that also run code in a browser |
+| `pnpm-workspace.yaml` | Has the version of every package, under `catalog` |
+| `.claude-plugin/marketplace.json` | Lists the mods that people can install |
+
+A `package.json` has no versions, only `catalog:`. To add a package, run `pnpm add` in the folder of the mod. pnpm then adds its version to the catalog, and refuses one that differs from the version there.
+
+## Change an icon
+
+Edit `src/icon.svg` in the folder of the mod, then draw the PNG from it again, and commit both. This needs [resvg](https://github.com/linebender/resvg), for example from `brew install resvg`:
+
+```bash
+pnpm exec vp run icon
+```
+
+The plugin directory keeps the icon from the first time the plugin is saved or submitted there. A later change doesn't reach the listing.
+
+## Release a version
+
+Each mod has its own version, so you release one at a time.
+
+1. Raise `version` in the mod's `plugin/.claude-plugin/plugin.json`, commit it, and push `main`. People get an update only when this number changes.
+2. Tag the commit, and push the tag. For What's next, that's:
+
+   ```bash
+   claude plugin tag plugins/whats-next/plugin --push
+   ```
+
+   The tag has the name and the version of the mod, such as `whats-next--v0.5.0`.
+
+GitHub Actions then builds the mod, tests it, and puts it on its own branch, such as `release/whats-next`. People install from that branch, because `main` doesn't contain the built files.

@@ -1,22 +1,8 @@
 # Development
 
-You need Node 22.18 or newer, [pnpm](https://pnpm.io), and the `claude` command.
+First, [set up the repository](../../CONTRIBUTING.md). That page also says how to try your copy, change the icon and release a version.
 
-```bash
-pnpm install
-pnpm run types
-pnpm run verify
-```
-
-`pnpm run types` downloads the types of the mod API for your version of Claude Code. Run it again after you update Claude Code.
-
-`pnpm run verify` checks, builds and tests the mod. To run only a part, use `pnpm run check` or `pnpm run test`.
-
-To try your copy, start a session with it. The session loads the mod again each time you run `pnpm run build`:
-
-```bash
-claude --plugin-dir plugin
-```
+Run the commands on this page in `plugins/call-timeline`.
 
 Files named `terminal-` draw only in a terminal, those named `app-` only in the apps, and those named `pane-` in both.
 
@@ -257,16 +243,6 @@ After you change `src/follow.ts` or `src/conversation.ts`, or update Claude Code
 2. Click **Back to Claude**. The subagent's calls have that button for as long as its conversation is on screen.
 3. Wait a minute after the subagent has finished, and expand one of its calls again. It has no button.
 
-## Change the icon
-
-Edit `src/icon.svg`, then draw the PNG from it again, and commit both. This needs [resvg](https://github.com/linebender/resvg), for example from `brew install resvg`:
-
-```bash
-pnpm run icon
-```
-
-The plugin directory keeps the icon from the first time the plugin is saved or submitted there. A later change doesn't reach the listing.
-
 ## Draw the pictures of the README again
 
 ```bash
@@ -280,15 +256,3 @@ This plays the session in `test/helpers/readme/shop.ts` twice, and replaces both
 Claude Code has no way for a mod to read the output of a command that still runs. It does write that output to a temporary file, and `src/live-output.ts` reads it there. This isn't documented, so a new version of Claude Code can break it. Then people see the output only when the command finishes.
 
 After you update Claude Code, expand a command while it runs, and see whether its output appears.
-
-## Release a version
-
-1. Raise `version` in `plugin/.claude-plugin/plugin.json`, and commit it. People get an update only when this number changes.
-2. Tag the commit with the same number, and push both:
-
-   ```bash
-   git tag -m "Release <version>" v<version>
-   git push origin main v<version>
-   ```
-
-GitHub Actions then builds the mod, tests it, and puts it on the `release` branch. People install from that branch, because `main` doesn't contain the built file.

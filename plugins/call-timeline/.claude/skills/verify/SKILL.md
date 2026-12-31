@@ -11,10 +11,10 @@ description: Checks how the timeline pane looks in the terminal, the Claude desk
 
 | Program | What for | If it's missing |
 | --- | --- | --- |
-| `claude`, Node, pnpm | Everything | `CONTRIBUTING.md`, under "Development" |
+| `claude`, Node, pnpm | Everything | `CONTRIBUTING.md` in the root of the repository, under "Development" |
 | Chromium of Playwright | The pictures: `test:visual`, and `test:e2e` without `--project=sessions` | `pnpm exec playwright install chromium`. It's a download, so ask first |
 | Claude desktop app, VS Code with the Claude Code extension | The same pictures | Ask the user. The rest works without them |
-| `resvg` | Only `pnpm run icon` | `CONTRIBUTING.md`, under "Change the icon" |
+| `resvg` | Only `pnpm exec vp run icon` | `CONTRIBUTING.md` in the root of the repository, under "Change an icon" |
 
 An account isn't needed. Nothing in the repository uses `jq` or `rg`, but they help with [large files](#where-to-look-afterward). `jq` comes with macOS.
 

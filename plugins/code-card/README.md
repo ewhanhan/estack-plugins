@@ -3,8 +3,8 @@
 A mod for [Claude Code](https://code.claude.com/docs/en/overview) that puts copy buttons on the code blocks in Claude's replies. In a shell block, each command gets its own button.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ewhanhan/claude-code-card/main/.github/images/card-dark.png">
-  <img alt="Claude answers with three git commands in a card. Each command has a copy button at its right, and one in the top edge copies them all. The pointer is on the button of the second command. After a click, that button is a check mark." src="https://raw.githubusercontent.com/ewhanhan/claude-code-card/main/.github/images/card-light.png">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ewhanhan/claude-plugins-estack/main/plugins/code-card/.github/images/card-dark.png">
+  <img alt="Claude answers with three git commands in a card. Each command has a copy button at its right, and one in the top edge copies them all. The pointer is on the button of the second command. After a click, that button is a check mark." src="https://raw.githubusercontent.com/ewhanhan/claude-plugins-estack/main/plugins/code-card/.github/images/card-light.png">
 </picture>
 
 ## Install
@@ -12,12 +12,12 @@ A mod for [Claude Code](https://code.claude.com/docs/en/overview) that puts copy
 You need Claude Code 2.1.358 or newer. Run this command, then start a new session:
 
 ```bash
-claude plugin install code-card --marketplace ewhanhan/claude-code-card
+claude plugin install code-card --marketplace ewhanhan/claude-plugins-estack
 ```
 
 During the installation, Claude Code warns that a hook may approve or rewrite every tool call. It says so because it can't check the mod's code. The mod has no hooks on tool calls.
 
-To update the mod, run `claude plugin update code-card@ewhanhan-code-card`. To remove it, run the same command with `uninstall` instead of `update`.
+To update the mod, run `claude plugin update code-card@ewhanhan-plugins`. To remove it, run the same command with `uninstall` instead of `update`.
 
 ## Use
 
@@ -50,7 +50,7 @@ A shell block that sets a variable or an option, or defines a function, has one 
 
 ## Contribute
 
-See [CONTRIBUTING.md](https://github.com/ewhanhan/claude-code-card/blob/main/CONTRIBUTING.md).
+See [CONTRIBUTING.md](https://github.com/ewhanhan/claude-plugins-estack/blob/main/plugins/code-card/CONTRIBUTING.md).
 
 ## License
 

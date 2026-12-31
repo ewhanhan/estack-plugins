@@ -3,8 +3,8 @@
 A mod for [Claude Code](https://code.claude.com/docs/en/overview) that lists Claude's tool calls beside your conversation, while they happen.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ewhanhan/claude-call-timeline/main/.github/images/timeline-dark.png">
-  <img alt="A conversation on the left, and the timeline on the right. In the timeline, each call is a card. The card of a failed npm test has a red edge and names the failing test, an edit is expanded and shows the change as a colored diff, and the card of a running npm test has an orange edge." src="https://raw.githubusercontent.com/ewhanhan/claude-call-timeline/main/.github/images/timeline-light.png">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/ewhanhan/claude-plugins-estack/main/plugins/call-timeline/.github/images/timeline-dark.png">
+  <img alt="A conversation on the left, and the timeline on the right. In the timeline, each call is a card. The card of a failed npm test has a red edge and names the failing test, an edit is expanded and shows the change as a colored diff, and the card of a running npm test has an orange edge." src="https://raw.githubusercontent.com/ewhanhan/claude-plugins-estack/main/plugins/call-timeline/.github/images/timeline-light.png">
 </picture>
 
 ## Install
@@ -12,12 +12,12 @@ A mod for [Claude Code](https://code.claude.com/docs/en/overview) that lists Cla
 You need Claude Code 2.1.358 or newer. Run this command, then start a new session:
 
 ```bash
-claude plugin install call-timeline --marketplace ewhanhan/claude-call-timeline
+claude plugin install call-timeline --marketplace ewhanhan/claude-plugins-estack
 ```
 
 During the installation, Claude Code may warn that a hook can approve or rewrite every tool call. The mod sees every call, because it lists them. It passes each one on unchanged.
 
-To update the mod, run `claude plugin update call-timeline@ewhanhan-call-timeline`. To remove it, run the same command with `uninstall` instead of `update`.
+To update the mod, run `claude plugin update call-timeline@ewhanhan-plugins`. To remove it, run the same command with `uninstall` instead of `update`.
 
 ## Use
 
@@ -61,7 +61,7 @@ While the mod is on, a web fetch or a web search can't move to the background. T
 
 ## Contribute
 
-See [CONTRIBUTING.md](https://github.com/ewhanhan/claude-call-timeline/blob/main/CONTRIBUTING.md).
+See [CONTRIBUTING.md](https://github.com/ewhanhan/claude-plugins-estack/blob/main/plugins/call-timeline/CONTRIBUTING.md).
 
 ## License
 
