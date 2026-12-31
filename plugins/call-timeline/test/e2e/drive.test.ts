@@ -1,0 +1,97 @@
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { readdir, readFile } from "node:fs/promises";
+import path from "node:path";
+import { text } from "node:stream/consumers";
+
+import { test as base, expect } from "@playwright/test";
+
+const DRIVE = path.join(import.meta.dirname, "../helpers/session/drive.ts");
+
+type Driven = {
+  readonly code: number | null;
+  readonly complaint: string;
+  readonly printed: string;
+  readonly results: string;
+};
+
+type Fixtures = {
+  readonly drive: (...steps: readonly string[]) => Promise<Driven>;
+};
+
+const test = base.extend<Fixtures>({
+  // oxlint-disable-next-line no-empty-pattern -- Playwright asks for the braces, also when a fixture needs no other one.
+  drive: async ({}, use, info) => {
+    await use(async (...steps) => {
+      const results = info.outputPath("drive");
+
+      // oxlint-disable-next-line landmines/no-cold-start-in-test -- Whether it starts, and how it ends, is what these tests are about.
+      const child = spawn(process.execPath, [
+        DRIVE,
+        "--name",
+        results,
+        ...steps,
+      ]);
+
+      const [printed, complaint] = await Promise.all([
+        text(child.stdout),
+        text(child.stderr),
+        once(child, "close"),
+      ]);
+
+      return { code: child.exitCode, complaint, printed, results };
+    });
+  },
+});
+
+test("a drive does each step, and leaves what the screen showed after it", async ({
+  drive,
+}) => {
+  const { code, printed, results } = await drive(
+    "turn",
+    "click:sleep 0.2",
+    "see:No output",
+    "type:/calls",
+    "see:Wrote 9 calls"
+  );
+
+  expect(code, printed).toBe(0);
+
+  await expect(
+    readFile(path.join(results, "claude-3.txt"), "utf-8")
+  ).resolves.toContain("No output");
+
+  await expect(readdir(results)).resolves.toEqual(
+    expect.arrayContaining(["api.jsonl", "calls.json", "claude-5.png", "home"])
+  );
+});
+
+test("a drive stops at a step that fails, says why, and leaves a trace", async ({
+  drive,
+}) => {
+  const { code, complaint, results } = await drive("size:wide", "turn");
+
+  expect(code).toBe(1);
+  expect(complaint).toContain('It stopped here: Error: "wide" isn\'t a size');
+
+  const files = await readdir(results);
+
+  expect(files).toEqual(expect.arrayContaining(["claude-trace", "home"]));
+  expect(files).not.toContain("claude-2.txt");
+});
+
+for (const { steps, title } of [
+  { steps: [], title: "no step" },
+  { steps: ["turn", "jump:high"], title: "a step that doesn't exist" },
+]) {
+  test(`a drive with ${title} starts nothing, and says which steps there are`, async ({
+    drive,
+  }) => {
+    const { code, complaint, results } = await drive(...steps);
+
+    expect(code).toBe(1);
+    expect(complaint).toMatch(/click:<text> .*\n.*gone:<text> /u);
+    expect(complaint).toContain("let Claude make the calls of its next turn");
+    await expect(readdir(results)).rejects.toThrow("ENOENT");
+  });
+}

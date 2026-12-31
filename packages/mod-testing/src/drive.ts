@@ -197,7 +197,7 @@ export const drive = async <Page, Reply extends Answer>({
   });
 
   const window = readSize(values.size);
-  const out = path.join(mod.root, "test/out/drive", values.name);
+  const out = path.resolve(mod.root, "test/out/drive", values.name);
   await rm(out, { force: true, recursive: true });
   await mkdir(out, { recursive: true });
 
