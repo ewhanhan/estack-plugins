@@ -4,7 +4,7 @@ import { writeFile } from "node:fs/promises";
 import path from "node:path";
 import { createInterface } from "node:readline";
 
-import type { RenderElement, RenderPropsOf } from "claude-code";
+import type { PromptFillMode, RenderElement, RenderPropsOf } from "claude-code";
 import { z } from "zod";
 
 import type { View } from "./drawing.ts";
@@ -41,9 +41,28 @@ const answerSchema = z.discriminatedUnion("subtype", [
   }),
 ]);
 
+const fillSchema = z.object({
+  request: z.object({
+    mode: z.enum(["append", "insert", "replace"]),
+    subtype: z.literal("ui_prompt_fill"),
+    text: z.string(),
+  }),
+  request_id: z.string(),
+  type: z.literal("control_request"),
+});
+
 const messageSchema = z.discriminatedUnion("type", [
+  fillSchema,
   z.object({ response: answerSchema, type: z.literal("control_response") }),
   z.object({ session_id: z.string(), type: z.literal("result") }),
+]);
+
+const expectedSchema = z.union([
+  z.looseObject({ type: z.enum(["control_response", "result"]) }),
+  z.looseObject({
+    request: z.looseObject({ subtype: z.literal("ui_prompt_fill") }),
+    type: z.literal("control_request"),
+  }),
 ]);
 
 const kindSchema = z.looseObject({ type: z.string() });
@@ -61,7 +80,7 @@ const LONGEST_MESSAGE = 5000;
 
 const parseLine = (line: string) => {
   try {
-    return kindSchema.parse(JSON.parse(line));
+    return expectedSchema.parse(JSON.parse(line));
   } catch {
     return null;
   }
@@ -70,7 +89,7 @@ const parseLine = (line: string) => {
 const readMessage = (line: string) => {
   const message = parseLine(line);
 
-  if (message?.type !== "control_response" && message?.type !== "result") {
+  if (message === null) {
     return null;
   }
 
@@ -161,6 +180,14 @@ type Message =
       readonly request: Request;
       readonly request_id: string;
       readonly type: "control_request";
+    }
+  | {
+      readonly response: {
+        readonly request_id: string;
+        readonly response: { readonly filled: true };
+        readonly subtype: "success";
+      };
+      readonly type: "control_response";
     };
 
 const createViewport = ({ columns, rows }: View) =>
@@ -215,6 +242,8 @@ type AppOptions = {
   readonly view: AppView;
 };
 
+type Fill = { readonly mode: PromptFillMode; readonly text: string };
+
 /** A Claude Code that an app talks to, with the mod in it. */
 export type App = {
   /** Chooses a value in the part of the mod that has a key, such as a filter. */
@@ -223,7 +252,16 @@ export type App = {
   readonly close: () => Promise<void>;
   /** Asks for what the mod draws here, or would draw at another size. */
   readonly draw: (view?: View) => Promise<RenderElement>;
-  /** Presses the part of the mod that has a key. */
+  /**
+   * What the mod has put in the prompt box of the app so far, in order. After a press, the
+   * text is there as soon as `press` is done. This is only what reached the app. How an app
+   * joins it with a draft is the app's own code, which doesn't run here.
+   */
+  readonly fills: readonly Fill[];
+  /**
+   * Presses the part of the mod that has a key. The old drawing can stay for a moment after
+   * that, so wait for the change that you expect.
+   */
   readonly press: (key: string) => Promise<void>;
   /** Asks for what the mod draws here, in a form in which `findPart` finds its parts. */
   readonly read: () => Promise<Part>;
@@ -236,9 +274,9 @@ export type App = {
 
 /**
  * Starts the Claude Code that is installed, the way the desktop app and VS Code do: as a
- * program that exchanges messages with the app. The app asks it for what the mod draws, and
- * tells it what the person presses. None of these messages is documented. It waits until the
- * mod is ready.
+ * program that exchanges messages with the app. The app asks it for what the mod draws,
+ * tells it what the person presses, and takes what the mod puts in the prompt box. None of
+ * these messages is documented. It waits until the mod is ready.
  *
  * When Claude Code ends by itself, or sends a message in another form, everything that waits
  * for an answer fails at once, and says so. If it doesn't answer at its start, it's ended.
@@ -290,6 +328,7 @@ export const openApp = async ({
     );
   };
 
+  const fills: Fill[] = [];
   const messages: string[] = [];
   const questions = new Map<string, PromiseWithResolvers<unknown>>();
   let turn: PromiseWithResolvers<string> | null = null;
@@ -327,6 +366,26 @@ export const openApp = async ({
   const waitFor = async <Value>(promise: Promise<Value>) =>
     await Promise.race([promise, end, mistake.promise]);
 
+  const send = (message: Message) => {
+    const text = JSON.stringify(message);
+    record("app", text);
+    claude.stdin.write(`${text}\n`);
+  };
+
+  const fill = ({ request, request_id: id }: z.infer<typeof fillSchema>) => {
+    const { mode, text } = request;
+    fills.push({ mode, text });
+
+    send({
+      response: {
+        request_id: id,
+        response: { filled: true },
+        subtype: "success",
+      },
+      type: "control_response",
+    });
+  };
+
   claude.stdin.on("error", recordError);
 
   createInterface({ input: claude.stdout }).on("line", (line) => {
@@ -339,6 +398,8 @@ export const openApp = async ({
       if (message?.type === "result") {
         turn?.resolve(message.session_id);
         turn = null;
+      } else if (message?.type === "control_request") {
+        fill(message);
       } else if (message !== null) {
         answer(message.response);
       }
@@ -346,12 +407,6 @@ export const openApp = async ({
       mistake.reject(error);
     }
   });
-
-  const send = (message: Message) => {
-    const text = JSON.stringify(message);
-    record("app", text);
-    claude.stdin.write(`${text}\n`);
-  };
 
   const ask = async (request: Request) => {
     const id = `question-${questions.size + 1}`;
@@ -414,7 +469,7 @@ export const openApp = async ({
 
       await ask({
         surface,
-        answers: ["ui_copy"],
+        answers: ["ui_copy", "ui_prompt_fill"],
         client_id: CLIENT,
         subtype: "ui_attach",
         viewport: createViewport(opened),
@@ -435,6 +490,7 @@ export const openApp = async ({
   const app: App = {
     close,
     draw,
+    fills,
     read,
     choose: async (key, value) => {
       await press(key, { subtype: "ui_select", value });
