@@ -282,35 +282,38 @@ describe("an expanded call", () => {
     expect(await findPath(path)).toMatchObject({ wrap: "wrap" });
   });
 
-  test("gives the whole name of a tool of an MCP server", async ($, on) => {
+  test("gives the whole name of a tool that its line doesn't have", async ($, on) => {
     const world = createWorld(on);
     const sends = { sends: { result: "", text: "" } };
-    const teams: Input = { tool: "mcp__github__list_teams" };
-    await startCall($, world, "teams", teams, sends);
+    const teams = "mcp__github__list_teams";
+    const resource = "ReadMcpResourceTool";
+    await startCall($, world, "teams", { tool: teams }, sends);
+    await startCall(
+      $,
+      world,
+      "resource",
+      { server: "github", tool: resource, uri: "repo://shop" },
+      sends
+    );
     await startCall($, world, "edit", EDIT, { sends: EDITED });
-    const { find, pressCall } = await mountPane($);
+    const { pressCall, readTexts } = await mountPane($);
+
+    const countNames = async (name: string) => {
+      const texts = await readTexts();
+
+      return texts.filter((text) => text === name).length;
+    };
+
+    expect(await countNames(teams)).toBe(0);
+    expect(await countNames(resource)).toBe(1);
+
     await pressCall("teams");
 
-    expect(await find({ text: "mcp__github__list_teams" })).toBeDefined();
+    expect(await countNames(teams)).toBe(1);
 
-    await pressCall("edit");
+    await pressCall("resource");
 
-    expect(await find({ text: "mcp__github__list_teams" })).toBeUndefined();
-  });
-
-  test("says so when Claude Code can't go to it", async ($, on) => {
-    const world = createWorld(on);
-    await startCall($, world, "edit", EDIT, { sends: EDITED });
-    const { pressCall, pressReveal } = await mountPane($);
-    await pressCall("edit");
-
-    expect(world.toasts).toEqual([]);
-
-    await pressReveal(world);
-
-    expect(world.toasts).toEqual([
-      "Claude Code can't find that call. If it's further up in the conversation, scroll there and try again.",
-    ]);
+    expect(await countNames(resource)).toBe(2);
   });
 
   test("shows a picture, with its facts in words", async ($, on) => {
@@ -527,28 +530,26 @@ describe("an expanded call", () => {
 });
 
 describe("a call that this session can't look up", () => {
-  test("says that a compaction took it, and still leads to it", async ($, on) => {
+  test("says that a compaction may have taken it", async ($, on) => {
     const world = createWorld(on);
     world.saved = [SAVED];
     const terminal = await mountPane($);
     await terminal.pressCall("saved");
 
     expect(await terminal.readTexts()).toContain(
-      "Claude Code has compacted the conversation since. What this call did can't be read anymore."
+      "What this call did can't be read anymore. Most likely, Claude Code has compacted the conversation since."
     );
-    expect(await terminal.readReveal()).toBe("Show in conversation →");
   });
 
   test("says that a subagent of another session made it", async ($, on) => {
     const world = createWorld(on);
     world.saved = [{ ...SAVED, agent: { id: "a", task: "Fix the total" } }];
-    const { pressCall, readReveal, readTexts } = await mountPane($);
+    const { pressCall, readTexts } = await mountPane($);
     await pressCall("saved");
 
     expect(await readTexts()).toContain(
       "This session can't read what this subagent did. A forked session has only the list."
     );
-    expect(await readReveal()).toBe("Show where it started →");
   });
 });
 
@@ -599,67 +600,68 @@ describe("the calls of subagents", () => {
 
   test("lead to the subagent, and back", async ($, on) => {
     const world = await startMixed($, on);
-    const { pressCall, pressReveal, readReveal, resize } = await mountPane($);
+
+    const { pressCall, pressConversation, readConversation, resize } =
+      await mountPane($);
+
     await pressCall("a-1");
 
-    expect(await readReveal()).toBe("Open subagent →");
+    expect(await readConversation()).toBe("Open subagent →");
 
-    await pressReveal(world);
+    await pressConversation();
 
     expect(world.viewedId).toBe("a");
 
     await resize({ viewedId: "a" });
 
-    expect(await readReveal()).toBe("← Back to Claude");
+    expect(await readConversation()).toBe("← Back to Claude");
 
-    await pressReveal(world);
+    await pressConversation();
 
     expect(world.viewedId).toBeNull();
   });
 
-  test("lead to where the subagent started once it is gone", async ($, on) => {
+  test("lead nowhere once the subagent is gone", async ($, on) => {
     const world = await startMixed($, on);
-    world.tasks.clear();
-    const { pressCall, readReveal } = await mountPane($);
+
+    const { pressCall, pressConversation, readConversation, resize } =
+      await mountPane($);
+
     await pressCall("a-1");
+    world.tasks.clear();
+    await pressConversation();
 
-    expect(await readReveal()).toBe("Show where it started →");
+    expect(world.toasts).toEqual([
+      "Claude Code can't open that conversation right now.",
+    ]);
+
+    await resize({});
+
+    expect(await readConversation()).toBeUndefined();
   });
 
-  test("lead back while the one that started theirs is shown", async ($, on) => {
-    const world = await startMixed($, on);
-    world.tasks.delete("b");
-    world.viewedId = "a";
+  for (const id of ["b-1", "claude-1"]) {
+    test(`lead back from another subagent, as ${id} does`, async ($, on) => {
+      const world = await startMixed($, on);
+      world.tasks.delete("b");
+      world.viewedId = "a";
 
-    const { pressCall, pressReveal, readReveal, resize } = await mountPane($, {
-      viewedId: "a",
+      const { pressCall, pressConversation, readConversation, resize } =
+        await mountPane($, { viewedId: "a" });
+
+      await pressCall(id);
+
+      expect(await readConversation()).toBe("← Back to Claude");
+
+      await pressConversation();
+
+      expect(world.viewedId).toBeNull();
+
+      await resize({ viewedId: null });
+
+      expect(await readConversation()).toBeUndefined();
     });
-
-    await pressCall("b-1");
-
-    expect(await readReveal()).toBe("← Back to Claude");
-
-    await pressReveal(world);
-
-    expect(world.viewedId).toBeNull();
-
-    await resize({ viewedId: null });
-
-    expect(await readReveal()).toBe("Show where it started →");
-  });
-
-  test("make way for Claude's own when that is to be shown", async ($, on) => {
-    const world = await startMixed($, on);
-    world.viewedId = "a";
-    const { pressCall, pressReveal, readReveal } = await mountPane($);
-    await pressCall("claude-1");
-
-    expect(await readReveal()).toBe("Show in conversation →");
-
-    await pressReveal(world);
-
-    expect(world.viewedId).toBeNull();
-  });
+  }
 
   test("are told apart when Claude Code knows no task", async ($, on) => {
     const world = createWorld(on);
@@ -952,6 +954,20 @@ describe("the apps", () => {
     expect(await readCall()).toEqual(["Edit", "+1 −1", "total.ts  src/cart/"]);
   });
 
+  test("say whose a tool is where there is room for that", async ($, on) => {
+    const world = createWorld(on);
+    const sends = { sends: succeed({}) };
+    const search: Input = { query: "cart", tool: "mcp__github__search_issues" };
+    await startCall($, world, "search", search, sends);
+    const { readTexts, resize } = await mountPane($, { surface: "desktop" });
+
+    expect(await readTexts()).toContain("search_issues");
+
+    await resize({ columns: 49 });
+
+    expect(await readTexts()).toContain("search_issues (github)");
+  });
+
   test("say below a call why it failed", async ($, on) => {
     const world = createWorld(on);
     await startCall($, world, "test", TEST, { sends: TEST_FAILED });
@@ -988,6 +1004,11 @@ describe("the apps", () => {
     });
 
     expect(await findBox("Edit")).toMatchObject({ width: 12 });
+    expect(await findBox("total.ts  src/cart/")).toMatchObject({
+      flexGrow: 1,
+      minWidth: 0,
+      width: 0,
+    });
     expect(await findBox("+1 −1")).toMatchObject({ minWidth: 6 });
     expect(await listBars()).toEqual([6]);
 
@@ -1030,38 +1051,6 @@ describe("the apps", () => {
     expect(labels).toEqual([lines, lines, lines]);
   });
 
-  test("draw what a command printed as code, to copy it", async ($, on) => {
-    const world = createWorld(on);
-    const shown = "diff --git a/a.ts b/a.ts\n@@ -1 +1 @@\n-one\n+two";
-    await startCall($, world, "test", TEST, { sends: TEST_FAILED });
-    await startCall(
-      $,
-      world,
-      "diff",
-      { command: "git diff", tool: "Bash" },
-      {
-        sends: succeed({ interrupted: false, stderr: "", stdout: shown }),
-      }
-    );
-    const { listCode, pressCall } = await mountPane($, { surface: "desktop" });
-    await pressCall("test");
-
-    expect(await listCode()).toEqual([
-      { language: "bash", source: "npm test" },
-      {
-        language: "log",
-        source: expect.stringContaining("AssertionError"),
-      },
-    ]);
-
-    await pressCall("diff");
-
-    expect(await listCode()).toEqual([
-      { language: "bash", source: "git diff" },
-      { language: "diff", source: shown },
-    ]);
-  });
-
   test("lead from an expanded call to its subagent", async ($, on) => {
     const world = createWorld(on);
     world.tasks.set("a", "Fix the cart total");
@@ -1073,15 +1062,16 @@ describe("the apps", () => {
       { sends: EDITED }
     );
 
-    const { pressCall, pressReveal, readReveal } = await mountPane($, {
-      surface: "desktop",
-    });
+    const { pressCall, pressConversation, readConversation } = await mountPane(
+      $,
+      { surface: "desktop" }
+    );
 
     await pressCall("edit");
 
-    expect(await readReveal()).toBe("Open subagent →");
+    expect(await readConversation()).toBe("Open subagent →");
 
-    await pressReveal(world);
+    await pressConversation();
 
     expect(world.viewedId).toBe("a");
   });
@@ -1130,6 +1120,20 @@ describe("the pane", () => {
 
     await finishCalls(world);
   });
+
+  for (const surface of ["terminal", "desktop", "vscode"] as const) {
+    test(`keeps the filter whole beside long totals in ${surface}`, async ($, on) => {
+      createWorld(on);
+      const { listBoxes } = await mountPane($, { surface });
+      const boxes = await listBoxes();
+
+      const header = boxes.findIndex(
+        ({ alignItems }) => alignItems === "center"
+      );
+
+      expect(boxes[header + 1]).toEqual({ flexShrink: 0 });
+    });
+  }
 
   test("lists only the calls that the filter lets through", async ($, on) => {
     const world = createWorld(on);

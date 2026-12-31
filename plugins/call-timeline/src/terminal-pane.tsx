@@ -40,7 +40,7 @@ export const Timeline = ({
   layout,
   now,
   onFilter,
-  onReveal,
+  onOpen,
   onToggle,
   parts,
   rows,
@@ -100,7 +100,7 @@ export const Timeline = ({
             )}
             expanded={expanded}
             gap={0}
-            onReveal={onReveal}
+            onOpen={onOpen}
             onToggle={onToggle}
             parts={parts}
           />

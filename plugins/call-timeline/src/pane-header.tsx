@@ -27,6 +27,9 @@ type HeaderProps = {
 /**
  * The filter, how long all calls ran, and how many need attention. Those that may wait
  * for the person come first, because the end of the line can be cut.
+ *
+ * The box around the filter keeps VS Code from stretching it over the line, and a
+ * terminal from cutting it.
  */
 export const Header = ({
   calls,
@@ -61,16 +64,14 @@ export const Header = ({
           value={filter}
         />
       </Box>
-      <Box flexShrink={1} minWidth={0}>
-        <Text wrap={wrap}>
-          <Text dimColor>{keepTogether(formatDuration(total))}</Text>
-          {counts.map(({ amount, kind }) => (
-            <Text color={MARKS[kind].color}>
-              {keepTogether(" ·")} {keepTogether(`${amount} ${kind}`)}
-            </Text>
-          ))}
-        </Text>
-      </Box>
+      <Text wrap={wrap}>
+        <Text dimColor>{keepTogether(formatDuration(total))}</Text>
+        {counts.map(({ amount, kind }) => (
+          <Text color={MARKS[kind].color}>
+            {keepTogether(" ·")} {keepTogether(`${amount} ${kind}`)}
+          </Text>
+        ))}
+      </Text>
     </Box>
   );
 };

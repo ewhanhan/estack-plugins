@@ -263,17 +263,6 @@ const TOOLS: ReadonlyMap<string, Tool> = new Map([
  */
 export const findTool = (name: string) => TOOLS.get(name) ?? anyTool;
 
-const readMcpName = (tool: string) => {
-  const [prefix, server, ...action] = tool.split("__");
-
-  return prefix === "mcp" && server !== undefined && action.length > 0
-    ? { action: action.join("__"), server }
-    : null;
-};
-
-/** Whether a tool belongs to an MCP server. */
-export const isMcpTool = (tool: string) => readMcpName(tool) !== null;
-
 /**
  * Names a tool. For one of an MCP server that is what it does, and then whose it is, as
  * in `create_issue (github)`. Where that is longer than `maxLength`, only what it does is
@@ -283,13 +272,14 @@ export const nameTool = (
   tool: string,
   maxLength = Number.POSITIVE_INFINITY
 ) => {
-  const name = readMcpName(tool);
+  const [prefix, server = "", ...rest] = tool.split("__");
+  const action = rest.join("__");
 
-  if (name === null) {
+  if (prefix !== "mcp" || server === "" || action === "") {
     return tool;
   }
 
-  const whole = `${name.action} (${name.server})`;
+  const whole = `${action} (${server})`;
 
-  return whole.length > maxLength ? name.action : whole;
+  return whole.length > maxLength ? action : whole;
 };

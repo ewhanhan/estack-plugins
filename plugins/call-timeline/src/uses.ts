@@ -31,27 +31,13 @@ export const toAnswer = (ran: ToolCallResult) =>
 
 /**
  * The input and the result of a call, or why there are none. It is `gone` when the
- * conversation was compacted since, and `unreadable` when a subagent made it whose
- * conversation this session can't read.
+ * conversation doesn't have it, mostly because that was compacted since. It is
+ * `unreadable` when a subagent made it whose conversation this session can't read.
  */
 export type Found =
   | { readonly kind: "found"; readonly use: Use }
   | { readonly kind: "gone" }
   | { readonly kind: "unreadable" };
-
-/**
- * The calls of Claude or of a subagent that its conversation has. Null when this session
- * can't read that conversation.
- */
-export const readUses = async ($: EngineInterface, agent: Call["agent"]) => {
-  const messages = await $.session.messages(
-    agent === null ? {} : { agentId: agent.id }
-  );
-
-  return "deny" in messages
-    ? null
-    : messages.flatMap(({ toolUses }) => toolUses);
-};
 
 /**
  * Finds the input and the result of a call. One without a result yet isn't remembered,
@@ -64,13 +50,17 @@ export const findUse = async ($: EngineInterface, { agent, id }: Call) => {
     return { kind: "found", use: known } satisfies Found;
   }
 
-  const uses = await readUses($, agent);
+  const messages = await $.session.messages(
+    agent === null ? {} : { agentId: agent.id }
+  );
 
-  if (uses === null) {
+  if ("deny" in messages) {
     return { kind: "unreadable" } satisfies Found;
   }
 
-  const saved = uses.find((use) => use.tool_use_id === id);
+  const saved = messages
+    .flatMap(({ toolUses }) => toolUses)
+    .find((use) => use.tool_use_id === id);
 
   if (saved === undefined) {
     return { kind: "gone" } satisfies Found;

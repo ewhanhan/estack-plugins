@@ -8,7 +8,8 @@ import type { Layout } from "./layout.ts";
 import { MARKS } from "./marks.ts";
 import { Detail } from "./pane-blocks.tsx";
 import type { DetailParts } from "./pane-blocks.tsx";
-import { CallButton, REVEAL_LABELS } from "./pane-button.tsx";
+import { CallButton, labelConversation } from "./pane-button.tsx";
+import { CONVERSATION } from "./pane-keys.ts";
 import type { ExpandedListedCall, ListedCall } from "./pane-list.tsx";
 
 const EDGES_COLUMNS = 4;
@@ -122,11 +123,11 @@ export const ExpandedAppCall = ({
   blocks,
   call,
   columns,
-  destination,
   grid,
   layout,
   now,
-  onReveal,
+  onOpen,
+  otherConversation,
   parts,
   ...button
 }: ExpandedAppCallProps) => {
@@ -170,9 +171,16 @@ export const ExpandedAppCall = ({
             parts={parts}
           />
         ))}
-        <Button key="reveal" onPress={onReveal}>
-          {REVEAL_LABELS[destination]}
-        </Button>
+        {otherConversation === null ? null : (
+          <Button
+            key={CONVERSATION}
+            onPress={async () => {
+              await onOpen(otherConversation);
+            }}
+          >
+            {labelConversation(otherConversation)}
+          </Button>
+        )}
       </Box>
     </Box>
   );

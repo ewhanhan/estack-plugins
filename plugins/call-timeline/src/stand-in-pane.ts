@@ -3,16 +3,20 @@ import type { Args, EngineInterface, On, ResultOf } from "claude-code";
 
 import type { Call, Filter } from "../plugin/types/index.d.ts";
 import { FILTERS } from "./calls.ts";
+import { openConversation } from "./conversation.ts";
+import type { Conversation } from "./conversation.ts";
 import { goToToggled } from "./follow.ts";
 import type { Place } from "./follow.ts";
-import { callKey, entryKey, PANE } from "./pane-keys.ts";
+import { callKey, CONVERSATION, entryKey, PANE } from "./pane-keys.ts";
 import { calls, filter, isDismissed, openedId } from "./state.ts";
 
 const nothing = (value?: never) => ({ value });
 
 const BODY_ROWS = 9;
+const AGENTS_ROWS = 3;
 const CARD_ROWS = 3;
 const EXPANDED_ROWS = 7;
+const CONVERSATION_ROWS = 3;
 
 type Raised = "command.run" | "ui.close" | "ui.focus" | "ui.key" | "ui.scroll";
 
@@ -34,7 +38,8 @@ const MOVES = { down: "abovePrompt:next", up: "abovePrompt:previous" } as const;
 /**
  * Stands in for Claude Code and its pane, because `claude plugin test` has no way to
  * see where a mod scrolls. The pane shows nine rows, and a call takes three, or seven
- * when it is expanded. It moves the way a pane of Claude Code 2.1.358 does:
+ * when it is expanded. Then the last three before its edge are the button that opens
+ * another conversation. It moves the way a pane of Claude Code 2.1.358 does:
  *
  * - After the mod scrolls to the end, the pane stays there while the list grows. Any
  *   other move ends that, even when the person scrolls to the end.
@@ -43,6 +48,8 @@ const MOVES = { down: "abovePrompt:next", up: "abovePrompt:previous" } as const;
  * - A click leaves the keyboard in the prompt box, and then the mod can't move the focus.
  * - While there is more than fits, the up and down keys scroll, unless the mod says
  *   otherwise.
+ * - With a subagent on screen, a list of the agents takes three rows from the pane. The
+ *   first row in view stays the same, so what is at the end goes out of view.
  *
  * `readMore` gives the lines out of view, as the pane says it: `↑ 3 more · ↓ 6 more`.
  */
@@ -53,6 +60,7 @@ export const createPane = async (register: (on: On, place: Place) => void) => {
   let focused: string | null = null;
   let hasKeyboard = false;
   let position: number | "end" = 0;
+  let bodyRows = BODY_ROWS;
 
   const layOut = async () => {
     const expandedId = await read($, openedId);
@@ -67,12 +75,24 @@ export const createPane = async (register: (on: On, place: Place) => void) => {
 
       return {
         id,
-        button: { key: callKey(id, isExpanded), rows: 1, top: top + 1 },
-        entry: { key: entryKey(id, isExpanded), rows: rows - top, top },
+        areas: [
+          { key: callKey(id, isExpanded), rows: 1, top: top + 1 },
+          { key: entryKey(id, isExpanded), rows: rows - top, top },
+          ...(isExpanded
+            ? [
+                {
+                  key: CONVERSATION,
+                  rows: CONVERSATION_ROWS,
+                  top: rows - 1 - CONVERSATION_ROWS,
+                },
+              ]
+            : []),
+        ],
+        buttonKey: callKey(id, isExpanded),
       };
     });
 
-    const end = Math.max(0, rows - BODY_ROWS);
+    const end = Math.max(0, rows - bodyRows);
     const offset = position === "end" ? end : Math.min(position, end);
 
     return { end, entries, offset, rows };
@@ -105,7 +125,7 @@ export const createPane = async (register: (on: On, place: Place) => void) => {
       {
         ...SITE,
         origin,
-        bodyRows: BODY_ROWS,
+        bodyRows,
         by: wanted - offset,
         contentRows: rows,
         offset: wanted,
@@ -122,14 +142,14 @@ export const createPane = async (register: (on: On, place: Place) => void) => {
     const { entries, offset } = await layOut();
 
     const area = entries
-      .flatMap(({ button, entry }) => [button, entry])
+      .flatMap(({ areas }) => areas)
       .find((one) => one.key === key);
 
     if (area === undefined) {
       return { deny: `Nothing in the pane has the key ${key}.` };
     }
 
-    const lowest = area.top + area.rows - BODY_ROWS;
+    const lowest = area.top + area.rows - bodyRows;
 
     return await scroll(Math.min(area.top, Math.max(offset, lowest)), BY_MOD);
   };
@@ -147,22 +167,30 @@ export const createPane = async (register: (on: On, place: Place) => void) => {
       }
     );
 
-  const ui: Pick<EngineInterface["ui"], "focus" | "open" | "scroll"> = {
-    focus: async ({ key }) =>
-      hasKeyboard
-        ? await focus(key, BY_MOD)
-        : { deny: "The prompt box has the keyboard." },
-    open: async () => await Promise.resolve({ isPlaced: true }),
-    scroll: async ({ to }) => {
-      if (to === "end" || to === "start") {
-        return await scroll(to === "end" ? to : 0, BY_MOD);
-      }
+  const ui: Pick<EngineInterface["ui"], "focus" | "open" | "scroll" | "view"> =
+    {
+      focus: async ({ key }) =>
+        hasKeyboard
+          ? await focus(key, BY_MOD)
+          : { deny: "The prompt box has the keyboard." },
+      open: async () => await Promise.resolve({ isPlaced: true }),
+      scroll: async ({ to }) => {
+        if (to === "end" || to === "start") {
+          return await scroll(to === "end" ? to : 0, BY_MOD);
+        }
 
-      return "key" in to
-        ? await reveal(to.key)
-        : { deny: "The stand-in has no conversation." };
-    },
-  };
+        return "key" in to
+          ? await reveal(to.key)
+          : { deny: "The stand-in has no conversation." };
+      },
+      view: async ({ agentId }) => {
+        const { offset } = await layOut();
+        position = offset;
+        bodyRows = agentId === undefined ? BODY_ROWS : BODY_ROWS - AGENTS_ROWS;
+
+        return {};
+      },
+    };
 
   // SAFETY: The hooks under test call nothing else. Another call fails the test.
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- See above.
@@ -186,7 +214,7 @@ export const createPane = async (register: (on: On, place: Place) => void) => {
 
   const focusCall = async (index: number) => {
     const { entries } = await layOut();
-    const key = entries[index]?.button.key;
+    const key = entries[index]?.buttonKey;
 
     if (key !== undefined) {
       await focus(key, BY_PERSON);
@@ -196,7 +224,7 @@ export const createPane = async (register: (on: On, place: Place) => void) => {
   const findFocused = async () => {
     const { entries } = await layOut();
 
-    return entries.findIndex(({ button }) => button.key === focused);
+    return entries.findIndex(({ buttonKey }) => buttonKey === focused);
   };
 
   const scrollBy = async (rows: number) => {
@@ -219,6 +247,9 @@ export const createPane = async (register: (on: On, place: Place) => void) => {
     },
     chooseFilter: async (chosen: Filter) => {
       await update($, filter, () => chosen);
+    },
+    open: async (conversation: Conversation) => {
+      await openConversation($, conversation);
     },
     pressEscape: () => {
       hasKeyboard = false;

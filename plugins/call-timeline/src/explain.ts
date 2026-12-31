@@ -4,12 +4,13 @@ import type { Call, Flight } from "../plugin/types/index.d.ts";
 import { note, output } from "./blocks.ts";
 import { readLiveOutput } from "./live-output.ts";
 import { restorePicture } from "./original-picture.ts";
-import { findTool, isMcpTool } from "./tools.ts";
+import { MAX_NAME_COLUMNS } from "./pane-facts.ts";
+import { findTool, nameTool } from "./tools.ts";
 import { findUse } from "./uses.ts";
 import type { Found } from "./uses.ts";
 
 const WHY_MISSING: Readonly<Record<Exclude<Found["kind"], "found">, string>> = {
-  gone: "Claude Code has compacted the conversation since. What this call did can't be read anymore.",
+  gone: "What this call did can't be read anymore. Most likely, Claude Code has compacted the conversation since.",
   unreadable:
     "This session can't read what this subagent did. A forked session has only the list.",
 };
@@ -47,14 +48,19 @@ const explainUse = async (
  * what it has printed so far. Once it is over its file is gone, while hooks can still
  * run, so a new file from then on is another command's.
  *
- * A tool of an MCP server has a long name, which is only here for sure as a whole. It is
- * written as in the settings that allow the tool.
+ * The settings that allow a tool name it as a whole. Where the line of the call names it
+ * in another way, or has no room for all of its name, that name is here.
  */
 export const explainCall = async (
   $: EngineInterface,
   call: Call,
   flight: Flight | null
-) => [
-  ...(isMcpTool(call.tool) ? [note(call.tool)] : []),
-  ...(await explainUse($, call, flight)),
-];
+) => {
+  const { tool } = call;
+  const isWhole = nameTool(tool) === tool && tool.length <= MAX_NAME_COLUMNS;
+
+  return [
+    ...(isWhole ? [] : [note(tool)]),
+    ...(await explainUse($, call, flight)),
+  ];
+};

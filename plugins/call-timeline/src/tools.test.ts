@@ -9,6 +9,7 @@ const createUse = (
   text = "ok"
 ) => ({ answer: { isError: false, result, text }, input }) satisfies Use;
 
+const UUID = "9f8e7d6c-5b4a-4c3d-8e2f-1a0b9c8d7e6f";
 const HUNK = { lines: [" a", "-b", "+c", "+d"], newStart: 1, oldStart: 1 };
 
 describe(findTool, () => {
@@ -91,21 +92,24 @@ describe(findTool, () => {
   });
 
   it.each([
-    [{ cloudId: "a", jql: "project = SHOP" }, "project = SHOP"],
+    [{ cloudId: UUID, jql: "project = SHOP" }, "project = SHOP"],
     [{ channel_id: "C024BE91L", message: "Hi" }, "Hi"],
-    [
-      { workspace: "9f8e7d6c-5b4a-4c3d-8e2f-1a0b9c8d7e6f", title: "Plan" },
-      "Plan",
-    ],
+    [{ workspace: UUID, project: "Shop" }, "Shop"],
+    [{ workspace: UUID }, UUID],
     [{ limit: 5, page_id: "24", query: "cart" }, "cart"],
     [{ grid: "wide" }, "wide"],
-    [{ uid: "1_5", value: "Jo" }, "Jo"],
-    [{ "thread-id": "99", body: "Hi" }, "Hi"],
+    [{ description: "Since May", title: "Bug" }, "Bug"],
+    [{ status: "completed", subject: "Ship it", taskId: "3" }, "Ship it"],
+    [{ taskId: "3", status: "completed" }, "3"],
+    [{ id: "ENG-123", state: "Done" }, "ENG-123"],
+    [{ uid: "1_5", value: "hunter2" }, "1_5"],
+    [{ value: "hunter2", uid: "1_5" }, "1_5"],
+    [{ password: "hunter2", user: "jo" }, "jo"],
+    [{ apiKey: "a", accessToken: "b", client_secret: "c" }, ""],
     [{ cursor: "", issue_id: "10042" }, "10042"],
     [{ query: " ", title: "Bug" }, "Bug"],
     [{ path: "", pattern: "x" }, "x"],
-    [{ issueId: "10042" }, "10042"],
-  ])("prefers words to IDs in %j", (input, text) => {
+  ])("finds what a call with %j is about", (input, text) => {
     const tool = findTool("mcp__atlassian__search");
 
     expect(tool.readSubject({ answer: null, input })).toStrictEqual({
@@ -183,6 +187,13 @@ describe(nameTool, () => {
     expect(nameTool("mcp__github__create_issue")).toBe("create_issue (github)");
     expect(nameTool("Bash")).toBe("Bash");
   });
+
+  it.each(["mcp__github__", "mcp____get_me", "mcp__github"])(
+    "leaves %s as it is, which is no whole name",
+    (tool) => {
+      expect(nameTool(tool)).toBe(tool);
+    }
+  );
 
   it("leaves out whose it is where that doesn't fit", () => {
     expect(nameTool("mcp__github__get_me", 15)).toBe("get_me (github)");

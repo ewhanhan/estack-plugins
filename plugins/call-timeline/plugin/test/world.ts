@@ -238,7 +238,12 @@ const answerFiles = (on: On, { files }: World) => {
     };
   });
   on("fs.read", (_$, { as, length, offset = 0, path }) => {
-    const text = files.get(path) ?? "";
+    const text = files.get(path);
+
+    if (text === undefined) {
+      throw new Error("ENOENT");
+    }
+
     const end = length === undefined ? text.length : offset + length;
     const part = text.slice(offset, end);
 
@@ -366,10 +371,7 @@ const describePane = ({
   view: viewedId === null ? {} : { agentId: viewedId },
 });
 
-/**
- * Draws the pane. The test kit refuses each scroll, so `pressReveal` lets the clock go on
- * until the mod gives up. The tests of `src/reveal.ts` check where it scrolls.
- */
+/** Draws the pane. */
 export const mountPane = async (
   $: Engine,
   {
@@ -420,6 +422,11 @@ export const mountPane = async (
         props["backgroundColor"] === undefined ? [] : [props["width"]]
       );
     },
+    listBoxes: async () => {
+      const boxes = await pane.findAll({ type: "Box" });
+
+      return boxes.map(({ props }) => props);
+    },
     listCode: async () => {
       const blocks = await pane.findAll({ type: "Code" });
 
@@ -429,16 +436,14 @@ export const mountPane = async (
       const boxes = await pane.findAll({ type: "Box" });
 
       return boxes
-        .filter(({ key }) => key !== "reveal-edge")
+        .filter(({ key }) => key !== "conversation-edge")
         .flatMap(({ props }) => props["borderColor"] ?? []);
     },
     pressCall: async (id: string) => {
       await pane.press({ key: await findKey(id) });
     },
-    pressReveal: async ({ clock }: World) => {
-      const pressed = pane.press({ key: "reveal" });
-      await clock.advance(SECOND);
-      await pressed;
+    pressConversation: async () => {
+      await pane.press({ key: "conversation" });
     },
     readRow: async (id: string) => {
       const row = await pane.find({ key: await findKey(id) });
@@ -455,8 +460,8 @@ export const mountPane = async (
         text === "Claude" || text.startsWith("↳") ? text : []
       );
     },
-    readReveal: async () => {
-      const button = await pane.find({ key: "reveal" });
+    readConversation: async () => {
+      const button = await pane.find({ key: "conversation" });
 
       return button?.text;
     },

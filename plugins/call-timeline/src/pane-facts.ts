@@ -4,8 +4,10 @@ import { formatDuration } from "./timing.ts";
 import { nameTool } from "./tools.ts";
 
 const SHORTEST_SHOWN_MS = 100;
-const MAX_NAME_COLUMNS = 16;
 const MAX_NAME_SHARE = 1 / 3;
+
+/** The most columns that the name of a tool gets in the line of a call. */
+export const MAX_NAME_COLUMNS = 16;
 
 /** One fact about a call. Empty when there is none. */
 export const readFact = (phase: Phase) => {

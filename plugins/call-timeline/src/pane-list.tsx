@@ -3,16 +3,16 @@ import type { ElementTable, RenderElement, Space } from "claude-code";
 import type { Call, Filter } from "../plugin/types/index.d.ts";
 import type { Block } from "./blocks.ts";
 import { changesCaller } from "./calls.ts";
+import type { Conversation } from "./conversation.ts";
 import type { Layout } from "./layout.ts";
 import type { DetailParts } from "./pane-blocks.tsx";
 import { Caller } from "./pane-caller.tsx";
 import { entryKey } from "./pane-keys.ts";
-import type { Destination } from "./reveal.ts";
 
 type Details = {
   readonly blocks: readonly Block[];
-  /** Where the button of the call leads. */
-  readonly destination: Destination;
+  /** The conversation that the button of the call opens. Null when it has none. */
+  readonly otherConversation: Conversation | null;
 };
 
 /** A call in the list, and what the person can do with it. */
@@ -23,9 +23,10 @@ export type ListedCall = {
   readonly onToggle: () => Promise<void>;
 };
 
-/** An expanded call in the list, with what it shows and where its button leads. */
+/** An expanded call in the list, with what it shows and what its button opens. */
 export type ExpandedListedCall = Details &
-  ListedCall & { readonly onReveal: () => Promise<void> };
+  ListedCall &
+  Pick<CallListProps, "onOpen">;
 
 type CallListProps = {
   readonly calls: readonly Call[];
@@ -37,8 +38,7 @@ type CallListProps = {
   readonly callerIndent: Space;
   /** The space between the calls. */
   readonly gap: Space;
-  /** Goes where the button of the expanded call leads. */
-  readonly onReveal: (call: Call, destination: Destination) => Promise<void>;
+  readonly onOpen: (conversation: Conversation) => Promise<void>;
   /** Expands the call, or collapses it. */
   readonly onToggle: (call: Call) => Promise<void>;
   readonly parts: Pick<ElementTable, "Box" | "Text">;
@@ -47,7 +47,7 @@ type CallListProps = {
 /** What the pane is given, whichever way it is laid out. */
 export type TimelineProps = Pick<
   CallListProps,
-  "calls" | "expanded" | "onReveal" | "onToggle"
+  "calls" | "expanded" | "onOpen" | "onToggle"
 > & {
   readonly columns: number;
   readonly filter: Filter;
@@ -73,7 +73,7 @@ export const CallList = ({
   drawExpanded,
   expanded,
   gap,
-  onReveal,
+  onOpen,
   onToggle,
   parts,
 }: CallListProps) => {
@@ -111,10 +111,8 @@ export const CallList = ({
               ? drawExpanded({
                   ...listed,
                   blocks: expanded.blocks,
-                  destination: expanded.destination,
-                  onReveal: async () => {
-                    await onReveal(call, expanded.destination);
-                  },
+                  onOpen,
+                  otherConversation: expanded.otherConversation,
                 })
               : drawCollapsed(listed)}
           </Box>

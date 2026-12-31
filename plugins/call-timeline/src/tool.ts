@@ -49,13 +49,23 @@ const TEXTS = [
   "command",
   "pattern",
   "query",
+  "jql",
+  "cql",
   "url",
+  "title",
+  "subject",
+  "name",
+  "summary",
   "description",
   "skill",
+  "message",
+  "body",
   "prompt",
 ];
 
-const ID_NAME = /(?:^(?:gu|u|uu)?id|[_-]id|Id|ID)s?$/u;
+const SECRET_NAME =
+  /^value$|pass(?:code|phrase|wd|word)|secret|token|credential|api[_-]?key/iu;
+
 const UUID = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/iu;
 
 const textsSchema = z
@@ -81,8 +91,12 @@ const explainText = (text: string) => {
  * Any tool that has no entry of its own in `tools.ts`, such as those of MCP
  * servers. Many of these answer in JSON.
  *
- * Such a call is about its first text with a name that promises something to read. Else
- * it is about the first that is no ID, because an ID tells people nothing.
+ * Such a call is about the text whose name is the first in `TEXTS`. Else it is about its
+ * first text, which mostly says what the call works on, such as `ENG-123`. A UUID
+ * tells people nothing, so any other text comes before it.
+ *
+ * The row of a call is always in view, so it never shows what may be a password, such as
+ * the `value` that a browser fills in.
  */
 export const anyTool: Tool = {
   explain: ({ answer, input }) => [
@@ -91,21 +105,27 @@ export const anyTool: Tool = {
   ],
   readNote: () => "",
   readSubject: ({ input }) => {
-    const texts = textsSchema.parse(input);
-
-    const find = (names: readonly string[]) =>
-      names.map((name) => texts[name] ?? "").find((text) => text.trim() !== "");
-
-    const path = find(PATHS);
-    const names = Object.keys(texts);
-
-    const readable = names.filter(
-      (name) => !ID_NAME.test(name) && !UUID.test(texts[name] ?? "")
+    const texts = new Map(
+      Object.entries(textsSchema.parse(input)).flatMap(([name, text = ""]) =>
+        text.trim() === "" || SECRET_NAME.test(name)
+          ? []
+          : [[name, text] as const]
+      )
     );
 
-    return path === undefined
-      ? { kind: "text", text: find([...TEXTS, ...readable, ...names]) ?? "" }
-      : { kind: "path", text: path };
+    const find = (names: readonly string[]) =>
+      names.flatMap((name) => texts.get(name) ?? []).at(0);
+
+    const path = find(PATHS);
+
+    if (path !== undefined) {
+      return { kind: "path", text: path };
+    }
+
+    const all = [...texts.values()];
+    const readable = all.find((text) => !UUID.test(text));
+
+    return { kind: "text", text: find(TEXTS) ?? readable ?? all[0] ?? "" };
   },
 };
 

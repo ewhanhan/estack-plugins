@@ -1,8 +1,8 @@
 import type { ElementTable, RenderChildren } from "claude-code";
 
 import type { Call } from "../plugin/types/index.d.ts";
+import type { Conversation } from "./conversation.ts";
 import { callKey } from "./pane-keys.ts";
-import type { Destination } from "./reveal.ts";
 
 type CallButtonProps = {
   readonly call: Call;
@@ -37,10 +37,6 @@ export const CallButton = ({
   </Button>
 );
 
-/** What the button of an expanded call says, by where it leads. */
-export const REVEAL_LABELS: Readonly<Record<Destination, string>> = {
-  call: "Show in conversation →",
-  main: "← Back to Claude",
-  start: "Show where it started →",
-  subagent: "Open subagent →",
-};
+/** What the button of an expanded call says, by the conversation that it opens. */
+export const labelConversation = ({ agentId }: Conversation) =>
+  agentId === undefined ? "← Back to Claude" : "Open subagent →";

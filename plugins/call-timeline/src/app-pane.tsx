@@ -23,7 +23,7 @@ export const AppTimeline = ({
   layout,
   now,
   onFilter,
-  onReveal,
+  onOpen,
   onToggle,
   parts,
 }: Omit<TimelineProps, "rows">) => {
@@ -69,7 +69,7 @@ export const AppTimeline = ({
           )}
           expanded={expanded}
           gap={APP_LAYOUTS[layout].gap}
-          onReveal={onReveal}
+          onOpen={onOpen}
           onToggle={onToggle}
           parts={parts}
         />

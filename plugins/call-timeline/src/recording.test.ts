@@ -16,6 +16,11 @@ type Hook = (
   next: Finish & { readonly signal: AbortSignal }
 ) => Promise<ToolCallResult>;
 
+type Raise = {
+  readonly input?: Args<Raised>;
+  readonly signal?: AbortSignal;
+};
+
 const SECOND = 1000;
 
 const LIST: Args<Raised> = {
@@ -30,8 +35,33 @@ const FAILED: ToolCallResult = {
   text: "Exit code 1\nls: /missing: No such file or directory",
 };
 
-const createSession = () => {
+type Options = {
+  readonly root?: string;
+  readonly task?: string;
+};
+
+const createSession = ({ root = "/shop", task = "" }: Options = {}) => {
   let now = 0;
+
+  const agent: Pick<EngineInterface["agent"], "list"> = {
+    list: async () =>
+      await Promise.resolve([
+        {
+          cwd: root,
+          description: task,
+          hasRow: true,
+          id: "a",
+          kind: "local_agent",
+          label: task,
+          startTime: 0,
+          status: "running",
+          taskStatus: "running",
+          tokenCount: 0,
+          tokenSamples: [],
+          type: "general-purpose",
+        },
+      ]),
+  };
 
   const clock: Pick<EngineInterface["clock"], "now"> = {
     now: async () => await Promise.resolve(now),
@@ -49,12 +79,18 @@ const createSession = () => {
 
   const session: Pick<EngineInterface["session"], "id" | "root"> = {
     id: async () => await Promise.resolve("session-1"),
-    root: async () => await Promise.resolve("/shop"),
+    root: async () => await Promise.resolve(root),
   };
 
   // SAFETY: The hooks under test call nothing else. Another call fails the test.
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- See above.
-  const $ = { clock, env, fs, session } as EngineInterface;
+  const $ = { agent, clock, env, fs, session } as EngineInterface;
+
+  const readCall = async () => {
+    const recorded = await read($, calls);
+
+    return recorded.at(-1);
+  };
 
   return {
     loadMod: () => {
@@ -72,24 +108,25 @@ const createSession = () => {
         raise: async (
           event: Raised,
           finish: Finish,
-          signal = new AbortController().signal
+          { input = LIST, signal = new AbortController().signal }: Raise = {}
         ) =>
-          await hooks.get(event)?.($, LIST, Object.assign(finish, { signal })),
+          await hooks.get(event)?.($, input, Object.assign(finish, { signal })),
       };
     },
     readPhase: async () => {
-      const [call] = await read($, calls);
+      const call = await readCall();
 
       return call?.phase;
     },
     readTime: async () => {
-      const [call] = await read($, calls);
+      const call = await readCall();
 
       return call === undefined ? null : measure(call, now);
     },
     wait: (seconds: number) => {
       now += seconds * SECOND;
     },
+    readCall,
   };
 };
 
@@ -101,13 +138,48 @@ describe(recordCalls, () => {
     const run = async () =>
       await raise("tool.run", async () => await Promise.resolve(FAILED));
 
-    await raise(
-      "tool.call",
-      async () => (await run()) ?? FAILED,
-      AbortSignal.abort()
-    );
+    await raise("tool.call", async () => (await run()) ?? FAILED, {
+      signal: AbortSignal.abort(),
+    });
 
     await expect(readPhase()).resolves.toMatchObject({ kind: "stopped" });
+  });
+
+  it("writes a path from the folder of the project on, in Windows too", async () => {
+    const { loadMod, readCall } = createSession({ root: String.raw`C:\shop` });
+
+    await loadMod().raise(
+      "tool.call",
+      async () => await Promise.resolve(FAILED),
+      {
+        input: {
+          file_path: String.raw`C:\shop\src\total.ts`,
+          tool: "Read",
+          tool_use_id: "read",
+        },
+      }
+    );
+
+    await expect(readCall()).resolves.toMatchObject({
+      subject: { kind: "path", text: String.raw`src\total.ts` },
+    });
+  });
+
+  it("marks where it cuts a long command, and a long task", async () => {
+    const { loadMod, readCall } = createSession({ task: "t".repeat(101) });
+
+    await loadMod().raise(
+      "tool.call",
+      async () => await Promise.resolve(FAILED),
+      {
+        input: { ...LIST, agentId: "a", command: "c".repeat(201) },
+      }
+    );
+
+    await expect(readCall()).resolves.toMatchObject({
+      agent: { task: `${"t".repeat(99)}…` },
+      subject: { text: `${"c".repeat(199)}…` },
+    });
   });
 
   it("lets a call run that it doesn't know", async () => {

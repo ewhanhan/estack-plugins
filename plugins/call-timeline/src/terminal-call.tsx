@@ -1,10 +1,12 @@
 import type { Elements } from "claude-code";
 
 import type { Phase } from "../plugin/types/index.d.ts";
+import type { Conversation } from "./conversation.ts";
 import { MARKS } from "./marks.ts";
 import { Detail } from "./pane-blocks.tsx";
 import type { DetailParts } from "./pane-blocks.tsx";
-import { CallButton, REVEAL_LABELS } from "./pane-button.tsx";
+import { CallButton, labelConversation } from "./pane-button.tsx";
+import { CONVERSATION } from "./pane-keys.ts";
 import type { ExpandedListedCall, ListedCall } from "./pane-list.tsx";
 import { CUTS, Summary } from "./terminal-summary.tsx";
 import type { SummaryProps } from "./terminal-summary.tsx";
@@ -103,20 +105,30 @@ export const CallRow = ({
 type ExpandedCallProps = CallProps &
   ExpandedListedCall & { readonly parts: DetailParts };
 
-const RevealButton = ({
-  destination,
-  onReveal,
+type ConversationButtonProps = Pick<ExpandedCallProps, "onOpen" | "parts"> & {
+  readonly conversation: Conversation;
+};
+
+const ConversationButton = ({
+  conversation,
+  onOpen,
   parts: { Box, Button, Text },
-}: Pick<ExpandedCallProps, "destination" | "onReveal" | "parts">) => (
-  <Button key="reveal" onPress={onReveal} plain>
+}: ConversationButtonProps) => (
+  <Button
+    key={CONVERSATION}
+    onPress={async () => {
+      await onOpen(conversation);
+    }}
+    plain
+  >
     <Box
       borderColor="subtle"
       borderStyle="round"
       hover={{ borderColor: "suggestion" }}
-      key="reveal-edge"
+      key="conversation-edge"
       paddingX={PADDING_COLUMNS}
     >
-      <Text color="suggestion">{REVEAL_LABELS[destination]}</Text>
+      <Text color="suggestion">{labelConversation(conversation)}</Text>
     </Box>
   </Button>
 );
@@ -132,12 +144,12 @@ const RevealButton = ({
 export const ExpandedCall = ({
   blocks,
   call,
-  destination,
   grid,
   hasAutoFocus,
   now,
-  onReveal,
+  onOpen,
   onToggle,
+  otherConversation,
   parts,
 }: ExpandedCallProps) => {
   const { Box } = parts;
@@ -170,13 +182,15 @@ export const ExpandedCall = ({
           {blocks.map((block) => (
             <Detail block={block} columns={grid.textColumns} parts={parts} />
           ))}
-          <Box marginLeft={-FOCUS_COLUMNS}>
-            <RevealButton
-              destination={destination}
-              onReveal={onReveal}
-              parts={parts}
-            />
-          </Box>
+          {otherConversation === null ? null : (
+            <Box marginLeft={-FOCUS_COLUMNS}>
+              <ConversationButton
+                conversation={otherConversation}
+                onOpen={onOpen}
+                parts={parts}
+              />
+            </Box>
+          )}
         </Box>
       </Box>
     </Box>
