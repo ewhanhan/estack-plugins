@@ -50,6 +50,9 @@ const useServer = (name: string, input: Input) =>
 const runCommand = (command: string, options?: Input) =>
   useTool("Bash", { command, ...options });
 
+const runInPowerShell = (command: string, options?: Input) =>
+  useTool("PowerShell", { command, ...options });
+
 const addIds = (caller: string, calls: readonly NewCall[]) =>
   calls.map(
     (call, index) =>
@@ -62,6 +65,7 @@ const addIds = (caller: string, calls: readonly NewCall[]) =>
  * a picture. Claude describes most commands but doesn't have to, so some here have no
  * description. The subagent makes some of them again, because Claude Code saves less of its
  * results. It gets a turn of its own, so that the calls are in the same order each time.
+ * `powershell.ts` answers the commands for PowerShell, and has to know them.
  */
 export const createCalls = (project: string) => {
   const read = (name: string, lines?: Input) =>
@@ -141,6 +145,14 @@ export const createCalls = (project: string) => {
     useServer("refuse", { summary: "🎉 Đặng Thị Ngọc Hân" }),
     useServer("search_docs", { query: "1-hour TTL" }),
     useTool("ToolSearch", { query: "select:WebSearch" }),
+    useTool("Monitor", {
+      command: "echo watched",
+      description: "Changes in the log of the shop",
+      timeout_ms: 20_000,
+    }),
+    runInPowerShell("Write-Output '1,284 割引'", {
+      description: "Count the discounts",
+    }),
   ];
 
   const task = [
@@ -170,6 +182,8 @@ export const createCalls = (project: string) => {
       useTool("ToolSearch", { query: "select:WebSearch" }),
       runCommand(`${PRINT_MUCH}; exit 3`),
       read("empty.txt"),
+      runInPowerShell("1..20000; exit 3"),
+      runInPowerShell("$null", { description: "Do nothing in PowerShell" }),
     ]),
     turns: [commands, readings, changes, others, task].map((turn, index) =>
       addIds(`turn${index + 1}`, turn)

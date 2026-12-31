@@ -53,7 +53,7 @@ for (const surface of SURFACES) {
 
       await timeline.chooseFilter("failed");
 
-      await expect.poll(timeline.countCalls).toBe(6);
+      await expect.poll(timeline.countCalls).toBe(7);
 
       await timeline.chooseFilter("active");
 

@@ -157,3 +157,37 @@ seq 1 20000; exit 3
 ✓ Read  empty.txt  0 lines
 
 
+
+## toolu_subagent_16 · PowerShell · 1..20000; exit 3
+
+✗ PowerShell  1..20000; exit 3  exit 3
+▎ 62
+
+{
+  "command": "1..20000; exit 3"
+}
+
+… 1,975 earlier lines
+
+5973
+5974
+(158 lines)
+6133
+6134
+6135
+6136
+6137
+6138
+6139
+6140
+
+## toolu_subagent_17 · PowerShell · $null
+
+✓ PowerShell  Do nothing in PowerShell
+
+{
+  "command": "$null",
+  "description": "Do nothing in PowerShell"
+}
+
+(PowerShell completed with no output)

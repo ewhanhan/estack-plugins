@@ -39,7 +39,7 @@ test("the timeline goes along with new calls, unless the person scrolled up", as
     await terminal.scroll("down");
     await waitForLast("legal].pdf");
     await terminal.takeTurn();
-    await waitForLast("select:WebSearch");
+    await waitForLast("Count the discounts");
   });
 
   await test.step("goes along after the person only looked at the filter", async () => {
@@ -49,7 +49,7 @@ test("the timeline goes along with new calls, unless the person scrolled up", as
     await terminal.waitFor("All ▾");
     await terminal.press("Escape");
     await terminal.takeTurn();
-    await waitForLast("empty.txt");
+    await waitForLast("Do nothing in Po");
   });
 
   await test.step("opens the subagent, and keeps the way back in sight", async () => {

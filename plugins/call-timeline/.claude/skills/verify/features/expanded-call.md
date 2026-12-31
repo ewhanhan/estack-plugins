@@ -33,6 +33,7 @@ Preconditions: for the pictures, Chromium, the desktop app and VS Code are insta
 - Only in a resumed session does everything come from the conversation. For the terminal, no test does that.
 - The desktop app and VS Code get less from Claude Code than a terminal does. When something is missing only there, that's often why.
 - `echo later` ran in the background, so "No output" is right for it.
+- PowerShell is a stand-in, which knows only the commands in `test/helpers/session/calls.ts`. What Claude Code makes of its output is real. What PowerShell itself prints isn't.
 - While two commands run, neither shows its output before it ends.
-- A few things have no real call: the web tools, tables in Markdown, long diffs, and calls that were refused or stopped. The pictures and `pnpm run test` have those. `Monitor` and `PowerShell` have neither a real call nor a picture, only `pnpm run test`.
+- A few things have no real call: the web tools, tables in Markdown, long diffs, and calls that were refused or stopped. The pictures and `pnpm run test` have those.
 - Whether a terminal draws a picture, and what a click on the link below it does, only a real terminal shows: kitty, Ghostty or iTerm2.

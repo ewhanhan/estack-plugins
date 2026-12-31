@@ -163,7 +163,7 @@ It shows the first ten places, with 300 characters before and after each. Add a 
 
 The tests of `src/` and the pictures use calls that somebody wrote down. The tests of `src/follow.ts` and `src/conversation.ts` also have stand-ins: one for a pane that scrolls the way that of Claude Code 2.1.358 does, and one for the conversations. None of them can notice when a new version of Claude Code stores its calls or scrolls in another way.
 
-`pnpm run test:e2e` can. It starts the Claude Code that you have installed, with the mod in it. A stand-in for the API makes Claude and a subagent use about fifty tools. The tools are the real ones, so their results are too. You need no account, and your own settings and sessions stay as they are.
+`pnpm run test:e2e` can. It starts the Claude Code that you have installed, with the mod in it. A stand-in for the API makes Claude and a subagent use about fifty tools. The tools are the real ones, so their results are too. Only PowerShell is a stand-in, `test/helpers/session/powershell.ts`, so you needn't install it. You need no account, and your own settings and sessions stay as they are.
 
 | Project | What it checks | What it needs |
 | --- | --- | --- |

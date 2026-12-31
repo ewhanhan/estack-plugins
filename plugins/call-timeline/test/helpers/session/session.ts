@@ -22,6 +22,8 @@ export const FOLDER = path.join(TEMPORARY, "call-timeline-session");
 /** The mod, as the last build left it. */
 export const PLUGIN = path.join(import.meta.dirname, "../../../plugin");
 
+const PROGRAMS = path.join(import.meta.dirname, "programs");
+
 const ID_BYTES = 4;
 
 const TOOLS = [
@@ -29,6 +31,7 @@ const TOOLS = [
   "Bash",
   "Edit",
   "NotebookEdit",
+  "PowerShell",
   "Read",
   "ToolSearch",
   "Write",
@@ -73,9 +76,15 @@ export const createSession = async () => {
 
   await writeProject(home.project);
 
+  const env = {
+    ...home.env,
+    CLAUDE_CODE_USE_POWERSHELL_TOOL: "1",
+    PATH: [PROGRAMS, home.env.PATH].join(path.delimiter),
+  };
+
   return {
     calls,
-    home,
+    home: { ...home, env },
     args: ["--mcp-config", JSON.stringify(SERVERS)],
     close: async (results: string) => {
       api.close();
