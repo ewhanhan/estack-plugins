@@ -1,11 +1,41 @@
 ---
 name: verify
-description: Checks how the timeline pane looks in the terminal, the Claude desktop app and VS Code, in several widths and with edge cases, and what it shows in a real session. Use before and after a change to any file in `src/` that decides what the pane shows or does, such as its layout, its texts, its scrolling or what it reads from a call, after an update of Claude Code, and when somebody asks how the pane looks in an app.
+description: Checks how the timeline pane looks in the terminal, the Claude desktop app and VS Code, in several widths and with edge cases, and what it shows and does in a real session, which an agent can drive by itself. Use before and after a change to any file in `src/` that decides what the pane shows or does, such as its layout, its texts, its scrolling or what it reads from a call, after an update of Claude Code, and when somebody asks how the pane looks in an app.
 ---
 
-# Verify how the pane looks
+# Verify the timeline
 
-`CONTRIBUTING.md` explains the parts under "Look at the pane in every app". This is what to do.
+[features/README.md](features/README.md) lists what people do with the timeline, with one file for each part of it: how to get there, which commands try it, what you then have to see, and what misleads. Read the file of what you change. `CONTRIBUTING.md` explains how the tests work.
+
+## What it needs
+
+| Program | What for | If it's missing |
+| --- | --- | --- |
+| `claude`, Node, pnpm | Everything | `CONTRIBUTING.md`, under "Development" |
+| Chromium of Playwright | The pictures: `test:visual`, and `test:e2e` without `--project=sessions` | `pnpm exec playwright install chromium`. It's a download, so ask first |
+| Claude desktop app, VS Code with the Claude Code extension | The same pictures | Ask the user. The rest works without them |
+| `resvg` | Only `pnpm run icon` | `CONTRIBUTING.md`, under "Change the icon" |
+
+An account isn't needed. Nothing in the repository uses `jq` or `rg`, but they help with [large files](#where-to-look-afterward). `jq` comes with macOS.
+
+## What to run
+
+First see whether all is well: `pnpm run drive turn "click:sleep 0.2" "see:No output"` takes a few seconds, and uses the build, Claude Code and the mod. If it fails, repair that first.
+
+| What you changed | What to run |
+| --- | --- |
+| Anything in `src/` | `pnpm run test`, and the drives in the file of the feature |
+| What the pane looks like, its texts or its widths | [The pictures](#verify-how-the-pane-looks) |
+| What the mod reads from a call, a click, the keys or the scrolling | [Whole sessions](#check-what-it-shows-in-a-real-session) |
+| The space inside a card, or how wide its parts are | `pnpm run test:visual edge.test width.test real.test`, which measures it |
+| Only `test/` | `pnpm run check`, and the tests that use it |
+| Nothing, but Claude Code or an app was updated | All of it |
+
+The scripts build the mod, and two runs of Playwright delete each other's results. So don't start two scripts at once. It wouldn't be faster either, because Playwright already uses the whole computer. While you work on something, run only a part, with `-g` and a piece of the name.
+
+A run of the pictures ends with an error as long as one waits for approval. So read its last lines: `changed` and `new` are for you to look at, and only `broken` is a mistake by itself.
+
+## Verify how the pane looks
 
 1. **Before you edit**, run `pnpm run test:visual`.
    - All the same: go on.
@@ -31,7 +61,7 @@ When a test fails:
 1. Read the message. It names the call by its ID, such as `toolu_turn2_4`, or shows which lines of `test/e2e/__snapshots__` differ.
 2. Open the test's folder in `test/out/e2e/results`. `CONTRIBUTING.md` lists what is in it. Search for the ID of the call in the messages and in the transcript, and for `hook skipped` in the log.
 3. Find out whether the mod, Claude Code or the test is wrong, and say which. After an update of Claude Code, it's often the messages between it and an app, in `test/helpers/session/app.ts`.
-4. If you need to know what Claude Code tells a mod about a call, let the user run `pnpm run play` and then `/calls`, and read `test/out/play/calls.json`.
+4. If you need to know what Claude Code tells a mod about a call, [drive a session](#drive-a-session-yourself) to that call, and end with `type:/calls see:Wrote`. Then read `calls.json`.
 5. If only the text is new, and it's right, read all of the difference. Then run `pnpm run test:e2e --project=sessions -u`, and once more without `-u`.
 
 ## Before a commit
@@ -39,6 +69,36 @@ When a test fails:
 Run these one after the other, because each builds the mod: `pnpm run verify`, `pnpm run test:e2e --project=sessions`, and `pnpm run test:visual`.
 
 The approved pictures aren't in Git. So a picture that is new or changed doesn't hold up the commit, if you looked at it and it's right. Tell the user how many still wait for approval.
+
+## Drive a session yourself
+
+`pnpm run drive` starts the installed Claude Code in a terminal without a window, with calls that are the same each time, and does the steps that you name. Without a step, it says which there are.
+
+```bash
+pnpm run drive --name narrow --size 120x40 turn type:/timeline "see:All ▾" "click:sleep 0.2" "see:No output"
+```
+
+- It stops at the first step that fails, says why, and ends with an error. A step that worked proves little: read what the screen showed after it.
+- Each step leaves `claude-<number>.txt` and `.png` in `test/out/drive/<name>`, and the end of the session leaves the log, the transcript and the files. The next drive with that name removes them.
+- To run several at once, build first, and start each with `node test/helpers/session/drive.ts` and a name of its own. Four at once work well.
+- The user can do the same by hand with `pnpm run play`. You can't, because that needs a terminal with a person.
+- If you try the same thing a second time, write a test for it in `test/e2e`. `test/pages/terminal.page.ts` has the same steps.
+
+## Where to look afterward
+
+| Run | What it leaves |
+| --- | --- |
+| `test:visual` | `test/out/visual/sheets`, `test/out/visual/overview.html`, and what the mod drew in `test/out/visual/drawings.json` |
+| `test:e2e` | A folder for each test in `test/out/e2e/results`, and `test/out/e2e/pictures` |
+| `drive` | `test/out/drive/<name>` |
+
+`CONTRIBUTING.md` says what each file has. When a part of the mod fails, only the log of Claude Code says so: search for `hook skipped`. `drawings.json` and the files in `home` are large, so don't read them whole. Look at their shape first, for example with `jq 'keys'`, and then at one entry.
+
+Copy what you want to keep before the next run removes it. All of `test/out` stays out of Git, and so has to stay everything that has paths of this computer or comes from a session of the user.
+
+## Clean up
+
+Each run ends what it started, and removes its folder in `/private/tmp/call-timeline-session`. If you stopped a run in the middle, look for a `claude` that still runs with such a folder, and end only that one. In the end, `plugin/hooks/register.js` has to be a build of the current code, because the user may have it loaded in their own sessions: run `pnpm run build`.
 
 ## When a picture is broken
 
