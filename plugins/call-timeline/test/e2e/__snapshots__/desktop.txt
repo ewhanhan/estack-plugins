@@ -332,11 +332,9 @@ select:WebSearch
 ## toolu_turn4_8 · PowerShell · Write-Output '1,284 割引'
 
 ✓ PowerShell Count the discounts
-[json, fills the card]
-| {
-|   "command": "Write-Output '1,284 割引'",
-|   "description": "Count the discounts"
-| }
+Count the discounts
+[powershell, fills the card]
+| Write-Output '1,284 割引'
 [log, fills the card]
 | 1,284 割引
 
@@ -524,13 +522,10 @@ The result has no text
 
 ↳ Prüfe die Benachrichtigungseinstellungen
 ✗ PowerShell 1..20000; exit 3 exit 3 62
-[json, fills the card]
-| {
-|   "command": "1..20000; exit 3"
-| }
-… 1,975 earlier lines
+[powershell, fills the card]
+| 1..20000; exit 3
+… 1,976 earlier lines
 [log, fills the card]
-| 5973
 | 5974
 | 5975
 | 5976
@@ -538,8 +533,8 @@ The result has no text
 | 5978
 | 5979
 | 5980
+| 5981
 | (234 lines)
-| 6215
 | 6216
 | 6217
 | 6218
@@ -547,15 +542,13 @@ The result has no text
 | 6220
 | 6221
 | 62
+| … The rest can't be read.
 
 ## toolu_subagent_17 · PowerShell · $null
 
 ↳ Prüfe die Benachrichtigungseinstellungen
 ✓ PowerShell Do nothing in PowerShell
-[json, fills the card]
-| {
-|   "command": "$null",
-|   "description": "Do nothing in PowerShell"
-| }
-[log, fills the card]
-| (PowerShell completed with no output)
+Do nothing in PowerShell
+[powershell, fills the card]
+| $null
+No output

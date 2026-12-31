@@ -7,6 +7,7 @@ import { toFileUrl } from "./file-url.ts";
 import { readCells } from "./notebook.ts";
 import { splitPath } from "./paths.ts";
 import { picture, readPrinted } from "./pictures.ts";
+import { SHELLS } from "./shells.ts";
 import { count, shortenEnd, toLines, toOneLine, writeNumber } from "./text.ts";
 import { anyTool, defineTool } from "./tool.ts";
 import type { Tool } from "./tool.ts";
@@ -20,6 +21,7 @@ const toText = (text: string) => ({ kind: "text", text }) satisfies Subject;
 const toLine = (text: string) => shortenEnd(toOneLine(text), MAX_LINE_LENGTH);
 
 const lineSchema = z.string().transform(toLine);
+const descriptionSchema = lineSchema.pipe(z.string().min(1));
 
 const hunksSchema = z.array(
   z.object({
@@ -175,57 +177,58 @@ const explainPrinted = (text: string) => {
 
 const commandSchema = z.object({
   command: z.string(),
-  description: lineSchema.catch(""),
+  description: descriptionSchema.optional().catch(undefined),
 });
 
-const explainCommand = ({
-  command,
-  description,
-}: z.infer<typeof commandSchema>) => [
-  ...(description === "" ? [] : [note(description)]),
-  ...code(command, { language: "bash" }),
-];
-
-const bash = defineTool({
-  input: commandSchema,
-  result: z.object({
-    backgroundTaskId: z.string().optional(),
-    isImage: z.boolean().default(false),
-    isWhole: z.boolean().default(true),
-    stderr: z.string(),
-    stdout: z.string(),
-  }),
-  subject: ({ command, description }) =>
-    toText(description === "" ? command : description),
-  note: (result) => {
-    if (result.isImage) {
-      return "image";
-    }
-
-    return result.backgroundTaskId === undefined ? "" : "in background";
-  },
-  asked: explainCommand,
-  answered: (result, input) => [
-    ...explainCommand(input),
-    ...(result.isImage
-      ? [
-          ...explainPrinted(result.stdout),
-          ...(result.stderr === "" ? [] : output(result.stderr)),
-        ]
-      : output([result.stdout, result.stderr].filter(Boolean).join("\n"), {
-          isWhole: result.isWhole,
-        })),
-  ],
+const printedSchema = z.object({
+  backgroundTaskId: z.string().optional(),
+  isImage: z.boolean().default(false),
+  isWhole: z.boolean().default(true),
+  stderr: z.string(),
+  stdout: z.string(),
 });
 
-const describedSchema = z.object({
-  description: lineSchema.pipe(z.string().min(1)),
-});
+const defineShell = (language: string) => {
+  const explainCommand = ({
+    command,
+    description,
+  }: z.infer<typeof commandSchema>) => [
+    ...(description === undefined ? [] : [note(description)]),
+    ...code(command, { language }),
+  ];
 
-const describedTool: Tool = {
+  return defineTool({
+    input: commandSchema,
+    result: printedSchema,
+    subject: ({ command, description }) => toText(description ?? command),
+    note: (result) => {
+      if (result.isImage) {
+        return "image";
+      }
+
+      return result.backgroundTaskId === undefined ? "" : "in background";
+    },
+    asked: explainCommand,
+    answered: (result, input) => [
+      ...explainCommand(input),
+      ...(result.isImage
+        ? [
+            ...explainPrinted(result.stdout),
+            ...(result.stderr === "" ? [] : output(result.stderr)),
+          ]
+        : output([result.stdout, result.stderr].filter(Boolean).join("\n"), {
+            isWhole: result.isWhole,
+          })),
+    ],
+  });
+};
+
+const watchSchema = z.object({ description: descriptionSchema });
+
+const monitor: Tool = {
   ...anyTool,
   readSubject: (use) => {
-    const { data } = describedSchema.safeParse(use.input);
+    const { data } = watchSchema.safeParse(use.input);
 
     return data === undefined
       ? anyTool.readSubject(use)
@@ -303,12 +306,14 @@ const agent = defineTool({
 });
 
 const TOOLS: ReadonlyMap<string, Tool> = new Map([
+  ...Array.from(
+    SHELLS,
+    ([tool, language]) => [tool, defineShell(language)] as const
+  ),
   ["Agent", agent],
-  ["Bash", bash],
   ["Edit", edit],
-  ["Monitor", describedTool],
+  ["Monitor", monitor],
   ["NotebookEdit", notebookEdit],
-  ["PowerShell", describedTool],
   ["Read", read],
   ["ToolSearch", toolSearch],
   ["WebFetch", webFetch],

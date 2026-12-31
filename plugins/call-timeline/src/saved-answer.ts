@@ -3,9 +3,13 @@ import { z } from "zod";
 
 import { readFileEnd } from "./file-end.ts";
 import { MAX_PNG_LENGTH } from "./pictures.ts";
+import { SHELLS } from "./shells.ts";
 import type { Answer } from "./tool.ts";
 
-const PRINTED_NOTHING = "(Bash completed with no output)";
+const PRINTED_NOTHING: ReadonlySet<string> = new Set(
+  Array.from(SHELLS.keys(), (tool) => `(${tool} completed with no output)`)
+);
+
 const FILE_IS_EMPTY = "<system-reminder>";
 const NO_REST = "\n… The rest can't be read.";
 const MAX_PRINTED_LENGTH = 30_000;
@@ -33,7 +37,7 @@ const emptiedFileSchema = z.looseObject({
 });
 
 const createEmptied = (tool: string, text: string) => {
-  if (tool === "Bash") {
+  if (SHELLS.has(tool)) {
     return {
       isImage: text === "",
       persistedOutputPath: LARGE_OUTPUT.exec(text)?.groups?.["path"],
@@ -51,7 +55,7 @@ const createEmptied = (tool: string, text: string) => {
 };
 
 const findPrinted = (text: string, taskId: string | undefined) => {
-  if (text === PRINTED_NOTHING) {
+  if (PRINTED_NOTHING.has(text)) {
     return "";
   }
 
@@ -157,7 +161,7 @@ export const restoreAnswer = async (
   const { isError, text } = answer;
 
   if (isError) {
-    return tool === "Bash" ? { ...answer, text: markCutEnd(text) } : answer;
+    return SHELLS.has(tool) ? { ...answer, text: markCutEnd(text) } : answer;
   }
 
   const result = answer.result ?? createEmptied(tool, text);

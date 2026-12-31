@@ -76,18 +76,24 @@ describe(restoreAnswer, () => {
   });
 
   it.each([
-    ["is cut off at its end", 20_012, "\n… The rest can't be read."],
-    ["has an end", 20_011, ""],
+    ["Bash", "is cut off at its end", 20_012, "\n… The rest can't be read."],
+    ["Bash", "has an end", 20_011, ""],
+    [
+      "PowerShell",
+      "is cut off at its end",
+      20_012,
+      "\n… The rest can't be read.",
+    ],
   ])(
-    "says whether the large output of a command that failed %s",
-    async (_what, leftOut, ending) => {
+    "says whether the large output of a command of %s that failed %s",
+    async (tool, _what, leftOut, ending) => {
       const lines = "a".repeat(5000);
 
       const text = `Exit code 3\n${lines.slice(12)}\n\n... [${leftOut} characters truncated] ...\n\n${lines}`;
 
       const answer = { isError: true, result: `Error: ${text}`, text };
 
-      await expect(restoreAnswer($, "Bash", answer)).resolves.toStrictEqual({
+      await expect(restoreAnswer($, tool, answer)).resolves.toStrictEqual({
         ...answer,
         text: `${text}${ending}`,
       });
@@ -100,6 +106,12 @@ describe(restoreAnswer, () => {
       "that a command printed nothing",
       "Bash",
       PRINTED_NOTHING,
+      { isImage: false, stdout: "" },
+    ],
+    [
+      "that a command of PowerShell printed nothing",
+      "PowerShell",
+      "(PowerShell completed with no output)",
       { isImage: false, stdout: "" },
     ],
     [

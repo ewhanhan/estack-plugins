@@ -54,6 +54,11 @@ describe(fitToApp, () => {
       "npm test".padEnd(FILLED),
     ],
     [
+      "a command of PowerShell",
+      { kind: "code", language: "powershell", source: "Get-Date" },
+      "Get-Date".padEnd(FILLED),
+    ],
+    [
       "what a command printed",
       { kind: "output", text: "> vitest\n1 passed" },
       `> vitest\n${"1 passed".padEnd(FILLED)}`,

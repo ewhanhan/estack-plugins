@@ -79,6 +79,13 @@ describe(findTool, () => {
       "",
     ],
     [
+      "PowerShell",
+      { command: "npm run dev" },
+      { backgroundTaskId: "b1", stderr: "", stdout: "" },
+      { kind: "text", text: "npm run dev" },
+      "in background",
+    ],
+    [
       "WebSearch",
       { query: "claude code mods" },
       {
@@ -402,6 +409,17 @@ describe(findTool, () => {
       ]);
     }
   );
+
+  it("shows a command of PowerShell like one of Bash, in its own language", () => {
+    const input = { command: "Get-Date", description: "Show the date" };
+    const use = createUse(input, { stderr: "", stdout: "Thursday" });
+
+    expect(findTool("PowerShell").explain(use)).toStrictEqual([
+      { kind: "note", text: "Show the date" },
+      { kind: "code", language: "powershell", source: "Get-Date" },
+      { kind: "output", text: "Thursday" },
+    ]);
+  });
 
   it("shows the command and the error of a command that failed", () => {
     const answer = { isError: true, result: "Error: no", text: "no such file" };

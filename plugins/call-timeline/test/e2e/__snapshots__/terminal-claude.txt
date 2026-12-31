@@ -355,10 +355,9 @@ user — an event is not their reply.
 
 ✓ PowerShell  Count the discounts
 
-{
-  "command": "Write-Output '1,284 割引'",
-  "description": "Count the discounts"
-}
+Count the discounts
+
+Write-Output '1,284 割引'
 
 1,284 割引
 

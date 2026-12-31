@@ -2,12 +2,11 @@ import type { EngineInterface } from "claude-code";
 
 import { readFileEnd } from "./file-end.ts";
 import { startCommand } from "./flights.ts";
+import { SHELLS } from "./shells.ts";
 import { changeFlights } from "./state.ts";
 
-const SHELLS: ReadonlySet<string> = new Set(["Bash", "Monitor", "PowerShell"]);
-
 /** Whether the output of a tool goes to such a file. */
-export const isShell = (tool: string) => SHELLS.has(tool);
+export const isShell = (tool: string) => SHELLS.has(tool) || tool === "Monitor";
 
 const listFolderIfAny = async ($: EngineInterface, folder: string) => {
   try {
