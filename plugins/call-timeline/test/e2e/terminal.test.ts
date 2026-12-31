@@ -51,10 +51,14 @@ test.describe("in a terminal that is high enough for all calls", () => {
       await expect
         .poll(async () => {
           const shown = await timeline.readCards();
+          const running = shown.filter(({ title }) => !HAS_ENDED.test(title));
 
-          return shown.filter(({ title }) => HAS_ENDED.test(title)).length;
+          return {
+            ended: shown.length - running.length,
+            running: running.map(({ title }) => title),
+          };
         })
-        .toBe(calls.length);
+        .toEqual({ ended: calls.length, running: [] });
 
       const cards = await timeline.readCards();
       const collapsed = await timeline.readText();
