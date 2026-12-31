@@ -93,6 +93,17 @@ export const AppCall = ({
   );
 };
 
+const readRoom = (surface: RenderSurface) =>
+  surface === "vscode"
+    ? ({
+        card: { paddingX: 1, paddingY: 0.5 },
+        details: { paddingLeft: APP_INDENT },
+      } as const)
+    : ({
+        card: { padding: 0 },
+        details: { paddingBottom: "md", paddingX: APP_INDENT },
+      } as const);
+
 type ExpandedAppCallProps = AppCallProps &
   ExpandedListedCall & {
     readonly columns: number;
@@ -108,7 +119,9 @@ type ExpandedAppCallProps = AppCallProps &
  * a box for other cells there would be empty space around it. VS Code draws none.
  *
  * The desktop app pads a box with an edge, unless the box says how much. Here that is
- * nothing, so that the button reaches the edge.
+ * nothing, so that the button reaches the edge. VS Code draws only the text of the button,
+ * without the space around it. So there the box has some, and what is below the button
+ * needs less.
  */
 export const ExpandedAppCall = ({
   blocks,
@@ -124,14 +137,15 @@ export const ExpandedAppCall = ({
   ...button
 }: ExpandedAppCallProps) => {
   const { Box, Button } = parts;
+  const { card, details } = readRoom(surface);
   const detailColumns = Math.max(1, columns - EDGES_COLUMNS);
 
   return (
     <Box
       {...readEdge(call.phase)}
+      {...card}
       flexDirection="column"
       marginY={APP_LAYOUTS[layout].expandedMargin}
-      padding={0}
     >
       <CallButton
         {...button}
@@ -150,12 +164,7 @@ export const ExpandedAppCall = ({
           />
         </Box>
       </CallButton>
-      <Box
-        flexDirection="column"
-        paddingBottom="md"
-        paddingX={APP_INDENT}
-        rowGap={1}
-      >
+      <Box {...details} flexDirection="column" rowGap={1}>
         {fitToApp(blocks, { surface, columns: detailColumns }).map((block) => (
           <Detail
             block={block}
