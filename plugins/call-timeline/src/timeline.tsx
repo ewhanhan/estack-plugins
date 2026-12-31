@@ -1,0 +1,96 @@
+import { read } from "claude-code";
+import type { On } from "claude-code";
+
+import { AppTimeline } from "./app-pane.tsx";
+import { findConversation, openConversation } from "./conversation.ts";
+import { explainCall } from "./explain.ts";
+import { findFlight } from "./flights.ts";
+import { chooseFilter, toggleCall } from "./follow.ts";
+import type { Place } from "./follow.ts";
+import type { Layout } from "./layout.ts";
+import { PANE } from "./pane-keys.ts";
+import { filter, flights, openedId, readCalls } from "./state.ts";
+import { FramedTimeline, Timeline } from "./terminal-pane.tsx";
+
+export type TimelineOptions = {
+  readonly layout: Layout;
+  readonly place: Place;
+};
+
+/**
+ * Draws the recorded calls in the pane, and answers what the person does there. It
+ * reads the list and not the calls themselves, so it doesn't matter to it how they
+ * are recorded.
+ *
+ * The apps have a layout of their own. They also draw a frame around the pane, as the
+ * terminal does when the pane is above the prompt. Beside the conversation the terminal
+ * draws none, so there the pane gets one here.
+ *
+ * While a call runs, each drawing plans the next one a second later, for its duration
+ * and, when it is expanded, for its output. So that ends by itself when the pane
+ * closes, and goes on when a changed setting loads the mod again.
+ */
+export const drawTimeline = (on: On, { layout, place }: TimelineOptions) => {
+  let isRedrawPlanned = false;
+
+  on("ui.render", { component: "Pane", requestId: PANE }, async ($, e) => {
+    const running = await read($, flights);
+    const { all, shown } = await readCalls($);
+
+    if (running.length > 0 && !isRedrawPlanned) {
+      isRedrawPlanned = true;
+      $.clock.after(1000, () => {
+        isRedrawPlanned = false;
+        $.ui.invalidate("ui.render");
+      });
+    }
+
+    const wantedId = await read($, openedId);
+    const opened = shown.find(({ id }) => id === wantedId);
+
+    const { bodyColumns, placement, scroll, view } = e.props;
+
+    const expanded =
+      opened === undefined
+        ? null
+        : {
+            blocks: await explainCall(
+              $,
+              opened,
+              findFlight(running, opened.id)
+            ),
+            id: opened.id,
+            otherConversation: await findConversation($, opened, {
+              surface: e.surface,
+              view,
+            }),
+          };
+
+    const TerminalTimeline = placement === "inline" ? Timeline : FramedTimeline;
+    const Content = e.surface === "terminal" ? TerminalTimeline : AppTimeline;
+
+    return (
+      <Content
+        all={all}
+        columns={bodyColumns}
+        expanded={expanded}
+        filter={await read($, filter)}
+        layout={layout}
+        now={await $.clock.now()}
+        onFilter={async (chosen) => {
+          await chooseFilter($, place, chosen);
+        }}
+        onOpen={async (conversation) => {
+          await openConversation($, conversation);
+        }}
+        onToggle={async ({ id }) => {
+          await toggleCall($, place, id);
+        }}
+        parts={$.ui.resolve(e)}
+        rows={scroll.bodyRows}
+        shown={shown}
+        surface={e.surface}
+      />
+    );
+  });
+};

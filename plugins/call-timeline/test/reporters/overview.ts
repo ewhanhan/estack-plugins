@@ -1,0 +1,312 @@
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+import { stripVTControlCharacters } from "node:util";
+
+import { chromium } from "@playwright/test";
+import type { Locator } from "@playwright/test";
+import type {
+  FullConfig,
+  Reporter,
+  Suite,
+  TestCase,
+} from "@playwright/test/reporter";
+
+import { NEARLY_THE_SAME, PICTURE } from "../helpers/pictures/compare.ts";
+
+const PICTURES = "visual/cases.test.ts";
+const OUT = path.join(import.meta.dirname, "../out/visual");
+const PAGE = path.join(OUT, "overview.html");
+const SHEETS = path.join(OUT, "sheets");
+
+const TERMINAL_SCALE = 0.75;
+const APP_SCALE = 0.5;
+
+const MOST_HEIGHT = 2500;
+const MOST_PIXELS = 3_600_000;
+const OVERLAP = 80;
+
+const STYLE = `
+  body { background: #777; color: #fff; font: 14px system-ui; margin: 24px; }
+  section { padding: 12px; width: max-content; }
+  section > div { align-items: start; display: flex; gap: 16px; }
+  figure { margin: 0; }
+  figcaption { background: #777; padding: 4px 0; position: sticky; top: 0; }
+  img { display: block; }
+  pre { background: #000; margin: 0; max-width: 480px; padding: 12px; white-space: pre-wrap; }
+  nav { background: #ddd; border-radius: 9px; bottom: 16px; display: flex; font-size: 13px; left: 50%; padding: 2px; position: fixed; translate: -50%; white-space: nowrap; }
+  nav a { border-radius: 7px; color: #222; padding: 5px 10px; text-decoration: none; }
+  nav a[aria-current="true"] { background: #fff; }
+  .broken, .changed, .new { outline: 4px solid #ff2d95; outline-offset: 4px; }
+`;
+
+const SHEET_STYLE = `
+  nav { display: none; }
+  section { box-sizing: border-box; overflow-y: auto; }
+  figcaption { top: -12px; }
+`;
+
+const SWITCH = `
+  const show = () => {
+    for (const link of document.querySelectorAll("nav a")) {
+      link.setAttribute("aria-current", link.hash === (location.hash || "#all"));
+    }
+
+    for (const section of document.querySelectorAll("section")) {
+      section.hidden = !["", "#all", "#" + section.dataset.case].includes(location.hash);
+    }
+  };
+
+  addEventListener("hashchange", show);
+  show();
+`;
+
+const escapeHtml = (text: string) =>
+  text.replaceAll("&", "&amp;").replaceAll("<", "&lt;");
+
+type State = "broken" | "changed" | "new" | "same";
+
+type Result = {
+  readonly errors: readonly string[];
+  readonly images: readonly string[];
+  readonly state: State;
+};
+
+type Attachments = TestCase["results"][number]["attachments"];
+
+const readImage = async (attachments: Attachments, ending: string) => {
+  const { body, path: file } =
+    attachments.find(({ name }) => name.endsWith(ending)) ?? {};
+
+  const bytes = file === undefined ? body : await readFile(file);
+
+  return bytes === undefined
+    ? []
+    : [`data:image/png;base64,${bytes.toString("base64")}`];
+};
+
+const NOT_APPROVED = /toHaveScreenshot|snapshot doesn't exist/u;
+const NEVER_STILL = /two consecutive stable screenshots/u;
+
+const isAboutApproval = (error: string) =>
+  error.includes(NEARLY_THE_SAME) ||
+  (NOT_APPROVED.test(error) && !NEVER_STILL.test(error));
+
+type TestStatus = TestCase["results"][number]["status"];
+
+type Outcome = {
+  readonly errors: readonly string[];
+  readonly hasApproved: boolean;
+  readonly status: TestStatus;
+};
+
+const readState = ({ errors, hasApproved, status }: Outcome) => {
+  if (status === "passed") {
+    return "same";
+  }
+
+  if (status !== "failed" || errors.some((error) => !isAboutApproval(error))) {
+    return "broken";
+  }
+
+  return hasApproved ? "changed" : "new";
+};
+
+const readResult = async (test: TestCase) => {
+  const {
+    attachments = [],
+    errors: found = [{ message: "This picture wasn't drawn." }],
+    status = "skipped",
+  } = test.results.at(-1) ?? {};
+
+  const errors = found.map(({ message = "" }) =>
+    stripVTControlCharacters(message)
+  );
+
+  const [before, now, difference] = await Promise.all([
+    readImage(attachments, "-expected.png"),
+    readImage(attachments, PICTURE),
+    readImage(attachments, "-diff.png"),
+  ]);
+
+  const state = readState({
+    errors,
+    status,
+    hasApproved: before.length > 0,
+  });
+
+  return {
+    errors: errors.filter((error) => !isAboutApproval(error)),
+    images: state === "changed" ? [...before, ...now, ...difference] : now,
+    state,
+  } satisfies Result;
+};
+
+type Drawn = {
+  readonly app: string;
+  readonly result: Result;
+  readonly subject: string;
+  readonly width: string;
+};
+
+const COMPARED = ["before", "now", "difference"];
+
+const captionPictures = ({ images, state }: Result) => {
+  if (state !== "changed") {
+    return [state === "same" ? "" : ` (${state})`];
+  }
+
+  const change =
+    images.length === COMPARED.length ? "changed" : "changed in a few pixels";
+
+  return images.map((_, index) => ` (${change}: ${COMPARED[index]})`);
+};
+
+const writeColumn = ({ app, result, width }: Drawn) => {
+  const { errors, images, state } = result;
+  const scale = app === "terminal" ? TERMINAL_SCALE : APP_SCALE;
+
+  const figures = captionPictures(result).map((caption, index) => {
+    const source = images[index];
+
+    return `<figure>
+    <figcaption>${width}${caption}</figcaption>
+    ${source === undefined ? "" : `<img src="${source}" style="zoom: ${scale}">`}
+  </figure>`;
+  });
+
+  return `<div class="${state}">
+  ${figures.join("")}
+  ${errors.map((error) => `<pre>${escapeHtml(error)}</pre>`).join("")}
+</div>`;
+};
+
+const readRow = ({ app, subject }: Drawn) => `${subject}, ${app}`;
+
+const nameFile = (row: string) => row.replaceAll(/[ ,]+/gu, "-");
+
+const readCase = ({ subject }: Drawn) => subject.split(",", 1).join("");
+
+const writeLink = (name: string) =>
+  `<a href="#${nameFile(name)}">${escapeHtml(name)}</a>`;
+
+const writePage = (drawn: readonly Drawn[]) => `<!doctype html>
+<meta charset="utf-8">
+<title>How the timeline looks</title>
+<style>${STYLE}</style>
+${[...Map.groupBy(drawn, readRow)]
+  .map(
+    ([
+      row,
+      columns,
+    ]) => `<section data-case="${nameFile(columns.map(readCase)[0] ?? "")}" id="${nameFile(row)}">
+  <h2>${escapeHtml(row)}</h2>
+  <div>${columns.map(writeColumn).join("")}</div>
+</section>`
+  )
+  .join("")}
+<nav>${["all", ...new Set(drawn.map(readCase))].map(writeLink).join("")}</nav>
+<script>${SWITCH}</script>`;
+
+const readTest = async (test: TestCase) => {
+  const [subject = "", app = "", width = ""] = test.titlePath().slice(-3);
+
+  return {
+    app,
+    subject,
+    width,
+    result: await readResult(test),
+  } satisfies Drawn;
+};
+
+const takeSheets = async (section: Locator, name: string) => {
+  const { height, visible } = await section.evaluate(
+    (element, { mostHeight, mostPixels }) => {
+      const room = Math.floor(mostPixels / element.clientWidth);
+      element.style.maxHeight = `${Math.min(mostHeight, room)}px`;
+
+      return { height: element.scrollHeight, visible: element.clientHeight };
+    },
+    { mostHeight: MOST_HEIGHT, mostPixels: MOST_PIXELS }
+  );
+
+  const step = visible - OVERLAP;
+  const count = Math.ceil((height - OVERLAP) / step);
+
+  const files = Array.from({ length: count }, (_, index) =>
+    path.join(
+      SHEETS,
+      count === 1 ? `${name}.png` : `${name}-${index + 1}-of-${count}.png`
+    )
+  );
+
+  // oxlint-disable no-await-in-loop -- A page takes one picture at a time.
+  for (const [index, file] of files.entries()) {
+    await section.evaluate((element, top) => {
+      element.scrollTop = top;
+    }, index * step);
+
+    await section.screenshot({ path: file });
+  }
+  // oxlint-enable no-await-in-loop
+
+  return files;
+};
+
+/**
+ * Shows all pictures on one page, with a row for each case and app. The switch at the
+ * bottom shows a single case, and the address keeps which. It also makes a picture of
+ * each row, for who can look at a picture and not at a page. A high row becomes several
+ * pictures, because Claude gets one that is higher than 2576 pixels, or has more than about
+ * 3.7 million of them, in a smaller size, in which small text is hard to read. Each begins
+ * with the end of the one before it, so that a line that is cut in one is whole in the
+ * other.
+ */
+export default class Overview implements Reporter {
+  #tests: readonly TestCase[] = [];
+
+  onBegin(_config: FullConfig, suite: Suite) {
+    this.#tests = suite
+      .allTests()
+      .filter(({ location }) => location.file.endsWith(PICTURES));
+  }
+
+  async onEnd() {
+    if (this.#tests.every(({ results }) => results.length === 0)) {
+      return;
+    }
+
+    const drawn = await Promise.all(this.#tests.map(readTest));
+    await rm(SHEETS, { force: true, recursive: true });
+    await mkdir(SHEETS, { recursive: true });
+    await writeFile(PAGE, writePage(drawn));
+
+    const browser = await chromium.launch();
+    const page = await browser.newPage();
+    await page.goto(pathToFileURL(PAGE).href);
+    await page.addStyleTag({ content: SHEET_STYLE });
+    const toLookAt: string[] = [];
+
+    // oxlint-disable no-await-in-loop -- A page takes one picture at a time.
+    for (const [row, columns] of Map.groupBy(drawn, readRow)) {
+      const name = nameFile(row);
+      const files = await takeSheets(page.locator(`[id="${name}"]`), name);
+
+      if (columns.some(({ result }) => result.state !== "same")) {
+        toLookAt.push(...files);
+      }
+    }
+    // oxlint-enable no-await-in-loop
+
+    await browser.close();
+    const states = Map.groupBy(drawn, ({ result }) => result.state);
+
+    const counts = [...states].map(
+      ([state, { length }]) => `${length} ${state}`
+    );
+
+    const sheets = toLookAt.map((file) => `\n  ${file}`);
+
+    console.log(`\n${counts.join(", ")}. See ${PAGE}${sheets.join("")}`);
+  }
+}

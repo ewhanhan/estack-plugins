@@ -1,0 +1,102 @@
+import path from "node:path";
+
+import { expect } from "@playwright/test";
+import type { Browser } from "@playwright/test";
+
+import type { Mode, View } from "../../../plugin/test/views.ts";
+
+const PIXEL_DENSITY = 2;
+const PATIENCE = { intervals: [500], timeout: 20_000 };
+
+const TYPES = new Map([
+  [".css", "text/css"],
+  [".js", "text/javascript"],
+  [".json", "application/json"],
+  [".svg", "image/svg+xml"],
+  [".ttf", "font/ttf"],
+  [".wasm", "application/wasm"],
+  [".woff2", "font/woff2"],
+]);
+
+type Site = {
+  readonly html: string;
+  readonly mode: Mode;
+  /** Reads a file of the app. Null when the app has none there. */
+  readonly read: (file: string) => Promise<Buffer | null>;
+  readonly view: View;
+};
+
+/**
+ * Makes a page for an app, with the files of the one that is installed. It collects what
+ * goes wrong in the page, because a page goes on after an error.
+ *
+ * An app loads the colors of code only when it draws some, and shows no sign when they are
+ * there. So `waitUntilLoaded` waits until it has asked for no file for half a second.
+ * `waitForLoadState("networkidle")` can't do that: it is over once the page was quiet for
+ * the first time, which can be before the app draws anything.
+ */
+export const createPage = async (
+  browser: Browser,
+  { html, mode, read, view }: Site
+) => {
+  const page = await browser.newPage({
+    baseURL: "http://localhost",
+    colorScheme: mode,
+    deviceScaleFactor: PIXEL_DENSITY,
+    viewport: view.window,
+  });
+
+  const errors: string[] = [];
+  let asked = 0;
+  let answered = 0;
+
+  page.on("pageerror", ({ message }) => {
+    errors.push(`The code of the app failed: ${message}`);
+  });
+
+  page.on("console", (message) => {
+    if (message.type() === "error") {
+      const [firstLine] = message.text().split("\n");
+      errors.push(`The app reported an error: ${firstLine}`);
+    }
+  });
+
+  await page.route("**/*", async (route) => {
+    const { pathname } = new URL(route.request().url());
+    asked += 1;
+
+    try {
+      const body = pathname === "/" ? html : await read(pathname);
+
+      if (body === null) {
+        errors.push(`This version of the app no longer has ${pathname}`);
+        // oxlint-disable-next-line landmines/no-test-doubles -- This gives the page the app's own files from the disk. It replaces nothing.
+        await route.fulfill({ status: 404 });
+      } else {
+        const contentType = TYPES.get(path.extname(pathname)) ?? "text/html";
+        // oxlint-disable-next-line landmines/no-test-doubles -- This gives the page the app's own files from the disk. It replaces nothing.
+        await route.fulfill({ body, contentType });
+      }
+    } finally {
+      answered += 1;
+    }
+  });
+
+  const waitUntilLoaded = async () => {
+    let before = -1;
+
+    await expect
+      .poll(
+        () => {
+          const isQuiet = asked === before && answered === asked;
+          before = asked;
+
+          return isQuiet;
+        },
+        { ...PATIENCE, message: "the app loads no more files" }
+      )
+      .toBe(true);
+  };
+
+  return { errors, page, waitUntilLoaded };
+};

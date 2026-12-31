@@ -1,0 +1,21 @@
+{
+  "name": "ewhanhan-call-timeline",
+  "owner": {
+    "name": "ewhanhan",
+    "url": "https://github.com/ewhanhan"
+  },
+  "description": "A live timeline of tool calls for Claude Code.",
+  "plugins": [
+    {
+      "name": "call-timeline",
+      "displayName": "Call timeline",
+      "description": "A live pane of Claude's tool calls: what failed, what is slow, and what is running.",
+      "homepage": "https://github.com/ewhanhan/claude-call-timeline#readme",
+      "source": {
+        "source": "url",
+        "url": "https://github.com/ewhanhan/claude-call-timeline.git",
+        "ref": "release"
+      }
+    }
+  ]
+}

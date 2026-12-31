@@ -1,0 +1,137 @@
+import type { RenderElement } from "claude-code";
+
+import { FILTERS } from "./calls.ts";
+import { fitLayout } from "./layout.ts";
+import type { Layout } from "./layout.ts";
+import { CALLER_ROWS } from "./pane-caller.tsx";
+import { Header } from "./pane-header.tsx";
+import { CallList } from "./pane-list.tsx";
+import type { TimelineProps } from "./pane-list.tsx";
+import {
+  CALLER_INDENT_COLUMNS,
+  CallCard,
+  CallRow,
+  CARD_ROWS,
+  EDGE_COLUMNS,
+  ExpandedCall,
+  INDENT_COLUMNS,
+} from "./terminal-call.tsx";
+import type { CallProps } from "./terminal-call.tsx";
+import { measureExpanded, measureGrid } from "./terminal-grid.ts";
+
+const FRAME_WIDTH = 1;
+const HEADER_ROWS = 2;
+const MORE_ROWS = 1;
+const SCROLLBAR_COLUMNS = 1;
+
+const COLLAPSED_CALLS: Readonly<
+  Record<Layout, (props: CallProps) => RenderElement>
+> = { cards: CallCard, rows: CallRow };
+
+/**
+ * All that the pane shows in a terminal: the filter and the totals, which stay in place,
+ * above the calls, which scroll.
+ */
+export const Timeline = ({
+  all,
+  columns,
+  expanded,
+  filter,
+  layout,
+  now,
+  onFilter,
+  onOpen,
+  onToggle,
+  parts,
+  rows,
+  shown,
+}: TimelineProps) => {
+  const { Box, Text } = parts;
+  const textColumns = Math.max(1, columns - SCROLLBAR_COLUMNS - EDGE_COLUMNS);
+  const grid = measureGrid(shown, textColumns, now);
+  const hasSubagents = shown.some(({ agent }) => agent !== null);
+
+  const shownLayout = fitLayout(layout, {
+    cardRows: hasSubagents ? CALLER_ROWS + CARD_ROWS : CARD_ROWS,
+    listRows: rows - HEADER_ROWS - MORE_ROWS,
+  });
+
+  const CollapsedCall = COLLAPSED_CALLS[shownLayout];
+
+  return (
+    <Box flexDirection="column" width={columns}>
+      <Box paddingLeft={INDENT_COLUMNS}>
+        <Header
+          calls={all}
+          filter={filter}
+          now={now}
+          onFilter={onFilter}
+          parts={parts}
+          wrap="truncate-end"
+        />
+      </Box>
+      <Text color="subtle" maxLines={1}>
+        {"─".repeat(columns)}
+      </Text>
+      <Box
+        flexDirection="column"
+        overflowY="scroll"
+        paddingRight={SCROLLBAR_COLUMNS}
+      >
+        {shown.length === 0 ? (
+          <Box paddingLeft={INDENT_COLUMNS}>
+            <Text dimColor>{FILTERS[filter].none}</Text>
+          </Box>
+        ) : (
+          <CallList
+            callerIndent={CALLER_INDENT_COLUMNS}
+            calls={shown}
+            drawCollapsed={(listed) => (
+              <CollapsedCall {...listed} grid={grid} now={now} parts={parts} />
+            )}
+            drawExpanded={(listed) => (
+              <ExpandedCall
+                {...listed}
+                grid={measureExpanded(listed.call, grid, now)}
+                now={now}
+                parts={parts}
+              />
+            )}
+            expanded={expanded}
+            gap={0}
+            hasCallersApart={false}
+            onOpen={onOpen}
+            onToggle={onToggle}
+            parts={parts}
+          />
+        )}
+      </Box>
+    </Box>
+  );
+};
+
+/** The timeline in a frame, for where nothing around it has one. */
+export const FramedTimeline = ({
+  columns,
+  parts,
+  rows,
+  ...rest
+}: TimelineProps) => {
+  const { Box } = parts;
+
+  return (
+    <Box
+      borderColor="subtle"
+      borderStyle="round"
+      flexDirection="column"
+      width={columns}
+    >
+      <Timeline
+        {...rest}
+        columns={Math.max(1, columns - 2 * FRAME_WIDTH)}
+        parts={parts}
+        rows={rows - 2 * FRAME_WIDTH}
+      />
+    </Box>
+  );
+};
