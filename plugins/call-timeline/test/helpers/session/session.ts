@@ -55,8 +55,9 @@ const canBeCopied = async (file: string) => {
 };
 
 /**
- * Prepares a session: a home folder, a project with files, a stand-in for the API and one
- * for a connected server. The tools of Claude Code are the real ones. The folder is
+ * Prepares a session: a home folder, a project with files, a stand-in for the API, one
+ * for a connected server and one for PowerShell, whose tool is turned on. The tools of
+ * Claude Code are the real ones. The folder is
  * outside of this repository, so that Claude Code doesn't take that for its project. Its
  * name is random, so that the tests can run in two copies of the repository at once.
  *

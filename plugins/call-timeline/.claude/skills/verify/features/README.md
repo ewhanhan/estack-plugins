@@ -18,8 +18,8 @@ One file for each thing that people do with the timeline. Read this page first, 
   | 1 | Bash | `echo early; sleep 4` runs in the background, `echo 'AssertionError…` fails, `seq 1 20000` is long |
   | 2 | Read | pictures, a notebook, `missing.ts` fails |
   | 3 | Write, Edit, NotebookEdit, Read | a diff, a failed edit, a PDF |
-  | 4 | A connected server, ToolSearch | JSON, a picture, `refuse` fails |
-  | 5 | Agent | its subagent makes calls of its own, the last one reads `empty.txt` |
+  | 4 | A connected server, ToolSearch, Monitor, PowerShell | JSON, a picture, `refuse` fails |
+  | 5 | Agent | its subagent makes calls of its own, one of the last reads `empty.txt` |
 
   `test/helpers/session/calls.ts` has all of them. `call:` makes one that isn't there.
 
