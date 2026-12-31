@@ -12,6 +12,20 @@ import { NEXT_TURN } from "../helpers/session/calls.ts";
 import { CALLS } from "../helpers/session/scenario.ts";
 import { MOD } from "../mod.ts";
 
+test("a prompt arrives, though Claude Code still starts", async ({
+  session,
+  terminal,
+}) => {
+  await terminal.submit(NEXT_TURN);
+
+  await expect
+    .poll(() => session.answers.map(({ turn }) => turn), {
+      message: "the turns that Claude has answered in",
+      timeout: 10_000,
+    })
+    .toContain(1);
+});
+
 test("a turn isn't finished when Claude Code asks for something else", async ({
   calls,
   session,

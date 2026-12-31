@@ -60,6 +60,7 @@ When a test fails:
 3. Find out whether the mod, Claude Code or the test is wrong, and say which. After an update of Claude Code, it's often the messages between it and an app, in `packages/mod-testing/src/app.ts` of the repository.
 4. If you need to know what Claude Code tells a mod about a call, [drive a session](#drive-a-session-yourself) to that call, and end with `type:/calls see:Wrote`. Then read `calls.json`.
 5. If only the text is new, and it's right, read all of the difference. Then run `pnpm run test:e2e --project=sessions -u`, and once more without `-u`.
+6. If it fails in one run and passes in the next, run it many times: `pnpm run test:e2e --project=sessions --repeat-each=50 -g` and a part of its name. Find out what the test has to wait for. Don't add a retry or a longer wait.
 
 ## Before a commit
 
