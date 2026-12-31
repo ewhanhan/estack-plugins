@@ -4,6 +4,7 @@ import type { Engine } from "claude-code/testing";
 
 const COMMANDS = "# Update\ngit fetch\ngit push";
 const DIAGRAM = "+-------+     +-------+\n| reply | --> | block |";
+const MERMAID = "flowchart LR\n  A --> B";
 const COPIED = { isCopied: true } as const;
 const nothing = (value?: never) => ({ value });
 
@@ -27,6 +28,14 @@ const createWorld = (on: On, result: UiCopyResult = COPIED) => {
   return { clock, copies, toasts };
 };
 
+const addDiagramMod = (on: On) => {
+  on(
+    "ui.render",
+    { component: "CodeBlock", props: { language: "mermaid" } },
+    ($, e) => $.ui.resolve(e).Text({ children: "[A] --> [B]" })
+  );
+};
+
 const draw = async (
   $: Engine,
   props: { language: string; source: string },
@@ -45,6 +54,7 @@ describe("a block", () => {
   for (const [language, source] of [
     ["ts", "const a = 1;\nconst b = 2;"],
     ["bash", "git status"],
+    ["mermaid", MERMAID],
     ["", DIAGRAM],
   ] as const) {
     test(`in "${language}" is copied as it was written`, async ($, on) => {
@@ -75,6 +85,25 @@ describe("a block", () => {
 
     expect(await ui.find({ key: "copy" })).toBeUndefined();
     expect(await ui.find({ key: "card" })).toBeUndefined();
+  });
+
+  test("that another mod draws is left to that mod", async ($, on) => {
+    createWorld(on);
+    addDiagramMod(on);
+    const ui = await draw($, { language: "mermaid", source: MERMAID });
+
+    expect(await ui.find({ text: "[A] --> [B]" })).toBeDefined();
+    expect(await ui.find({ key: "card" })).toBeUndefined();
+  });
+
+  test("that no other mod draws gets a card, also beside such a mod", async ($, on) => {
+    const { copies } = createWorld(on);
+    addDiagramMod(on);
+    const ui = await draw($, { language: "ts", source: "a" });
+
+    await ui.press({ key: "copy" });
+
+    expect(copies).toEqual(["a"]);
   });
 });
 
