@@ -5,7 +5,7 @@ Every call is one entry, the oldest first. It has a sign for how it went, the to
 ## Sub-features
 
 - `list-line`: the sign, the tool, the subject, the fact and the duration of a call.
-- `list-described`: the subject of a Bash call is Claude's description of it, or the command when there is none.
+- `list-described`: the subject of a Bash or Monitor call is Claude's description of it, or the command when there is none.
 - `list-signs`: `?` waits for the person, a turning sign runs, `✓` done, `✗` failed, `⊘` denied, `■` stopped.
 - `list-totals`: the header counts all calls, whatever the filter shows.
 - `list-narrow`: in a terminal, the fact goes first, then the duration, for all calls at once.

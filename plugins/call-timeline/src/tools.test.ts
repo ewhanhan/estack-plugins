@@ -61,6 +61,17 @@ describe(findTool, () => {
       "",
     ],
     [
+      "Monitor",
+      {
+        command: "tail -f app.log | grep ERROR",
+        description: "Errors in the app log",
+        timeout_ms: 300_000,
+      },
+      { taskId: "b1", timeoutMs: 300_000 },
+      { kind: "text", text: "Errors in the app log" },
+      "",
+    ],
+    [
       "WebSearch",
       { query: "claude code mods" },
       {
@@ -331,6 +342,34 @@ describe(findTool, () => {
       });
     }
   );
+
+  it("names a watch by its command when nothing describes it", () => {
+    const use = createUse({ command: "tail -f app.log", description: " " });
+
+    expect(findTool("Monitor").readSubject(use)).toStrictEqual({
+      kind: "text",
+      text: "tail -f app.log",
+    });
+  });
+
+  it("shows all that a watch was given, and what came back", () => {
+    const input = {
+      description: "Deployments",
+      timeout_ms: 300_000,
+      ws: { url: "wss://example.com/deployments" },
+    };
+
+    const use = createUse(input, { taskId: "b1" }, "Monitor started");
+
+    expect(findTool("Monitor").explain(use)).toStrictEqual([
+      {
+        kind: "code",
+        language: "json",
+        source: JSON.stringify(input, null, 2),
+      },
+      { kind: "output", text: "Monitor started" },
+    ]);
+  });
 
   it.each([
     ["runs", null],
