@@ -1,7 +1,10 @@
-import type { Mode, View } from "@estack/mod-testing/drawing";
+import type { View as AnyView, Mode } from "@estack/mod-testing/drawing";
 import type { RenderElement } from "claude-code";
 
-export type { Mode, View } from "@estack/mod-testing/drawing";
+export type { Mode } from "@estack/mod-testing/drawing";
+
+/** An app at one size, and the room that the timeline gets there. It's always in a pane. */
+export type View = AnyView & { readonly placement: "dock" | "inline" };
 
 /**
  * Where `pnpm run test:visual` draws the cases. The room is what the app gives the pane in

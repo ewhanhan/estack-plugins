@@ -4,7 +4,7 @@ import { writeFile } from "node:fs/promises";
 import path from "node:path";
 import { createInterface } from "node:readline";
 
-import type { RenderElement } from "claude-code";
+import type { RenderElement, RenderPropsOf } from "claude-code";
 import { z } from "zod";
 
 import type { View } from "./drawing.ts";
@@ -104,7 +104,7 @@ type Pressed = Press & {
   readonly surface: Surface;
 };
 
-type SiteProps = {
+type PaneProps = {
   readonly bodyColumns: number;
   readonly bodyRows: number;
   readonly columns: number;
@@ -121,6 +121,18 @@ type SiteProps = {
   readonly view: Readonly<Record<string, never>>;
 };
 
+type DescribedSite =
+  | {
+      readonly component: "AbovePrompt";
+      readonly instance_id: "above-prompt";
+      readonly props: RenderPropsOf["AbovePrompt"];
+    }
+  | {
+      readonly component: "Pane";
+      readonly instance_id: string;
+      readonly props: PaneProps;
+    };
+
 type Request =
   | Pressed
   | { readonly subtype: "initialize" }
@@ -131,15 +143,12 @@ type Request =
       readonly surface: Surface;
       readonly viewport: Viewport;
     }
-  | {
+  | (DescribedSite & {
       readonly client_id: string;
-      readonly component: Site["component"];
-      readonly instance_id: string;
-      readonly props: SiteProps;
       readonly subtype: "ui_render";
       readonly surface: Surface;
       readonly viewport: Viewport;
-    };
+    });
 
 type Message =
   | {
@@ -156,6 +165,46 @@ type Message =
 
 const createViewport = ({ columns, rows }: View) =>
   ({ columns, rows, isFullscreen: true, locale: "en" }) satisfies Viewport;
+
+const describeSite = (
+  site: Site,
+  { columns, placement, rows }: View,
+  isWorking: boolean
+) => {
+  if (site.component === "AbovePrompt") {
+    return {
+      component: "AbovePrompt",
+      instance_id: "above-prompt",
+      props: {
+        isWorking,
+        bodyColumns: columns,
+        hasSurvey: false,
+        isCollapsed: false,
+        isFocused: false,
+        maxRows: rows,
+        scroll: { bodyRows: rows, offset: 0 },
+        view: {},
+      },
+    } satisfies DescribedSite;
+  }
+
+  return {
+    component: "Pane",
+    instance_id: site.id,
+    props: {
+      columns,
+      placement,
+      rows,
+      bodyColumns: columns,
+      bodyRows: rows,
+      focused: false,
+      isFocused: false,
+      scroll: { bodyRows: rows, contentRows: rows, offset: 0 },
+      title: site.title,
+      view: {},
+    },
+  } satisfies DescribedSite;
+};
 
 type AppOptions = {
   /** More arguments for the command `claude`. */
@@ -243,7 +292,7 @@ export const openApp = async ({
 
   const messages: string[] = [];
   const questions = new Map<string, PromiseWithResolvers<unknown>>();
-  let turn = Promise.withResolvers<string>();
+  let turn: PromiseWithResolvers<string> | null = null;
   let lastDrawing = "";
 
   const record = (sender: "app" | "claude", text: string) => {
@@ -288,7 +337,8 @@ export const openApp = async ({
       const message = readMessage(line);
 
       if (message?.type === "result") {
-        turn.resolve(message.session_id);
+        turn?.resolve(message.session_id);
+        turn = null;
       } else if (message !== null) {
         answer(message.response);
       }
@@ -313,26 +363,11 @@ export const openApp = async ({
   };
 
   const draw = async (view: View = opened) => {
-    const { columns, placement, rows } = view;
-
     const { tree } = drawnSchema.parse(
       await ask({
         surface,
         client_id: CLIENT,
-        component: mod.site.component,
-        instance_id: mod.site.id,
-        props: {
-          columns,
-          placement,
-          rows,
-          bodyColumns: columns,
-          bodyRows: rows,
-          focused: false,
-          isFocused: false,
-          scroll: { bodyRows: rows, contentRows: rows, offset: 0 },
-          title: mod.site.title,
-          view: {},
-        },
+        ...describeSite(mod.site, view, turn !== null),
         subtype: "ui_render",
         viewport: createViewport(view),
       })

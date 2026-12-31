@@ -1,9 +1,7 @@
-/** Where Claude Code lets a mod draw. */
-export type Site = {
-  readonly component: "Pane";
-  readonly id: string;
-  readonly title: string;
-};
+/** Where Claude Code lets a mod draw: above the prompt box, or in a pane of its own. */
+export type Site =
+  | { readonly component: "AbovePrompt" }
+  | { readonly component: "Pane"; readonly id: string; readonly title: string };
 
 /** What a terminal shows, row by row, and cell by cell. A wide letter takes two cells. */
 export type Screen = readonly (readonly string[])[];

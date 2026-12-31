@@ -22,8 +22,8 @@ const wordsSchema = z.string().transform((text) => ({
 }));
 
 /**
- * A part of the pane, in the form in which Claude Code sends it to an app. Words between
- * the parts become parts too.
+ * A part of what a mod draws, in the form in which Claude Code sends it to an app. Words
+ * between the parts become parts too.
  */
 export const partSchema = z.object({
   get children() {
@@ -37,7 +37,7 @@ export const partSchema = z.object({
   type: z.string(),
 });
 
-/** A part of the pane, and all that is in it. */
+/** A part of what a mod draws, and all that is in it. */
 export type Part = z.infer<typeof partSchema>;
 
 /** Lists a part and all that is in it, from the top down. */
@@ -46,6 +46,6 @@ export const listParts = (part: Part): readonly Part[] => [
   ...part.children.flatMap(listParts),
 ];
 
-/** Finds the part with a key. Undefined when the pane has none now. */
+/** Finds the part with a key. Undefined when there is none now. */
 export const findPart = (part: Part, key: string) =>
   listParts(part).find(({ props }) => props.key === key);

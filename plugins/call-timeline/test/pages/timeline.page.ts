@@ -21,7 +21,7 @@ type StartApp = (view: AppView, args?: readonly string[]) => Promise<App>;
 
 const isIn =
   (surface: Surface) =>
-  (view: View): view is AppView =>
+  (view: View): view is AppView & View =>
     view.app === surface;
 
 /**
