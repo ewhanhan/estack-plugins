@@ -7,6 +7,7 @@
   "scripts": {
     "build": "vp pack",
     "check": "vp check && vp pack && claude plugin validate . && claude plugin validate plugin",
+    "drive": "vp pack && node test/helpers/session/drive.ts",
     "icon": "resvg --width 1024 --height 1024 src/icon.svg plugin/.claude-plugin/icon.png",
     "images": "vp pack && node test/helpers/readme/draw.ts",
     "play": "vp pack && node test/helpers/session/play.ts",

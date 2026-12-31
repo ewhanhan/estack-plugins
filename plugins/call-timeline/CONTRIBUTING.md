@@ -229,6 +229,14 @@ This starts Claude Code in your terminal, with the calls and the stand-ins of th
 
 `/calls` writes all that a mod gets to know about each call to `test/out/play/calls.json`. `hook` is what the mod got when the call ended. `conversation` is what the conversation has of it now, which can be less. After `/exit`, the log and the home folder of the session are beside that file, until you start the next one.
 
+An agent can't type into your terminal. `pnpm run drive` starts the same session without a window, and does the steps that you name. Without a step, it says which there are:
+
+```bash
+pnpm run drive turn "click:sleep 0.2" "see:No output"
+```
+
+Each step leaves the screen as a text and as a picture in `test/out/drive/last`.
+
 You can also write down the calls of a session with the real Claude, for example of a tool that the tests don't have:
 
 ```bash

@@ -37,7 +37,7 @@ test("the keys go from call to call, and the timeline stays at an older one", as
   };
 
   const goToPrompt = async () => {
-    await terminal.press("escape");
+    await terminal.press("Escape");
 
     await expect.poll(readFocused).toBeUndefined();
   };
@@ -57,9 +57,9 @@ test("the keys go from call to call, and the timeline stays at an older one", as
   });
 
   await test.step("goes to the call above, and back", async () => {
-    await terminal.press("up");
+    await terminal.press("Up");
     await waitForFocus(second);
-    await terminal.press("down");
+    await terminal.press("Down");
     await waitForFocus(newest);
   });
 
@@ -68,13 +68,13 @@ test("the keys go from call to call, and the timeline stays at an older one", as
 
     // oxlint-disable no-await-in-loop -- A person presses one key after the other.
     for (const title of [second, ...older]) {
-      await terminal.press("up");
+      await terminal.press("Up");
       await waitForFocus(title);
     }
     // oxlint-enable no-await-in-loop
 
-    await terminal.press("up");
-    await terminal.press("up");
+    await terminal.press("Up");
+    await terminal.press("Up");
 
     await expect
       .poll(async () => {
@@ -86,13 +86,13 @@ test("the keys go from call to call, and the timeline stays at an older one", as
   });
 
   await test.step("expands the call, and collapses it", async () => {
-    await terminal.press("enter");
+    await terminal.press("Enter");
 
     await expect
       .poll(readFocused)
       .toMatchObject({ details: expect.any(Array) });
 
-    await terminal.press("enter");
+    await terminal.press("Enter");
 
     await expect.poll(readFocused).toMatchObject({ details: null });
   });
@@ -112,11 +112,11 @@ test("the keys go from call to call, and the timeline stays at an older one", as
 
     await expect.poll(isAtNewest).toBe(true);
 
-    await terminal.press("up");
+    await terminal.press("Up");
 
     await expect.poll(isAtNewest).toBe(false);
 
-    await terminal.press("down");
+    await terminal.press("Down");
 
     await expect.poll(isAtNewest).toBe(true);
 

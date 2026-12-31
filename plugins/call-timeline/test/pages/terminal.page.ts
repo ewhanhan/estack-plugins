@@ -11,8 +11,8 @@ import {
 } from "../helpers/session/session.ts";
 import type { Session } from "../helpers/session/session.ts";
 
-const CLICK_COLUMNS = [8, 12] as const;
-const KEYS = { down: "Down", enter: "Enter", escape: "Escape", up: "Up" };
+const CLICK_COLUMN = 8;
+const COLUMNS_APART = 2;
 const WHEEL = { down: 65, up: 64 };
 const MANY_TURNS = 100;
 
@@ -30,8 +30,10 @@ type TerminalOptions = {
 
 /**
  * Starts Claude Code in a terminal without a window, and acts as the person in front of
- * it. Two quick clicks at one place are a double click, which selects a word, so a click
- * never goes to the column of the one before it.
+ * it. Two quick clicks at one place, or one column apart, are a double click, which selects
+ * a word. So a click always goes at least two columns away from the one before it. Keys
+ * that arrive in the same moment scroll the pane instead of moving the focus, so `press`
+ * takes only one.
  */
 export const openTerminal = async ({
   results,
@@ -47,7 +49,7 @@ export const openTerminal = async ({
   });
 
   let size = window;
-  let clicks = 0;
+  let lastColumn = -COLUMNS_APART;
   let turns = 0;
 
   const read = async () => await readScreen(terminal, size);
@@ -66,15 +68,25 @@ export const openTerminal = async ({
     return findCards(await read());
   };
 
+  const clickAt = async (column: number, row: number) => {
+    const isNear = Math.abs(column - lastColumn) < COLUMNS_APART;
+    lastColumn = isNear ? lastColumn + COLUMNS_APART : column;
+    await terminal.mouse.click(lastColumn, row);
+  };
+
+  const save = async (name: string) => {
+    await writeFile(`${results}-${name}.txt`, await terminal.text());
+    await terminal.screenshot(`${results}-${name}.png`);
+  };
+
   return {
     readAll,
     readCards,
     readText,
+    save,
     click: async (row: number) => {
       const { left } = await read();
-      clicks += 1;
-      const column = CLICK_COLUMNS[clicks % 2 === 0 ? 0 : 1];
-      await terminal.mouse.click(left + column, row);
+      await clickAt(left + CLICK_COLUMN, row);
     },
     clickText: async (text: string) => {
       const { left, lines, top } = await read();
@@ -83,12 +95,15 @@ export const openTerminal = async ({
         (line, index) => index > top && line.includes(text)
       );
 
+      if (row === -1) {
+        throw new Error(`The pane doesn't have "${text}".`);
+      }
+
       const column = lines[row]?.indexOf(text) ?? 0;
-      await terminal.mouse.click(left + column, row);
+      await clickAt(left + column, row);
     },
     close: async () => {
-      await writeFile(`${results}-screen.txt`, await terminal.text());
-      await terminal.screenshot(`${results}-screen.png`);
+      await save("screen");
       await terminal.closeQuiet();
     },
     openTimeline: async () => {
@@ -98,8 +113,8 @@ export const openTerminal = async ({
     goToTimeline: async () => {
       await terminal.write("/timeline\r");
     },
-    press: async (key: keyof typeof KEYS) => {
-      await terminal.keyboard.press(KEYS[key]);
+    press: async (key: string) => {
+      await terminal.keyboard.press(key);
     },
     resize: async (next: View["window"]) => {
       size = next;
@@ -107,7 +122,7 @@ export const openTerminal = async ({
     },
     scroll: async (direction: keyof typeof WHEEL) => {
       const { left, top } = await read();
-      const place = { column: left + CLICK_COLUMNS[0], row: top + 5 };
+      const place = { column: left + CLICK_COLUMN, row: top + 5 };
       await terminal.write(turnWheel(direction, place).repeat(MANY_TURNS));
     },
     takeTurn: async () => {
@@ -121,6 +136,9 @@ export const openTerminal = async ({
       );
 
       await readWhenStill(readAll);
+    },
+    type: async (text: string) => {
+      await terminal.write(`${text}\r`);
     },
     waitFor: async (text: string) => {
       await waitUntil(async () => {
