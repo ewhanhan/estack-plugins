@@ -235,12 +235,6 @@ export const openApp = async ({
     );
   };
 
-  const end = waitForEnd();
-  end.catch(() => null);
-
-  const mistake = Promise.withResolvers<never>();
-  mistake.promise.catch(() => null);
-
   const messages: string[] = [];
   const questions = new Map<string, PromiseWithResolvers<unknown>>();
   let turn = Promise.withResolvers<string>();
@@ -255,6 +249,16 @@ export const openApp = async ({
     messages.push(`${sender}: ${shortened}\n`);
   };
 
+  const recordError = ({ message }: Error) => {
+    record("app", message);
+  };
+
+  const end = waitForEnd();
+  end.catch(recordError);
+
+  const mistake = Promise.withResolvers<never>();
+  mistake.promise.catch(recordError);
+
   const answer = (response: z.infer<typeof answerSchema>) => {
     const question = questions.get(response.request_id);
 
@@ -268,9 +272,7 @@ export const openApp = async ({
   const waitFor = async <Value>(promise: Promise<Value>) =>
     await Promise.race([promise, end, mistake.promise]);
 
-  claude.stdin.on("error", ({ message }) => {
-    record("app", message);
-  });
+  claude.stdin.on("error", recordError);
 
   createInterface({ input: claude.stdout }).on("line", (line) => {
     record("claude", line);
