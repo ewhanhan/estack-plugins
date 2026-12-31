@@ -72,16 +72,19 @@ const writeWords = (words: string) => ({
   delta: { text: words, type: "text_delta" },
 });
 
-const writeEvents = ({ calls = [], words }: Answer, model: string) => {
+const writeEvents = (
+  { calls = [], words }: Answer,
+  { id, model }: { readonly id: string; readonly model: string }
+) => {
   const blocks = [
     ...(words === undefined ? [] : [writeWords(words)]),
     ...calls.map(writeCall),
   ];
 
   const message = {
+    id,
     model,
     content: [],
-    id: "msg_1",
     role: "assistant",
     stop_reason: null,
     stop_sequence: null,
@@ -178,7 +181,8 @@ export const startApi = async <Reply extends Answer>({
       const asked = await readRequest(request);
       const reply = findAnswer(asked);
       log.push(reply);
-      response.writeHead(200, EVENTS).end(writeEvents(reply, asked.model));
+      const message = { id: `msg_${log.length}`, model: asked.model };
+      response.writeHead(200, EVENTS).end(writeEvents(reply, message));
     } catch (error) {
       const mistake = error instanceof Error ? error : new Error(String(error));
       mistakes.push(mistake);
