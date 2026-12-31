@@ -1352,17 +1352,25 @@ describe("the look", () => {
     expect(await readPlain()).toEqual([...NAMES, "More"]);
   });
 
-  test("the button that dismisses stays beside long prompts in VS Code, which wraps Boxes on its own", async ($, on) => {
-    const { clock } = createWorld(on, {
-      modelReply: replyWith(FINISH),
-      surfaces: ["vscode"],
-    });
-
+  test("the buttons are plain and without a key in VS Code, which draws only those as quiet text, except for names alone", async ($, on) => {
+    const { clock } = createWorld(on, { surfaces: ["vscode"] });
     await answerOnce($);
     await clock.settle();
-    const { readWrap } = await show($, "vscode");
+    const { press, readButtons } = await show($, "vscode");
 
-    expect(await readWrap()).toBe("nowrap");
+    const readQuiet = async () => {
+      const buttons = await readButtons();
+
+      return buttons.flatMap(({ props: { hotkey, label, plain } }) =>
+        plain === true && hotkey === undefined ? [label] : []
+      );
+    };
+
+    expect(await readQuiet()).toEqual(["Less", "Dismiss", ...NAMES]);
+
+    await press("Less");
+
+    expect(await readQuiet()).toEqual(["More", "Dismiss"]);
   });
 
   test("a suggestion without a known kind has a dot", async ($, on) => {
@@ -1408,7 +1416,11 @@ describe("the look", () => {
     expect(await readWrap()).toBe("wrap");
   });
 
-  for (const surface of APPS) {
+  for (const { buttons, surface } of [
+    { buttons: ["Less", ...NAMES, "Dismiss"], surface: "desktop" },
+    { buttons: ["Less", "Dismiss", ...NAMES], surface: "vscode" },
+    { buttons: ["Less", ...NAMES, "Dismiss"], surface: "mobile" },
+  ] as const) {
     test(`the buttons have no marks or icons in the apps, and the heading and the prompts are dim (${surface})`, async ($, on) => {
       const { clock } = createWorld(on, { surfaces: [surface] });
       await answerOnce($);
@@ -1416,7 +1428,7 @@ describe("the look", () => {
 
       const { press, readButtonTexts, readDimTexts } = await show($, surface);
 
-      expect(await readButtonTexts()).toEqual(["Less", ...NAMES, "Dismiss"]);
+      expect(await readButtonTexts()).toEqual(buttons);
       expect(await readDimTexts()).toEqual([HEADING, RUN.prompt, LIST]);
 
       await press("Less");

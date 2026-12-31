@@ -16,43 +16,69 @@ type AppSurface = Exclude<RenderSurface, "terminal">;
 
 type Look = {
   readonly heading: BoxProps;
+  readonly isQuiet: boolean;
   readonly prompt: BoxProps;
   readonly row: BoxProps;
   readonly rows: BoxProps;
 };
 
-const DESKTOP_LOOK: Look = {
-  heading: { paddingLeft: "md" },
-  prompt: { marginLeft: "lg", paddingLeft: "xs" },
-  row: {
-    borderColor: "#0000",
-    borderStyle: "round",
-    paddingLeft: 0,
-    paddingRight: "md",
-    paddingY: "sm",
+const LOOKS: Readonly<Record<AppSurface, Look>> = {
+  desktop: {
+    heading: { paddingLeft: "md" },
+    isQuiet: false,
+    prompt: { marginLeft: "lg", paddingLeft: "xs" },
+    row: {
+      borderColor: "#0000",
+      borderStyle: "round",
+      paddingLeft: 0,
+      paddingRight: "md",
+      paddingY: "sm",
+    },
+    rows: {},
   },
-  rows: {},
-};
-
-const KEYLESS_LOOK: Look = {
-  heading: {},
-  prompt: { paddingLeft: "xs" },
-  row: {},
-  rows: { paddingTop: "md", rowGap: "md" },
+  mobile: {
+    heading: {},
+    isQuiet: false,
+    prompt: { paddingLeft: "xs" },
+    row: {},
+    rows: { paddingTop: "md", rowGap: "md" },
+  },
+  vscode: {
+    heading: {},
+    isQuiet: true,
+    prompt: { flexDirection: "column" },
+    row: {
+      borderColor: "promptBorder",
+      borderStyle: "round",
+      paddingX: 1.25,
+      paddingY: 0.3,
+    },
+    rows: { paddingTop: 0.3, rowGap: 0.35 },
+  },
 };
 
 const grayOnHover = { hover: { backgroundColor: "#80808020" } } as const;
 
 const nameLine = { ...oneLine, size: "body" } as const;
 
+const quietButton = <Props extends { readonly hotkey: string }>({
+  hotkey: _hotkey,
+  ...props
+}: Props) => ({ ...props, plain: true }) as const;
+
 const drawDismiss = (
   { Button, Text }: Pick<Parts, "Button" | "Text">,
+  { isQuiet }: Look,
   dismiss: Actions["dismiss"]
-) => (
-  <Button {...dismissButton(dismiss)} dimColor>
-    <Text {...oneLine}>Dismiss</Text>
-  </Button>
-);
+) => {
+  const props = dismissButton(dismiss);
+
+  return (
+    <Button {...(isQuiet ? quietButton(props) : props)} dimColor>
+      <Text {...oneLine}>Dismiss</Text>
+    </Button>
+  );
+};
 
 const drawWaiting = (
   parts: Parts,
@@ -75,7 +101,7 @@ const drawWaiting = (
           <Box {...look.heading}>{loading}</Box>
         </Box>
       </Box>
-      {drawDismiss(parts, dismiss)}
+      {drawDismiss(parts, look, dismiss)}
     </Box>
   );
 };
@@ -94,14 +120,19 @@ const drawSuggestions = (
   const rowHover = Client === null ? {} : grayOnHover;
   const nameHover = hasRows && Client === null ? underlineOnHover : {};
   const toggleProps = toggleButton(isExpanded, toggle);
+  const dismissing = drawDismiss(parts, look, dismiss);
 
-  const drawName = (suggestion: Suggestion, index: number) => (
-    <Button {...pickButton(suggestion, index, pick)} plain>
-      <Text {...nameLine} {...nameHover}>
-        {suggestion.name}
-      </Text>
-    </Button>
-  );
+  const drawName = (suggestion: Suggestion, index: number) => {
+    const props = pickButton(suggestion, index, pick);
+
+    return (
+      <Button {...(look.isQuiet && hasRows ? quietButton(props) : props)} plain>
+        <Text {...nameLine} {...nameHover}>
+          {suggestion.name}
+        </Text>
+      </Button>
+    );
+  };
 
   const heading = (
     <Box {...look.heading}>
@@ -127,11 +158,18 @@ const drawSuggestions = (
         ? null
         : suggestions.map((suggestion, index) => drawName(suggestion, index))}
       {hasRows || state === "refreshing" ? heading : null}
-      {hasMore ? (
+      {hasMore || look.isQuiet ? (
         <Box columnGap="xs" flexGrow={1} justifyContent="flex-end">
-          <Button {...toggleProps} dimColor plain>
-            <Text {...oneLine}>{toggleProps.label}</Text>
-          </Button>
+          {hasMore ? (
+            <Button
+              {...(look.isQuiet ? quietButton(toggleProps) : toggleProps)}
+              dimColor
+              plain
+            >
+              <Text {...oneLine}>{toggleProps.label}</Text>
+            </Button>
+          ) : null}
+          {look.isQuiet ? dismissing : null}
         </Box>
       ) : null}
     </Box>
@@ -161,13 +199,19 @@ const drawSuggestions = (
     </Box>
   );
 
-  return (
+  const column = (
+    <Box flexDirection="column" flexGrow={1} minWidth={0} rowGap="xs">
+      {topLine}
+      {hasRows ? rows : null}
+    </Box>
+  );
+
+  return look.isQuiet ? (
+    column
+  ) : (
     <Box columnGap="lg" flexWrap="nowrap">
-      <Box flexDirection="column" flexGrow={1} minWidth={0} rowGap="xs">
-        {topLine}
-        {hasRows ? rows : null}
-      </Box>
-      {drawDismiss(parts, dismiss)}
+      {column}
+      {dismissing}
     </Box>
   );
 };
@@ -185,8 +229,15 @@ const drawSuggestions = (
  * how it gets into the prompt box.
  *
  * In the desktop app, the prompt starts where the name does, after the key, and
- * the heading starts where the keys do. VS Code draws no keys, so there the name
- * starts further left. Phones are drawn the same way.
+ * the heading starts where the keys do. On phones, the name starts further left.
+ *
+ * In VS Code, each suggestion has a frame, spaced like the options of the
+ * extension's own questions. A step name is a whole line there, so the spacing is
+ * in parts of one. The frame names its color, because the old look of the
+ * extension has none for it. A plain Button is quiet text there only without a key,
+ * which VS Code has no use for. Minimized, the names stay buttons, because quiet
+ * ones don't line up on a second line. The prompt is in a column, because VS Code
+ * breaks a long path or link only there, which would run through the frame.
  *
  * A row turns gray under the mouse where a click anywhere on it works. The border
  * around it can't be seen: the desktop app rounds the corners only of a Box that
@@ -195,10 +246,10 @@ const drawSuggestions = (
  * person asks for more contrast.
  *
  * The desktop app puts the dismiss button in the corner of the frame around the
- * row only when everything else is in one Box beside it. VS Code wraps Boxes
- * beside each other unless told not to, and would move that button below the
- * prompts. A long name ends in "…" in the desktop app only with `minWidth` on the
- * Boxes around it.
+ * row only when everything else is in one Box beside it. In VS Code, that would
+ * keep the space below the button empty, so there it ends the top line. A long name
+ * ends in "…" in the desktop app only with `minWidth` on the Boxes around it.
+ * VS Code wraps Boxes beside each other unless told not to.
  *
  * While new ones are asked for, the loading line takes the place of the heading,
  * or stands after the names when they are alone. Before the first ones, that line
@@ -210,7 +261,7 @@ export const drawAppRow = (
   content: Content,
   actions: Actions
 ) => {
-  const look = surface === "desktop" ? DESKTOP_LOOK : KEYLESS_LOOK;
+  const look = LOOKS[surface];
 
   return content.state === "waiting"
     ? drawWaiting(parts, look, content, actions.dismiss)
