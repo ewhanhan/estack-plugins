@@ -17,6 +17,7 @@ const PRINT_SLOWLY = "echo early; sleep 4";
 
 type Value =
   | boolean
+  | null
   | number
   | string
   | readonly Value[]
@@ -53,7 +54,8 @@ const runCommand = (command: string, options?: Input) =>
 const runInPowerShell = (command: string, options?: Input) =>
   useTool("PowerShell", { command, ...options });
 
-const addIds = (caller: string, calls: readonly NewCall[]) =>
+/** Gives each call the ID that the pane will know it by. */
+export const addIds = (caller: string, calls: readonly NewCall[]) =>
   calls.map(
     (call, index) =>
       ({ ...call, id: `toolu_${caller}_${index + 1}` }) satisfies Call

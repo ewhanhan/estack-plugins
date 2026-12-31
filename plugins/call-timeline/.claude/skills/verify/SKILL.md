@@ -89,6 +89,12 @@ The approved pictures aren't in Git. So a picture that is new or changed doesn't
 pnpm run drive --name narrow --size 120x40 turn type:/timeline "see:All ▾" "click:sleep 0.2" "see:No output"
 ```
 
+- To try a call that the session doesn't make, use `call:` with the tool and its input as JSON. The drive goes on while it runs, so you can look at it before it ends:
+
+  ```bash
+  pnpm run drive "call:PowerShell {\"command\":\"Write-Output 'early'; Start-Sleep 6\"}" "see:Write-Output" "click:Write-Output" wait:2
+  ```
+
 - It stops at the first step that fails, says why, and ends with an error. A step that worked proves little: read what the screen showed after it.
 - Each step leaves `claude-<number>.txt` and `.png` in `test/out/drive/<name>`, and the end of the session leaves the log, the transcript and the files. The next drive with that name removes them.
 - To run several at once, build first, and start each with `node test/helpers/session/drive.ts` and a name of its own. Four at once work well.

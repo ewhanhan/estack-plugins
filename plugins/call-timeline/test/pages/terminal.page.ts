@@ -79,11 +79,19 @@ export const openTerminal = async ({
     await terminal.screenshot(`${results}-${name}.png`);
   };
 
+  const startTurn = async () => {
+    turns += 1;
+    await terminal.write(`${NEXT_TURN}\r`);
+
+    return turns;
+  };
+
   return {
     readAll,
     readCards,
     readText,
     save,
+    startTurn,
     click: async (row: number) => {
       const { left } = await read();
       await clickAt(left + CLICK_COLUMN, row);
@@ -126,9 +134,7 @@ export const openTerminal = async ({
       await terminal.write(turnWheel(direction, place).repeat(MANY_TURNS));
     },
     takeTurn: async () => {
-      turns += 1;
-      const turn = turns;
-      await terminal.write(`${NEXT_TURN}\r`);
+      const turn = await startTurn();
 
       await waitUntil(
         async () => await Promise.resolve(session.hasFinished(turn)),

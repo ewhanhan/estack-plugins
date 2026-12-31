@@ -3,12 +3,17 @@ import path from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import { parseArgs } from "node:util";
 
+import { z } from "zod";
+
 import { openTerminal } from "../../pages/terminal.page.ts";
+import { addIds } from "./calls.ts";
+import type { Calls } from "./calls.ts";
 import { findFailures } from "./failures.ts";
 import { createSession, readWhenStill, waitUntil } from "./session.ts";
 
 const RECORDER = path.join(import.meta.dirname, "recorder");
 const SIZE = /^(?<width>\d+)x(?<height>\d+)$/u;
+const OWN_CALL = /^(?<tool>\S+) (?<input>.+)$/su;
 const HARD_SPACES = /\u00A0/gu;
 const BETWEEN_KEYS = 50;
 const SETTLING = 500;
@@ -19,6 +24,9 @@ const USAGE = `Say what to do, one step after the other:
   pnpm run drive [--name last] [--size 160x44] <step> …
 
   turn             let Claude make the calls of its next turn, and wait until it has
+  call:<tool and input>
+                   let Claude make a call of your own, and go on while it runs:
+                   'call:Bash {"command":"ls"}'
   type:<text>      write a text or a command, and press Enter
   press:<keys>     press a key, or several with spaces between them: "Up", "Control+x x"
   click:<text>     click the first place in the pane that has this text
@@ -56,6 +64,28 @@ const steps = positionals.map((step) => {
   return { action, step, words: words.join(":") };
 });
 
+const inputSchema = z.record(z.string(), z.json());
+
+const readCall = (words: string) => {
+  const { input = "", tool = "" } = OWN_CALL.exec(words)?.groups ?? {};
+
+  return { tool, input: inputSchema.parse(JSON.parse(input)) };
+};
+
+const planTurns = ({ subagent, turns }: Calls) => {
+  const rest = [...turns];
+
+  const planned = steps.flatMap(({ action, words }, index) => {
+    if (action === "call") {
+      return [addIds(`step${index + 1}`, [readCall(words)])];
+    }
+
+    return action === "turn" ? rest.splice(0, 1) : [];
+  });
+
+  return { subagent, turns: [...planned, ...rest] };
+};
+
 const window = readSize(values.size);
 const out = path.join(import.meta.dirname, "../../out/drive", values.name);
 
@@ -63,7 +93,7 @@ await rm(out, { force: true, recursive: true });
 
 await mkdir(out, { recursive: true });
 
-const session = await createSession();
+const session = await createSession(planTurns);
 const { args, home } = session;
 const env = { ...home.env, CALLS_FILE: path.join(out, "calls.json") };
 
@@ -89,6 +119,12 @@ const waitForScreen = async (words: string, isThere: boolean) => {
 };
 
 const ACTIONS = new Map<string, (words: string) => Promise<void>>([
+  [
+    "call",
+    async () => {
+      await terminal.startTurn();
+    },
+  ],
   ["click", terminal.clickText],
   [
     "gone",
