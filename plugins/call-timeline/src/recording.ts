@@ -6,13 +6,15 @@ import { addCall, changePhase } from "./calls.ts";
 import { addFlight, endFlight, endTurn, findFlight } from "./flights.ts";
 import { isShell, watchCommand } from "./live-output.ts";
 import { readOutcome } from "./outcome.ts";
+import { removeRoot } from "./paths.ts";
 import { changeCalls, changeFlights, flights } from "./state.ts";
-import { toOneLine } from "./text.ts";
+import { shortenEnd, shortenStart, toOneLine } from "./text.ts";
 import type { Use } from "./tool.ts";
 import { findTool } from "./tools.ts";
 import { rememberUse, toAnswer } from "./uses.ts";
 
-const MAX_SUBJECT_LENGTH = 200;
+const MAX_PATH_LENGTH = 400;
+const MAX_TEXT_LENGTH = 200;
 const MAX_TASK_LENGTH = 100;
 
 const savePhase = async (
@@ -23,20 +25,19 @@ const savePhase = async (
   await changeCalls($, (all) => changePhase(all, id, change));
 };
 
-const shortenSubject = ({ kind, text }: Subject, root: string) => {
-  const isInProject = kind === "path" && text.startsWith(`${root}/`);
-  const shortest = isInProject ? text.slice(root.length + 1) : text;
-
-  return {
+const shortenSubject = ({ kind, text }: Subject, root: string) =>
+  ({
     kind,
-    text: toOneLine(shortest, MAX_SUBJECT_LENGTH),
-  } satisfies Subject;
-};
+    text:
+      kind === "path"
+        ? shortenStart(toOneLine(removeRoot(text, root)), MAX_PATH_LENGTH)
+        : shortenEnd(toOneLine(text), MAX_TEXT_LENGTH),
+  }) satisfies Subject;
 
 const findAgent = async ($: EngineInterface, id: string) => {
   const agents = await $.agent.list();
   const known = agents.find((agent) => agent.id === id);
-  const task = toOneLine(known?.description ?? "", MAX_TASK_LENGTH);
+  const task = shortenEnd(toOneLine(known?.description ?? ""), MAX_TASK_LENGTH);
 
   return { id, task: task === "" ? "Subagent" : task } satisfies Agent;
 };

@@ -99,7 +99,7 @@ export const CallList = ({
         return (
           <Box flexDirection="column" key={entryKey(call.id, isExpanded)}>
             {hasCaller ? (
-              <Box paddingLeft={callerIndent}>
+              <Box flexDirection="column" paddingLeft={callerIndent}>
                 <Caller
                   agent={call.agent}
                   parts={parts}

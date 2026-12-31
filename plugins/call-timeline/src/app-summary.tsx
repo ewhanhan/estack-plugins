@@ -5,8 +5,9 @@ import type { AppGrid } from "./app-grid.ts";
 import { measure } from "./calls.ts";
 import { MARKS, readIcon } from "./marks.ts";
 import { readDuration, readFact, readProblem } from "./pane-facts.ts";
+import { splitPath } from "./paths.ts";
 import { BAR_COLUMNS, measureBar } from "./timing.ts";
-import { shortenName } from "./tools.ts";
+import { nameTool } from "./tools.ts";
 
 type SummaryParts = Pick<ElementTable, "Box" | "Text">;
 
@@ -27,9 +28,9 @@ const SubjectText = ({
   parts: { Text },
   subject: { kind, text },
 }: SubjectTextProps) => {
-  const nameStart = kind === "path" ? text.lastIndexOf("/") + 1 : 0;
-  const folder = text.slice(0, nameStart);
-  const name = text.slice(nameStart);
+  const { folder, name } =
+    kind === "path" ? splitPath(text) : { folder: "", name: text };
+
   const space = name === "" ? "" : "  ";
 
   return (
@@ -69,6 +70,9 @@ type AppSummaryProps = {
  * The apps can only cut a line at its end, so the name of a file comes before its
  * folder. An expanded call shows the path as it is written, on lines of its own, because
  * it is nowhere else.
+ *
+ * The apps break a line within a word only in a column. So what may be a long word, such
+ * as a path, is in one.
  */
 export const AppSummary = ({
   call,
@@ -103,7 +107,7 @@ export const AppSummary = ({
             : { flexShrink: 0, width: grid.nameColumns })}
         >
           <Text dimColor={isQuiet} wrap="truncate-end">
-            {shortenName(tool)}
+            {isBelow ? nameTool(tool) : nameTool(tool, grid.nameColumns)}
           </Text>
         </Box>
         {isBelow ? null : <Box {...FILL_LINE}>{about}</Box>}
@@ -132,7 +136,9 @@ export const AppSummary = ({
         )}
       </Box>
       {isBelow && subject.text !== "" ? (
-        <Box paddingLeft={TEXT_INDENT}>{about}</Box>
+        <Box flexDirection="column" paddingLeft={TEXT_INDENT}>
+          {about}
+        </Box>
       ) : null}
       {problem === "" ? null : (
         <Box paddingLeft={TEXT_INDENT}>
@@ -152,7 +158,7 @@ export const AppSummary = ({
 export const describeCall = (call: Call, now: number) =>
   [
     readIcon(call.phase, now),
-    shortenName(call.tool),
+    nameTool(call.tool),
     call.subject.text,
     readFact(call.phase),
     readDuration(call, now),

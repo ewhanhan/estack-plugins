@@ -4,22 +4,24 @@ import type { Subject } from "../plugin/types/index.d.ts";
 import { code, diff, note, output, prose } from "./blocks.ts";
 import type { Block } from "./blocks.ts";
 import { toFileUrl } from "./file-url.ts";
-import { count, toLines, toOneLine } from "./text.ts";
+import { splitPath } from "./paths.ts";
+import { count, shortenEnd, toLines, toOneLine } from "./text.ts";
 import { anyTool, defineTool } from "./tool.ts";
 import type { Tool } from "./tool.ts";
 
-const MAX_PATH_LENGTH = 4096;
+const MAX_LINE_LENGTH = 4096;
+const KB = 1024;
 const PNG_HEADER = "iVBORw0KGgoAAAANSUhEUg";
 
 /** The largest PNG file that Claude Code draws. */
-export const MAX_PNG_BYTES = 2 * 1024 * 1024;
+export const MAX_PNG_BYTES = 2 * KB * KB;
 
 const MAX_DRAWN_PNG_LENGTH = Math.floor((MAX_PNG_BYTES * 4) / 3);
 
 const toPath = (text: string) => ({ kind: "path", text }) satisfies Subject;
 const toText = (text: string) => ({ kind: "text", text }) satisfies Subject;
 
-const toLine = (text: string) => toOneLine(text, MAX_PATH_LENGTH);
+const toLine = (text: string) => shortenEnd(toOneLine(text), MAX_LINE_LENGTH);
 
 const lineSchema = z.string().transform(toLine);
 
@@ -31,11 +33,14 @@ const hunksSchema = z.array(
   })
 );
 
+const writeNumber = (amount: number) =>
+  amount.toLocaleString("en-US", { maximumFractionDigits: 1 });
+
 const countChanges = (hunks: z.infer<typeof hunksSchema>) => {
   const lines = hunks.flatMap((hunk) => hunk.lines);
 
   const countSign = (sign: string) =>
-    lines.filter((line) => line.startsWith(sign)).length;
+    writeNumber(lines.filter((line) => line.startsWith(sign)).length);
 
   return `+${countSign("+")} −${countSign("-")}`;
 };
@@ -49,17 +54,23 @@ export const imageSchema = z.object({
   originalSize: z.number(),
 });
 
+const writeSize = (bytes: number) => {
+  const size = Math.ceil(bytes / KB);
+
+  return size < KB ? `${writeNumber(size)} KB` : `${writeNumber(size / KB)} MB`;
+};
+
 const explainImage = (
   { base64, dimensions, originalSize }: z.infer<typeof imageSchema>,
   path: string
 ) => {
-  const name = toLine(path.slice(path.lastIndexOf("/") + 1));
+  const name = toLine(splitPath(path).name);
 
   const facts = [
     ...(dimensions === undefined
       ? []
       : [`${dimensions.originalWidth}×${dimensions.originalHeight}`]),
-    `${Math.ceil(originalSize / 1024)} KB`,
+    writeSize(originalSize),
   ].join(" · ");
 
   const drawing =
@@ -134,7 +145,7 @@ const write = defineTool({
   subject: (input) => toPath(input.file_path),
   note: (result) =>
     result.type === "create"
-      ? `+${toLines(result.content).length}`
+      ? `+${writeNumber(toLines(result.content).length)}`
       : countChanges(result.structuredPatch),
   asked: (input) =>
     code(input.content, { path: input.file_path, startLine: 1 }),
@@ -252,6 +263,33 @@ const TOOLS: ReadonlyMap<string, Tool> = new Map([
  */
 export const findTool = (name: string) => TOOLS.get(name) ?? anyTool;
 
-/** Shortens the name of an MCP server's tool, as in `github:create_issue`. */
-export const shortenName = (name: string) =>
-  name.replace(/^mcp__(?<server>.+?)__/u, "$<server>:");
+const readMcpName = (tool: string) => {
+  const [prefix, server, ...action] = tool.split("__");
+
+  return prefix === "mcp" && server !== undefined && action.length > 0
+    ? { action: action.join("__"), server }
+    : null;
+};
+
+/** Whether a tool belongs to an MCP server. */
+export const isMcpTool = (tool: string) => readMcpName(tool) !== null;
+
+/**
+ * Names a tool. For one of an MCP server that is what it does, and then whose it is, as
+ * in `create_issue (github)`. Where that is longer than `maxLength`, only what it does is
+ * left, which can still be longer.
+ */
+export const nameTool = (
+  tool: string,
+  maxLength = Number.POSITIVE_INFINITY
+) => {
+  const name = readMcpName(tool);
+
+  if (name === null) {
+    return tool;
+  }
+
+  const whole = `${name.action} (${name.server})`;
+
+  return whole.length > maxLength ? name.action : whole;
+};

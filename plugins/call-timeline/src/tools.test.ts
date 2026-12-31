@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import type { Use } from "./tool.ts";
-import { findTool, shortenName } from "./tools.ts";
+import { findTool, nameTool } from "./tools.ts";
 
 const createUse = (
   input: Use["input"],
@@ -75,6 +75,45 @@ describe(findTool, () => {
     }
   );
 
+  it("writes large numbers so that they can be read", () => {
+    const lines = Array.from({ length: 1284 }, () => "+a");
+
+    const edited = createUse(null, { structuredPatch: [{ ...HUNK, lines }] });
+
+    const written = createUse(null, {
+      content: "a\n".repeat(12_345),
+      structuredPatch: [],
+      type: "create",
+    });
+
+    expect(findTool("Edit").readNote(edited)).toBe("+1,284 −0");
+    expect(findTool("Write").readNote(written)).toBe("+12,345");
+  });
+
+  it.each([
+    [{ cloudId: "a", jql: "project = SHOP" }, "project = SHOP"],
+    [{ channel_id: "C024BE91L", message: "Hi" }, "Hi"],
+    [
+      { workspace: "9f8e7d6c-5b4a-4c3d-8e2f-1a0b9c8d7e6f", title: "Plan" },
+      "Plan",
+    ],
+    [{ limit: 5, page_id: "24", query: "cart" }, "cart"],
+    [{ grid: "wide" }, "wide"],
+    [{ uid: "1_5", value: "Jo" }, "Jo"],
+    [{ "thread-id": "99", body: "Hi" }, "Hi"],
+    [{ cursor: "", issue_id: "10042" }, "10042"],
+    [{ query: " ", title: "Bug" }, "Bug"],
+    [{ path: "", pattern: "x" }, "x"],
+    [{ issueId: "10042" }, "10042"],
+  ])("prefers words to IDs in %j", (input, text) => {
+    const tool = findTool("mcp__atlassian__search");
+
+    expect(tool.readSubject({ answer: null, input })).toStrictEqual({
+      kind: "text",
+      text,
+    });
+  });
+
   it("shows the JSON that an MCP server answers in", () => {
     const use = createUse({ issue: 7 }, [], '{"title":"Bug"}');
 
@@ -104,6 +143,18 @@ describe(findTool, () => {
     ]);
   });
 
+  it.each([
+    ["/a/b.webp", 1_048_576, "b.webp · 1 MB"],
+    ["C:\\Users\\Jo\\b.webp", 8_400_896, "b.webp · 8 MB"],
+    ["/a/b.webp", 1_600_000, "b.webp · 1.5 MB"],
+    ["/a/b.webp", 1_047_000, "b.webp · 1,023 KB"],
+  ])("writes the size of %s with %d bytes", (path, originalSize, caption) => {
+    const file = { base64: "UklG", originalSize };
+    const use = createUse({ file_path: path }, { file, type: "image" });
+
+    expect(findTool("Read").explain(use)).toMatchObject([{ caption }]);
+  });
+
   it("shows a call that it can't read as it came", () => {
     const use = createUse({ file_path: 7 }, "an older format", "the result");
     const tool = findTool("Read");
@@ -127,11 +178,15 @@ describe(findTool, () => {
   });
 });
 
-describe(shortenName, () => {
-  it("shortens only the names of MCP tools", () => {
-    expect(shortenName("mcp__github__create_issue")).toBe(
-      "github:create_issue"
-    );
-    expect(shortenName("Bash")).toBe("Bash");
+describe(nameTool, () => {
+  it("says what a tool of an MCP server does, and then whose it is", () => {
+    expect(nameTool("mcp__github__create_issue")).toBe("create_issue (github)");
+    expect(nameTool("Bash")).toBe("Bash");
+  });
+
+  it("leaves out whose it is where that doesn't fit", () => {
+    expect(nameTool("mcp__github__get_me", 15)).toBe("get_me (github)");
+    expect(nameTool("mcp__github__get_me", 14)).toBe("get_me");
+    expect(nameTool("mcp__github__create_issue", 5)).toBe("create_issue");
   });
 });

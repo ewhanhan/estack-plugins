@@ -50,6 +50,12 @@ describe(measureGrid, () => {
     }
   );
 
+  it("gives a name no room for what is left out of it", () => {
+    const short: Call = { ...slow, tool: "mcp__github__list_teams" };
+
+    expect(measureGrid([short], 120, 0).nameColumns).toBe("list_teams".length);
+  });
+
   it("gives no room to columns that every call leaves empty", () => {
     const quick: Call = {
       ...slow,

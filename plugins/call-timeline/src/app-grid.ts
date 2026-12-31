@@ -1,12 +1,15 @@
 import type { Call } from "../plugin/types/index.d.ts";
 import { measure } from "./calls.ts";
-import { findWidest, readDuration, readFact } from "./pane-facts.ts";
+import {
+  findWidest,
+  measureNames,
+  readDuration,
+  readFact,
+} from "./pane-facts.ts";
 import { measureBar } from "./timing.ts";
-import { shortenName } from "./tools.ts";
 
 const MIN_ONE_LINE_COLUMNS = 50;
 const MIN_LINED_UP_COLUMNS = 80;
-const MAX_NAME_SHARE = 1 / 3;
 
 /**
  * Measures what the calls share in a pane of the apps that is `columns` wide. A column
@@ -34,10 +37,7 @@ export const measureAppGrid = (
     factColumns: lineUp(({ phase }) => readFact(phase).length),
     hasBars: lineUp((call) => measureBar(measure(call, now), longestMs)) > 0,
     hasSubjectBelow: columns < MIN_ONE_LINE_COLUMNS,
-    nameColumns: Math.min(
-      Math.floor(columns * MAX_NAME_SHARE),
-      findWidest(calls, ({ tool }) => shortenName(tool).length)
-    ),
+    nameColumns: measureNames(calls, columns),
   };
 };
 

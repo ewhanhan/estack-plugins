@@ -1,5 +1,5 @@
 import type { Phase } from "../plugin/types/index.d.ts";
-import { toOneLine, toPlain } from "./text.ts";
+import { shortenEnd, toOneLine, toPlain } from "./text.ts";
 import type { Answer } from "./tool.ts";
 import { findTool } from "./tools.ts";
 
@@ -30,8 +30,8 @@ export const findProblem = (text: string) => {
         line !== "" && !EXIT_CODE.test(line) && !ECHOED_COMMAND.test(line)
     );
 
-  return toOneLine(
-    lines.find(isProblem) ?? lines.at(-1) ?? "",
+  return shortenEnd(
+    toOneLine(lines.find(isProblem) ?? lines.at(-1) ?? ""),
     MAX_PROBLEM_LENGTH
   );
 };

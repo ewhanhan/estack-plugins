@@ -127,6 +127,29 @@ describe("a call's row", () => {
     );
   });
 
+  test("keeps the name of a file that is deep in other folders", async ($, on) => {
+    const world = createWorld(on);
+    const folders = "node_modules/.pnpm/".repeat(30);
+    const input = { ...EDIT, file_path: `${ROOT}/${folders}total.ts` };
+    await startCall($, world, "edit", input, { sends: EDITED });
+    const { readRow } = await mountPane($);
+
+    expect(await readRow("edit")).toMatch(/^✓ Edit .*\/total\.ts \+1 −1$/u);
+  });
+
+  test("names what a tool of an MCP server does before the server", async ($, on) => {
+    const world = createWorld(on);
+    const sends = { sends: { result: "", text: "" } };
+    const teams: Input = { tool: "mcp__github__list_teams" };
+    await startCall($, world, "teams", teams, sends);
+    const terminal = await mountPane($);
+    const vscode = await mountPane($, { surface: "vscode" });
+    const button = await vscode.find({ key: "call-teams" });
+
+    expect(await terminal.readRow("teams")).toBe("✓ list_teams");
+    expect(button?.props["label"]).toBe("✓ list_teams (github)");
+  });
+
   test("ends a call that an earlier session left running", async ($, on) => {
     const world = createWorld(on);
 
@@ -248,7 +271,34 @@ describe("an expanded call", () => {
     expect(await find({ type: "Code" })).toBeUndefined();
   });
 
-  test("says so when the conversation no longer shows it", async ($, on) => {
+  test("shows the whole path of a file in a package of pnpm", async ($, on) => {
+    const world = createWorld(on);
+    const path = `node_modules/.pnpm/${"vite@8.1.0_".repeat(20)}/total.ts`;
+    const input = { ...EDIT, file_path: `${ROOT}/${path}` };
+    await startCall($, world, "edit", input, { sends: EDITED });
+    const { findPath, pressCall } = await mountPane($, { surface: "desktop" });
+    await pressCall("edit");
+
+    expect(await findPath(path)).toMatchObject({ wrap: "wrap" });
+  });
+
+  test("gives the whole name of a tool of an MCP server", async ($, on) => {
+    const world = createWorld(on);
+    const sends = { sends: { result: "", text: "" } };
+    const teams: Input = { tool: "mcp__github__list_teams" };
+    await startCall($, world, "teams", teams, sends);
+    await startCall($, world, "edit", EDIT, { sends: EDITED });
+    const { find, pressCall } = await mountPane($);
+    await pressCall("teams");
+
+    expect(await find({ text: "mcp__github__list_teams" })).toBeDefined();
+
+    await pressCall("edit");
+
+    expect(await find({ text: "mcp__github__list_teams" })).toBeUndefined();
+  });
+
+  test("says so when Claude Code can't go to it", async ($, on) => {
     const world = createWorld(on);
     await startCall($, world, "edit", EDIT, { sends: EDITED });
     const { pressCall, pressReveal } = await mountPane($);
@@ -259,7 +309,7 @@ describe("an expanded call", () => {
     await pressReveal(world);
 
     expect(world.toasts).toEqual([
-      "The conversation no longer shows that call.",
+      "Claude Code can't find that call. If it's further up in the conversation, scroll there and try again.",
     ]);
   });
 
@@ -477,26 +527,28 @@ describe("an expanded call", () => {
 });
 
 describe("a call that this session can't look up", () => {
-  test("says that it left the conversation", async ($, on) => {
+  test("says that a compaction took it, and still leads to it", async ($, on) => {
     const world = createWorld(on);
     world.saved = [SAVED];
-    const { pressCall, readTexts } = await mountPane($);
-    await pressCall("saved");
+    const terminal = await mountPane($);
+    await terminal.pressCall("saved");
 
-    expect(await readTexts()).toContain(
-      "This call is no longer in the conversation."
+    expect(await terminal.readTexts()).toContain(
+      "Claude Code has compacted the conversation since. What this call did can't be read anymore."
     );
+    expect(await terminal.readReveal()).toBe("Show in conversation →");
   });
 
   test("says that a subagent of another session made it", async ($, on) => {
     const world = createWorld(on);
     world.saved = [{ ...SAVED, agent: { id: "a", task: "Fix the total" } }];
-    const { pressCall, readTexts } = await mountPane($);
+    const { pressCall, readReveal, readTexts } = await mountPane($);
     await pressCall("saved");
 
     expect(await readTexts()).toContain(
       "This session can't read what this subagent did. A forked session has only the list."
     );
+    expect(await readReveal()).toBe("Show where it started →");
   });
 });
 
@@ -1056,6 +1108,29 @@ describe("the apps", () => {
 });
 
 describe("the pane", () => {
+  test("counts the calls that may need the person before the others", async ($, on) => {
+    const world = createWorld(on);
+    const waits = { sends: TESTED, waitSeconds: LONG_RUN };
+    const runs = { runSeconds: LONG_RUN, sends: TESTED };
+    const refusal = { refusal: "Not on this branch.", sends: TESTED };
+    await startCall($, world, "failed", TEST, { sends: TEST_FAILED });
+    await startCall($, world, "denied", TEST, refusal);
+    await startCall($, world, "runs", TEST, runs);
+    await startCall($, world, "waits", TEST, waits);
+    const terminal = await mountPane($);
+    const desktop = await mountPane($, { surface: "desktop" });
+
+    const counts =
+      "0.0s\u00A0· 1\u00A0waiting\u00A0· 1\u00A0running\u00A0· 1\u00A0failed\u00A0· 1\u00A0denied";
+
+    expect(await terminal.findPath(counts)).toMatchObject({
+      wrap: "truncate-end",
+    });
+    expect(await desktop.findPath(counts)).toMatchObject({ wrap: "wrap" });
+
+    await finishCalls(world);
+  });
+
   test("lists only the calls that the filter lets through", async ($, on) => {
     const world = createWorld(on);
     await startCall($, world, "edit", EDIT, { sends: EDITED });

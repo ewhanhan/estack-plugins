@@ -1,11 +1,13 @@
 import type { Call } from "../plugin/types/index.d.ts";
 import { measure } from "./calls.ts";
-import { findWidest, readDuration, readFact } from "./pane-facts.ts";
+import {
+  findWidest,
+  measureNames,
+  readDuration,
+  readFact,
+} from "./pane-facts.ts";
 import { measureBar } from "./timing.ts";
-import { shortenName } from "./tools.ts";
 
-const MAX_NAME_COLUMNS = 16;
-const MAX_NAME_SHARE = 1 / 3;
 const MIN_SUBJECT_COLUMNS = 14;
 
 const ICON_COLUMNS = 1;
@@ -41,11 +43,7 @@ const fitColumns = (
   calls: readonly Call[],
   { longestMs, minSubjectColumns, now, textColumns }: Room
 ) => {
-  const nameColumns = Math.min(
-    MAX_NAME_COLUMNS,
-    Math.floor(textColumns * MAX_NAME_SHARE),
-    findWidest(calls, ({ tool }) => shortenName(tool).length)
-  );
+  const nameColumns = measureNames(calls, textColumns);
 
   const [durationColumns = 0, factColumns = 0, barColumns = 0] = keepFitting(
     [

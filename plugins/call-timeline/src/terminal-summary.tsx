@@ -4,10 +4,11 @@ import type { Call, Subject } from "../plugin/types/index.d.ts";
 import { measure } from "./calls.ts";
 import { MARKS, readIcon } from "./marks.ts";
 import { readDuration, readFact, readProblem } from "./pane-facts.ts";
+import { splitPath } from "./paths.ts";
 import { COLUMN_GAP, WORD_GAP } from "./terminal-grid.ts";
 import type { Grid } from "./terminal-grid.ts";
 import { measureBar } from "./timing.ts";
-import { shortenName } from "./tools.ts";
+import { nameTool } from "./tools.ts";
 
 type SummaryParts = Pick<Elements["terminal"], "Box" | "Text">;
 
@@ -30,12 +31,13 @@ const SubjectText = ({
   subject: { kind, text },
   wrap,
 }: SubjectTextProps) => {
-  const nameStart = kind === "path" ? text.lastIndexOf("/") + 1 : 0;
+  const { folder, name } =
+    kind === "path" ? splitPath(text) : { folder: "", name: text };
 
   return (
     <Text wrap={wrap}>
-      <Text dimColor>{text.slice(0, nameStart)}</Text>
-      {text.slice(nameStart)}
+      <Text dimColor>{folder}</Text>
+      {name}
     </Text>
   );
 };
@@ -77,7 +79,7 @@ export const Summary = ({ call, grid, now, parts, wrap }: SummaryProps) => {
           </Box>
           <Box flexShrink={0} width={grid.nameColumns}>
             <Text dimColor={isQuiet} wrap="truncate-end">
-              {shortenName(tool)}
+              {nameTool(tool, grid.nameColumns)}
             </Text>
           </Box>
           <Box flexShrink={1} minWidth={0}>

@@ -262,7 +262,9 @@ describe(goToDestination, () => {
 
     expect(readPlace()).toMatchObject({
       scrolledTo: null,
-      toasts: ["The conversation no longer shows that call."],
+      toasts: [
+        "Claude Code can't find that call. If it's further up in the conversation, scroll there and try again.",
+      ],
     });
   });
 });

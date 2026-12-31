@@ -55,6 +55,9 @@ const TEXTS = [
   "prompt",
 ];
 
+const ID_NAME = /(?:^(?:gu|u|uu)?id|[_-]id|Id|ID)s?$/u;
+const UUID = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/iu;
+
 const textsSchema = z
   .record(z.string(), z.string().optional().catch(undefined))
   .catch({});
@@ -77,6 +80,9 @@ const explainText = (text: string) => {
 /**
  * Any tool that has no entry of its own in `tools.ts`, such as those of MCP
  * servers. Many of these answer in JSON.
+ *
+ * Such a call is about its first text with a name that promises something to read. Else
+ * it is about the first that is no ID, because an ID tells people nothing.
  */
 export const anyTool: Tool = {
   explain: ({ answer, input }) => [
@@ -88,12 +94,17 @@ export const anyTool: Tool = {
     const texts = textsSchema.parse(input);
 
     const find = (names: readonly string[]) =>
-      names.map((name) => texts[name]).find((text) => text !== undefined);
+      names.map((name) => texts[name] ?? "").find((text) => text.trim() !== "");
 
     const path = find(PATHS);
+    const names = Object.keys(texts);
+
+    const readable = names.filter(
+      (name) => !ID_NAME.test(name) && !UUID.test(texts[name] ?? "")
+    );
 
     return path === undefined
-      ? { kind: "text", text: find([...TEXTS, ...Object.keys(texts)]) ?? "" }
+      ? { kind: "text", text: find([...TEXTS, ...readable, ...names]) ?? "" }
       : { kind: "path", text: path };
   },
 };

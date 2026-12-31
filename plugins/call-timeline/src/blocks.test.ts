@@ -15,6 +15,14 @@ describe(code, () => {
   });
 });
 
+describe("a line that is too long", () => {
+  it("isn't cut through an emoji", () => {
+    const [source] = code(`${"a".repeat(399)}🎉`, {});
+
+    expect(source).toMatchObject({ source: `${"a".repeat(399)}…` });
+  });
+});
+
 describe(output, () => {
   it("shows the end of a long output, where the result is", () => {
     const [earlier, shown] = output(writeLines(251).join("\n"));

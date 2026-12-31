@@ -68,7 +68,7 @@ export const TEST_FAILED = fail(
   "Exit code 1\n\n> shop@1.0.0 test\n> vitest\n\nAssertionError: expected 90, received 110\n"
 );
 
-type World = {
+export type World = {
   /** What the tools got, after the mod passed it on. */
   readonly received: Input[];
   readonly answers: Map<string, Answer>;
@@ -395,7 +395,9 @@ export const mountPane = async (
     choose: async (value: string) => {
       await pane.select({ key: "filter", value });
     },
+    drawn: pane.drawn,
     find: pane.find,
+    unmount: pane.unmount,
     findBox: async (text: string) => {
       const boxes = await pane.findAll({ type: "Box" });
 

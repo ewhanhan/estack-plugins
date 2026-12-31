@@ -68,6 +68,7 @@ export const Timeline = ({
           now={now}
           onFilter={onFilter}
           parts={parts}
+          wrap="truncate-end"
         />
       </Box>
       <Text color="subtle" maxLines={1}>

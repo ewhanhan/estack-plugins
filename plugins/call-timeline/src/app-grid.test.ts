@@ -51,12 +51,14 @@ describe(measureAppGrid, () => {
     });
   });
 
-  it("gives the names the room they need, up to a third of the pane", () => {
+  it("gives the names the room they need, up to 16 columns", () => {
+    const short: Call = { ...slow, tool: "mcp__github__list_teams" };
+
     expect(measureAppGrid([quick], 60, 0).nameColumns).toBe("Edit".length);
-    expect(measureAppGrid([slow], 60, 0).nameColumns).toBe(20);
-    expect(measureAppGrid([slow], 200, 0).nameColumns).toBe(
-      "github:search_issues_and_pulls".length
+    expect(measureAppGrid([quick, short], 200, 0).nameColumns).toBe(
+      "list_teams".length
     );
+    expect(measureAppGrid([slow, quick], 200, 0).nameColumns).toBe(16);
   });
 
   it("measures a pane without calls", () => {

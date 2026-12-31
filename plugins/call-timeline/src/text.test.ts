@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { count, toLines, toOneLine, toPlain } from "./text.ts";
+import {
+  count,
+  shortenEnd,
+  shortenStart,
+  toLines,
+  toOneLine,
+  toPlain,
+} from "./text.ts";
+
+const CODER = "👩🏽‍💻";
 
 describe(toPlain, () => {
   it("removes colors, links and other terminal codes", () => {
@@ -31,8 +40,36 @@ describe(toPlain, () => {
 });
 
 describe(toOneLine, () => {
-  it("joins the lines and cuts what is too long", () => {
-    expect(toOneLine("  git add .\n  git commit", 16)).toBe("git add . git co");
+  it("joins the lines", () => {
+    expect(toOneLine("  git add .\n  git commit")).toBe("git add . git commit");
+  });
+});
+
+describe(shortenEnd, () => {
+  it("keeps the start of a text, and shows that more follows", () => {
+    expect(shortenEnd("git commit", 10)).toBe("git commit");
+    expect(shortenEnd("git commit", 9)).toBe("git comm…");
+  });
+
+  it("never cuts through an emoji", () => {
+    expect(shortenEnd(`Hi ${CODER} there`, 6)).toBe("Hi …");
+    expect(shortenEnd(`Hi ${CODER} there`, 4 + CODER.length)).toBe(
+      `Hi ${CODER}…`
+    );
+  });
+});
+
+describe(shortenStart, () => {
+  it("keeps the end of a text, and shows that more is before it", () => {
+    expect(shortenStart("src/total.ts", 12)).toBe("src/total.ts");
+    expect(shortenStart("src/total.ts", 9)).toBe("…total.ts");
+  });
+
+  it("never cuts through an emoji", () => {
+    expect(shortenStart(`docs/${CODER}.md`, 6)).toBe("….md");
+    expect(shortenStart(`docs/${CODER}.md`, 4 + CODER.length)).toBe(
+      `…${CODER}.md`
+    );
   });
 });
 

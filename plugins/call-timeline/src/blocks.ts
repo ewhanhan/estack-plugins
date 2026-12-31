@@ -1,4 +1,4 @@
-import { count, toLines, toPlain } from "./text.ts";
+import { count, shortenEnd, toLines, toPlain } from "./text.ts";
 
 /** A picture that some terminals draw. */
 export type Drawing = {
@@ -53,8 +53,7 @@ const takeFitting = (lines: readonly string[], maxLineLength: number) => {
   let length = 0;
 
   for (const line of lines.slice(0, MAX_LINES)) {
-    const isLong = line.length > maxLineLength;
-    const short = isLong ? `${line.slice(0, maxLineLength)}…` : line;
+    const short = shortenEnd(line, maxLineLength);
     length += short.length;
 
     if (length > MAX_LENGTH) {

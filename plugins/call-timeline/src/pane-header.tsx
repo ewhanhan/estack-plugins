@@ -3,13 +3,14 @@ import type { ElementTable } from "claude-code";
 import type { Call, Filter, Phase } from "../plugin/types/index.d.ts";
 import { FILTERS, isFilter, measure } from "./calls.ts";
 import { MARKS } from "./marks.ts";
+import { keepTogether } from "./text.ts";
 import { formatDuration } from "./timing.ts";
 
 const COUNTED = [
-  "failed",
-  "denied",
   "waiting",
   "running",
+  "failed",
+  "denied",
 ] as const satisfies readonly Phase["kind"][];
 
 type HeaderProps = {
@@ -19,15 +20,21 @@ type HeaderProps = {
   readonly now: number;
   readonly onFilter: (filter: Filter) => Promise<void>;
   readonly parts: Pick<ElementTable, "Box" | "Select" | "Text">;
+  /** What happens to the totals when they are too long for the line. */
+  readonly wrap: "truncate-end" | "wrap";
 };
 
-/** The filter, how long all calls ran, and how many need attention. */
+/**
+ * The filter, how long all calls ran, and how many need attention. Those that may wait
+ * for the person come first, because the end of the line can be cut.
+ */
 export const Header = ({
   calls,
   filter,
   now,
   onFilter,
   parts: { Box, Select, Text },
+  wrap,
 }: HeaderProps) => {
   const total = calls.reduce((sum, call) => sum + measure(call, now), 0);
 
@@ -38,26 +45,32 @@ export const Header = ({
   });
 
   return (
-    <Box columnGap={2}>
-      <Select
-        key="filter"
-        onSelect={(value) => {
-          if (isFilter(value)) {
-            void onFilter(value);
-          }
-        }}
-        options={Object.entries(FILTERS).map(([value, { label }]) => ({
-          label,
-          value,
-        }))}
-        value={filter}
-      />
-      <Text wrap="truncate-end">
-        <Text dimColor>{formatDuration(total)}</Text>
-        {counts.map(({ amount, kind }) => (
-          <Text color={MARKS[kind].color}>{` · ${amount} ${kind}`}</Text>
-        ))}
-      </Text>
+    <Box alignItems="center" columnGap={2}>
+      <Box flexShrink={0}>
+        <Select
+          key="filter"
+          onSelect={(value) => {
+            if (isFilter(value)) {
+              void onFilter(value);
+            }
+          }}
+          options={Object.entries(FILTERS).map(([value, { label }]) => ({
+            label,
+            value,
+          }))}
+          value={filter}
+        />
+      </Box>
+      <Box flexShrink={1} minWidth={0}>
+        <Text wrap={wrap}>
+          <Text dimColor>{keepTogether(formatDuration(total))}</Text>
+          {counts.map(({ amount, kind }) => (
+            <Text color={MARKS[kind].color}>
+              {keepTogether(" ·")} {keepTogether(`${amount} ${kind}`)}
+            </Text>
+          ))}
+        </Text>
+      </Box>
     </Box>
   );
 };

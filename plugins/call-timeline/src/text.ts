@@ -19,9 +19,36 @@ export const toPlain = (text: string) =>
     .map(dropOverwritten)
     .join("\n");
 
-/** Fits a text on one line of at most that many characters. */
-export const toOneLine = (text: string, maxLength: number) =>
-  toPlain(text).replaceAll(/\s+/gu, " ").trim().slice(0, maxLength);
+/** Writes a text on one line. */
+export const toOneLine = (text: string) =>
+  toPlain(text).replaceAll(/\s+/gu, " ").trim();
+
+const characters = new Intl.Segmenter("en", { granularity: "grapheme" });
+
+const findCharacter = (text: string, index: number) => {
+  const character = characters.segment(text).containing(index);
+  const start = character?.index ?? index;
+
+  return { end: start + (character?.segment.length ?? 0), start };
+};
+
+/**
+ * Cuts the end off a text that is longer than `maxLength`, and marks the cut. An emoji
+ * can be many characters long, and stays whole or goes.
+ */
+export const shortenEnd = (text: string, maxLength: number) =>
+  text.length > maxLength
+    ? `${text.slice(0, findCharacter(text, maxLength - 1).start)}…`
+    : text;
+
+/** Cuts off the start instead, for a text whose end says the most, as in a path. */
+export const shortenStart = (text: string, maxLength: number) =>
+  text.length > maxLength
+    ? `…${text.slice(findCharacter(text, text.length - maxLength).end)}`
+    : text;
+
+/** Keeps a few words on the same line, wherever the text around them breaks. */
+export const keepTogether = (words: string) => words.replaceAll(" ", "\u00A0");
 
 /** Splits a text into lines. The line break at its end doesn't start another. */
 export const toLines = (text: string) =>

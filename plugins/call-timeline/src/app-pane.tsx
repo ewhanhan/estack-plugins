@@ -40,6 +40,7 @@ export const AppTimeline = ({
         now={now}
         onFilter={onFilter}
         parts={parts}
+        wrap="wrap"
       />
       {shown.length === 0 ? (
         <Text dimColor>{none}</Text>

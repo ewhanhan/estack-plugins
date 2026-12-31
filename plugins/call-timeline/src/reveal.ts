@@ -105,10 +105,13 @@ const showCall = async (
 };
 
 /**
- * Goes where the button of a call leads, or says that the call is gone. A conversation
+ * Goes where the button of a call leads, or says that it can't. A conversation
  * that was just opened can take a moment until it has its calls, so this tries for half
  * a second. A subagent can start another one, so the call that started a subagent can be
  * in any conversation.
+ *
+ * After a compaction Claude Code still shows the calls from before. Once the session was
+ * resumed, it finds such a call only after the person has scrolled up to it.
  */
 export const goToDestination = async (
   $: EngineInterface,
@@ -122,6 +125,8 @@ export const goToDestination = async (
   }
 
   if (!(await showCall($, call))) {
-    $.ui.toast("The conversation no longer shows that call.");
+    $.ui.toast(
+      "Claude Code can't find that call. If it's further up in the conversation, scroll there and try again."
+    );
   }
 };

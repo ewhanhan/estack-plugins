@@ -1,6 +1,7 @@
 import type { ElementTable } from "claude-code";
 
 import type { Block } from "./blocks.ts";
+import { keepTogether } from "./text.ts";
 
 export type DetailParts = Pick<
   ElementTable,
@@ -9,8 +10,7 @@ export type DetailParts = Pick<
 
 const CELL_PIXELS = { height: 16, width: 8 };
 const MAX_IMAGE_ROWS = 20;
-const NO_BREAK_SPACE = "\u00A0";
-const OPEN_LABEL = `Open${NO_BREAK_SPACE}picture`;
+const OPEN_LABEL = keepTogether("Open picture");
 
 /**
  * Fits a picture in a room that many columns wide, and keeps its shape. It is
