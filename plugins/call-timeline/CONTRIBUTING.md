@@ -40,6 +40,7 @@ Files named `terminal-` draw only in a terminal, those named `app-` only in the 
 | `src/terminal-call.tsx` | Draws a call in a terminal: as a card, as a row, and expanded |
 | `src/terminal-summary.tsx` | Draws the line that tells what a call is about in a terminal |
 | `src/terminal-grid.ts` | Decides which columns fit in a terminal, and how wide they are |
+| `src/terminal-blocks.ts` | Changes what an expanded call shows where a terminal draws it badly: tables that are too wide for the pane |
 | `src/app-pane.tsx` | Draws the header and the list in the apps |
 | `src/app-call.tsx` | Draws a call in the apps: as a card, as a row, and expanded |
 | `src/app-summary.tsx` | Draws the lines that tell what a call is about in the apps |

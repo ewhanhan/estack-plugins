@@ -8,6 +8,7 @@ import type { DetailParts } from "./pane-blocks.tsx";
 import { CallButton, labelConversation } from "./pane-button.tsx";
 import { CONVERSATION } from "./pane-keys.ts";
 import type { ExpandedListedCall, ListedCall } from "./pane-list.tsx";
+import { fitToTerminal } from "./terminal-blocks.ts";
 import { CUTS, Summary } from "./terminal-summary.tsx";
 import type { SummaryProps } from "./terminal-summary.tsx";
 
@@ -180,7 +181,7 @@ export const ExpandedCall = ({
           rowGap={1}
           width={grid.textColumns + 2 * PADDING_COLUMNS}
         >
-          {blocks.map((block) => (
+          {fitToTerminal(blocks, grid.textColumns).map((block) => (
             <Detail
               block={block}
               cellPixels={CELL_PIXELS}
