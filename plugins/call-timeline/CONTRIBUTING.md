@@ -181,7 +181,7 @@ The tests of `src/` and the pictures use calls that somebody wrote down. The tes
 
 | Project | What it checks | What it needs |
 | --- | --- | --- |
-| `sessions` | The line of every call, and what it shows when it's expanded: right after its turn, later, and in a resumed session. In a terminal also the clicks, the filter, the scrolling, and **Open subagent** | `claude` |
+| `sessions` | The line of every call, and what it shows when it's expanded: right after its turn, later, and in a resumed session. In a terminal also the clicks, the keys, the filter, the scrolling, and **Open subagent** | `claude` |
 | `pictures` | Whether every call has room in each app and width. It leaves a picture of each | The same as `pnpm run test:visual` |
 | `drawings` | Nothing. It stores what `pictures` draws, and always runs before it | `claude` |
 

@@ -12,6 +12,7 @@ import {
 import type { Session } from "../helpers/session/session.ts";
 
 const CLICK_COLUMNS = [8, 12] as const;
+const KEYS = { down: "Down", enter: "Enter", escape: "Escape", up: "Up" };
 const WHEEL = { down: 65, up: 64 };
 const MANY_TURNS = 100;
 
@@ -93,6 +94,12 @@ export const openTerminal = async ({
     openTimeline: async () => {
       await terminal.write("/timeline\r");
       await terminal.getByText("No tool calls yet.").first().wait();
+    },
+    goToTimeline: async () => {
+      await terminal.write("/timeline\r");
+    },
+    press: async (key: keyof typeof KEYS) => {
+      await terminal.keyboard.press(KEYS[key]);
     },
     resize: async (next: View["window"]) => {
       size = next;
