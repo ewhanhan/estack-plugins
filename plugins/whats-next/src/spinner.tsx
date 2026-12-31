@@ -15,12 +15,16 @@ const STEPS_BETWEEN_LIGHTS = 8;
  * apart from the hooks. So it imports nothing, or the build would add another
  * file for what both use. `claudeShimmer` is the color that Claude Code uses for
  * that light. Its types don't list it, but a tree can name any color of the theme.
+ *
+ * The box centers the text. The desktop app makes a `Client` as high as a line of
+ * its normal text and starts at the top, so this smaller text would sit higher
+ * than the names beside it.
  */
 export const Spinner: ClientModule<{ readonly label: string }, number> = (
   { label },
   surface
 ) => {
-  const { Text } = surface.elements;
+  const { Box, Text } = surface.elements;
 
   if (surface.state === undefined) {
     let frame = 0;
@@ -42,17 +46,19 @@ export const Spinner: ClientModule<{ readonly label: string }, number> = (
   const isStill = surface.isMotionReduced;
 
   return (
-    <Text color="claude" maxLines={1} size="footnote" wrap="truncate-end">
-      {isStill ? "✻" : MARKS[frame % MARKS.length]}{" "}
-      {isStill ? (
-        label
-      ) : (
-        <Text>
-          {label.slice(0, start)}
-          <Text color="claudeShimmer">{label.slice(start, end)}</Text>
-          {label.slice(end)}
-        </Text>
-      )}
-    </Text>
+    <Box alignItems="center" height={1}>
+      <Text color="claude" maxLines={1} size="footnote" wrap="truncate-end">
+        {isStill ? "✻" : MARKS[frame % MARKS.length]}{" "}
+        {isStill ? (
+          label
+        ) : (
+          <Text>
+            {label.slice(0, start)}
+            <Text color="claudeShimmer">{label.slice(start, end)}</Text>
+            {label.slice(end)}
+          </Text>
+        )}
+      </Text>
+    </Box>
   );
 };
