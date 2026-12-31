@@ -4,7 +4,7 @@ import { expect } from "@playwright/test";
 import type { TestInfo } from "@playwright/test";
 
 import type { Drawn } from "../apps/room.ts";
-import { findChange } from "./change.ts";
+import { findChange } from "./measure-change.ts";
 
 const TYPE = { contentType: "image/png" };
 

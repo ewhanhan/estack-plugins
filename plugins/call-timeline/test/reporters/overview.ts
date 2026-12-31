@@ -38,7 +38,7 @@ const STYLE = `
   section { padding: 12px; width: max-content; }
   section > div { align-items: start; display: flex; gap: 16px; }
   figure { margin: 0; }
-  figcaption { background: #777; padding: 4px 0; position: sticky; top: 0; }
+  figcaption { background: #777; contain: inline-size; padding: 4px 0; position: sticky; top: 0; }
   img { display: block; }
   hr { border: 0; border-top: 4px solid #ff2d95; margin: 4px 0; }
   pre { background: #000; margin: 0; max-width: 480px; padding: 12px; white-space: pre-wrap; }
