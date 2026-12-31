@@ -168,7 +168,7 @@ It shows the first ten places, with 300 characters before and after each. Add a 
 - Emoji and pictures in the terminal. They are missing in these pictures only.
 - The name of a picture in VS Code, which doesn't draw pictures. Claude Code writes the name there instead.
 - What is below the visible part of the pane. In a low terminal, an expanded call can be there.
-- Light mode and rows, except for a few cases. To see another case that way, add `alsoIn` to it in `plugin/test/cases.ts`.
+- Light mode and rows, except for a few cases. To see another case that way, add `alsoIn` to it in `plugin/test/cases.ts`. The lowest terminal always shows rows, because it has no room for cards.
 - The exact colors of code in VS Code. The pictures have those for a theme that it doesn't know.
 - The exact height of wrapped lines in VS Code. They are 16 pixels apart in the pictures, and 15 in the app.
 - How close the calls are to each other in VS Code. VS Code moves them closer together when they don't fit into the pane. In the pictures, the pane is higher than in the app, so another number of lines can decide that.
@@ -181,7 +181,7 @@ The tests of `src/` and the pictures use calls that somebody wrote down. The tes
 
 | Project | What it checks | What it needs |
 | --- | --- | --- |
-| `sessions` | The line of every call, and what it shows when it's expanded: right after its turn, later, and in a resumed session. In a terminal also the clicks, the keys, the filter, the scrolling, and **Open subagent** | `claude` |
+| `sessions` | The line of every call, and what it shows when it's expanded: right after its turn, later, and in a resumed session. Also the filter, and in a terminal the clicks, the keys, the scrolling, and **Open subagent** | `claude` |
 | `pictures` | Whether every call has room in each app and width. It leaves a picture of each | The same as `pnpm run test:visual` |
 | `drawings` | Nothing. It stores what `pictures` draws, and always runs before it | `claude` |
 
@@ -254,7 +254,8 @@ The messages between an app and Claude Code aren't documented. If an update chan
 After you change `src/follow.ts` or `src/conversation.ts`, or update Claude Code:
 
 1. In the desktop app, let a subagent work in the background. As soon as it has finished, expand its last call, and click **Open subagent**. The subagent's conversation appears.
-2. Wait a minute after the subagent has finished, and expand one of its calls. It has no button.
+2. Click **Back to Claude**. The subagent's calls have that button for as long as its conversation is on screen.
+3. Wait a minute after the subagent has finished, and expand one of its calls again. It has no button.
 
 ## Change the icon
 
@@ -286,8 +287,8 @@ After you update Claude Code, expand a command while it runs, and see whether it
 2. Tag the commit with the same number, and push both:
 
    ```bash
-   git tag -m "Release 0.1.0" v0.1.0
-   git push origin main v0.1.0
+   git tag -m "Release <version>" v<version>
+   git push origin main v<version>
    ```
 
 GitHub Actions then builds the mod, tests it, and puts it on the `release` branch. People install from that branch, because `main` doesn't contain the built file.
