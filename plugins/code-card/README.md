@@ -39,10 +39,11 @@ The mod asks no model, uses no network and saves no files. It writes to your cli
 
 ## If a block has no button
 
-That's normal for two kinds of blocks:
+That's normal for three kinds of blocks:
 
 - Code inside a list or a quote, because Claude Code doesn't offer it to mods.
 - Plain text that is too wide for the window. It is often a diagram, which a card would break.
+- A block that another mod draws, for example as a diagram. The card would hide that drawing.
 
 To copy one of those, run `/copy`.
 
