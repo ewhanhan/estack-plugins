@@ -1,0 +1,224 @@
+import type { On, UiCopyResult } from "claude-code";
+import { describe, expect, mock, test } from "claude-code/testing";
+import type { Engine } from "claude-code/testing";
+
+const COMMANDS = "# Update\ngit fetch\ngit push";
+const DIAGRAM = "+-------+     +-------+\n| reply | --> | block |";
+const COPIED = { isCopied: true } as const;
+const nothing = (value?: never) => ({ value });
+
+const createWorld = (on: On, result: UiCopyResult = COPIED) => {
+  const clock = mock.clock(on);
+  const copies: string[] = [];
+  const toasts: string[] = [];
+
+  on("ui.copy", (_$, { text }) => {
+    copies.push(text);
+
+    return { value: result };
+  });
+  on("session.start", (_$, { cwd }) => ({ cwd }));
+  on("ui.toast", (_$, { text }) => {
+    toasts.push(text);
+
+    return nothing();
+  });
+
+  return { clock, copies, toasts };
+};
+
+const draw = async (
+  $: Engine,
+  props: { language: string; source: string },
+  columns = 80
+) =>
+  await $.ui.mount({
+    component: "CodeBlock",
+    plugin: "code-card",
+    props: { isClosed: true, ...props },
+    requestId: "block",
+    surface: "terminal",
+    viewport: { columns, isFullscreen: true, rows: 40 },
+  });
+
+describe("a block", () => {
+  for (const [language, source] of [
+    ["ts", "const a = 1;\nconst b = 2;"],
+    ["bash", "git status"],
+    ["", DIAGRAM],
+  ] as const) {
+    test(`in "${language}" is copied as it was written`, async ($, on) => {
+      const { copies } = createWorld(on);
+      const ui = await draw($, { language, source });
+
+      await ui.press({ key: "copy" });
+
+      expect(copies).toEqual([source]);
+    });
+  }
+
+  test("has a space in each empty line, which Code wouldn't draw", async ($, on) => {
+    const { copies } = createWorld(on);
+    const source = "first();\n\nsecond();";
+    const ui = await draw($, { language: "ts", source });
+    const code = await ui.find({ type: "Code" });
+
+    await ui.press({ key: "copy" });
+
+    expect(code?.props).toMatchObject({ source: "first();\n \nsecond();" });
+    expect(copies).toEqual([source]);
+  });
+
+  test("that gets no card is left to Claude Code", async ($, on) => {
+    createWorld(on);
+    const ui = await draw($, { language: "", source: DIAGRAM }, 30);
+
+    expect(await ui.find({ key: "copy" })).toBeUndefined();
+    expect(await ui.find({ key: "card" })).toBeUndefined();
+  });
+});
+
+test(
+  "with the mod's setting off, every block is left to Claude Code",
+  { options: { enabled: false } },
+  async ($, on) => {
+    createWorld(on);
+    const ui = await draw($, { language: "bash", source: COMMANDS });
+
+    expect(await ui.find({ key: "copy" })).toBeUndefined();
+    expect(await ui.find({ key: "card" })).toBeUndefined();
+  }
+);
+
+describe("a block with several commands", () => {
+  test("has a button for each command, and one for all", async ($, on) => {
+    const { copies } = createWorld(on);
+    const ui = await draw($, { language: "bash", source: COMMANDS });
+
+    await ui.press({ key: "copy-1" });
+    await ui.press({ key: "copy-2" });
+    await ui.press({ key: "copy" });
+
+    expect(copies).toEqual(["git fetch", "git push", COMMANDS]);
+  });
+});
+
+describe("the buttons", () => {
+  test("show only an icon", async ($, on) => {
+    createWorld(on);
+    const ui = await draw($, { language: "bash", source: COMMANDS });
+    const button = await ui.find({ key: "copy-1" });
+
+    expect(button?.text).toBe(" ⧉ ");
+    expect(await ui.find({ text: /cop(?:y|ied)/u })).toBeUndefined();
+
+    await ui.press({ key: "copy" });
+
+    expect(await ui.find({ text: /✓/u })).toBeDefined();
+    expect(await ui.find({ text: /cop(?:y|ied)/u })).toBeUndefined();
+  });
+
+  test(
+    "show the icon of a Nerd Font when the setting is on",
+    { options: { useNerdFont: true } },
+    async ($, on) => {
+      createWorld(on);
+      const ui = await draw($, { language: "bash", source: COMMANDS });
+      const button = await ui.find({ key: "copy-1" });
+
+      expect(button?.text).toBe(" \u{F0C5} ");
+      expect(await ui.find({ text: /⧉/u })).toBeUndefined();
+    }
+  );
+
+  test(
+    "show the icon of a Nerd Font beside a label",
+    { options: { showLabels: true, useNerdFont: true } },
+    async ($, on) => {
+      createWorld(on);
+      const ui = await draw($, { language: "bash", source: COMMANDS });
+      const button = await ui.find({ key: "copy-1" });
+
+      expect(button?.text).toBe(" \u{F0C5} copy ");
+    }
+  );
+
+  test(
+    "also have a label when the setting is on",
+    { options: { showLabels: true } },
+    async ($, on) => {
+      createWorld(on);
+      const ui = await draw($, { language: "bash", source: COMMANDS });
+
+      expect(await ui.find({ text: /⧉ copy all/u })).toBeDefined();
+      expect(await ui.find({ text: /⧉ copy $/u })).toBeDefined();
+
+      await ui.press({ key: "copy" });
+
+      expect(await ui.find({ text: /✓ copied/u })).toBeDefined();
+    }
+  );
+});
+
+describe("after a press", () => {
+  test("only that button says so, for a moment", async ($, on) => {
+    const { clock } = createWorld(on);
+    const ui = await draw($, { language: "bash", source: COMMANDS });
+
+    await ui.press({ key: "copy-1" });
+
+    expect(await ui.find({ text: /✓/u })).toBeDefined();
+    expect(await ui.find({ key: "copy-1" })).toBeUndefined();
+    expect(await ui.find({ key: "copy-2" })).toBeDefined();
+
+    await clock.advance(1500);
+
+    expect(await ui.find({ key: "copy-1" })).toBeDefined();
+  });
+
+  test("a second press on it counts from the start", async ($, on) => {
+    const { clock } = createWorld(on);
+    const ui = await draw($, { language: "bash", source: COMMANDS });
+
+    await ui.press({ key: "copy-1" });
+    await clock.advance(500);
+    await ui.press({ key: "copy-2" });
+    await clock.advance(500);
+    await ui.press({ key: "copy-1" });
+    await clock.advance(1400);
+
+    expect(await ui.find({ key: "copy-1" })).toBeUndefined();
+
+    await clock.advance(100);
+
+    expect(await ui.find({ key: "copy-1" })).toBeDefined();
+  });
+
+  test("the button comes back when the mod is loaded again", async ($, on) => {
+    createWorld(on);
+    const ui = await draw($, { language: "ts", source: "a" });
+
+    await ui.press({ key: "copy" });
+    await $.session.start({
+      cwd: "/work",
+      isInteractive: true,
+      surface: "terminal",
+    });
+
+    expect(await ui.find({ key: "copy" })).toBeDefined();
+  });
+
+  test("says why when nothing was copied", async ($, on) => {
+    const { toasts } = createWorld(on, {
+      isCopied: false,
+      reason: "no-clipboard",
+    });
+
+    const ui = await draw($, { language: "ts", source: "a" });
+
+    await ui.press({ key: "copy" });
+
+    expect(toasts).toEqual(["Couldn't copy: no-clipboard"]);
+    expect(await ui.find({ key: "copy" })).toBeDefined();
+  });
+});

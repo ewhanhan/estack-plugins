@@ -1,0 +1,37 @@
+{
+  "name": "code-card",
+  "displayName": "Code card",
+  "version": "0.2.0",
+  "description": "Puts a copy button on each code block, and on each command in it.",
+  "author": {
+    "name": "ewhanhan",
+    "url": "https://github.com/ewhanhan"
+  },
+  "homepage": "https://github.com/ewhanhan/claude-code-card#readme",
+  "repository": "https://github.com/ewhanhan/claude-code-card",
+  "license": "MIT",
+  "engines": {
+    "claude-code": ">=2.1.358"
+  },
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "enabled": {
+      "type": "boolean",
+      "title": "Copy buttons",
+      "description": "Put copy buttons on code blocks. Turn this off to see the blocks as Claude Code draws them.",
+      "default": true
+    },
+    "showLabels": {
+      "type": "boolean",
+      "title": "Button labels",
+      "description": "Write what each copy button does beside its icon.",
+      "default": false
+    },
+    "useNerdFont": {
+      "type": "boolean",
+      "title": "Nerd Font icon",
+      "description": "Show the copy icon of a Nerd Font on the buttons. Turn this on only if your terminal uses such a font.",
+      "default": false
+    }
+  }
+}

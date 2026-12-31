@@ -1,0 +1,21 @@
+{
+  "name": "ewhanhan-code-card",
+  "owner": {
+    "name": "ewhanhan",
+    "url": "https://github.com/ewhanhan"
+  },
+  "description": "Copy buttons for code blocks in Claude Code.",
+  "plugins": [
+    {
+      "name": "code-card",
+      "displayName": "Code card",
+      "description": "Puts a copy button on each code block, and on each command in it.",
+      "homepage": "https://github.com/ewhanhan/claude-code-card#readme",
+      "source": {
+        "source": "url",
+        "url": "https://github.com/ewhanhan/claude-code-card.git",
+        "ref": "release"
+      }
+    }
+  ]
+}
