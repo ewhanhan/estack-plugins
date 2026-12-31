@@ -1,40 +1,30 @@
-import { rm } from "node:fs/promises";
+import { mkdir } from "node:fs/promises";
 import path from "node:path";
 
 import { chromium } from "@playwright/test";
 import type { Browser } from "@playwright/test";
 
 import type { Mode } from "../../../plugin/test/views.ts";
-import { createHome } from "../apps/home.ts";
-import { startClaude } from "../apps/terminal.ts";
-import { startApi } from "../session/api.ts";
-import { PLUGIN, TEMPORARY } from "../session/session.ts";
+import { MOD } from "../../mod.ts";
+import { createSession } from "../session/session.ts";
+import { startClaude } from "../session/terminal.ts";
 import { writePage } from "./page.ts";
-import { answerIn, PROMPTS, TOOLS, writeShop } from "./shop.ts";
+import { PROMPTS, SHOP } from "./shop.ts";
 
 const PICTURES = path.join(import.meta.dirname, "../../../.github/images");
+const OUT = path.join(MOD.root, "test/out/images");
 const WINDOW = { height: 40, width: 160 };
 const SHOWN_ROWS = 35;
 const TIMEOUT = 15_000;
 
 const draw = async (browser: Browser, mode: Mode) => {
-  const folder = path.join(TEMPORARY, "call-timeline-readme", mode);
-  await rm(folder, { force: true, recursive: true });
-  const api = await startApi(answerIn(path.join(folder, "project")));
-
-  const home = await createHome({
-    folder,
-    mode,
-    allowedTools: TOOLS,
-    api: api.url,
-  });
-
-  await writeShop(home.project);
+  const session = await createSession({ mode, mod: MOD, scenario: SHOP });
 
   const terminal = await startClaude({
-    home,
     mode,
-    plugin: PLUGIN,
+    args: session.args,
+    home: session.home,
+    plugin: path.join(MOD.root, "plugin"),
     window: WINDOW,
   });
 
@@ -61,8 +51,9 @@ const draw = async (browser: Browser, mode: Mode) => {
     await page.close();
   } finally {
     await terminal.closeQuiet();
-    api.close();
-    await rm(folder, { force: true, recursive: true });
+    const results = path.join(OUT, mode);
+    await mkdir(results, { recursive: true });
+    await session.close(results);
   }
 };
 

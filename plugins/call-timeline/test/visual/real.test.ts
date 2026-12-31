@@ -7,8 +7,8 @@ import type { RenderElement } from "claude-code";
 import type { View } from "../../plugin/test/views.ts";
 import { openInDesktop } from "../helpers/apps/desktop.ts";
 import { createHome } from "../helpers/apps/home.ts";
-import { startClaude } from "../helpers/apps/terminal.ts";
 import { openInVsCode } from "../helpers/apps/vscode.ts";
+import { startClaude } from "../helpers/session/terminal.ts";
 
 const DESKTOP: View = {
   app: "desktop",

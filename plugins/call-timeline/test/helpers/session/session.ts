@@ -1,47 +1,109 @@
 import { randomBytes } from "node:crypto";
-import { cp, lstat, realpath, rm, writeFile } from "node:fs/promises";
+import { cp, lstat, mkdir, realpath, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 
-import { expect } from "@playwright/test";
-
 import { createHome } from "../apps/home.ts";
-import { answerWith, hasFinished } from "./answers.ts";
+import type { Home } from "../apps/home.ts";
 import { startApi } from "./api.ts";
-import { createCalls, SERVER } from "./calls.ts";
-import { writeProject } from "./project.ts";
+import type { Answer, Request } from "./api.ts";
+import type { Mode } from "./drawing.ts";
+import type { Mod } from "./mod.ts";
+import type { ToolAnswer } from "./tool-answer.ts";
 
 // oxlint-disable-next-line sonarjs/publicly-writable-directories -- Each session makes its own folder there, with a random name.
-export const TEMPORARY = await realpath("/tmp");
-
-/**
- * The folder with the sessions that run. The path of a session is as long on every Mac, so
- * that a line with that path breaks at the same place.
- */
-export const FOLDER = path.join(TEMPORARY, "call-timeline-session");
-
-/** The mod, as the last build left it. */
-export const PLUGIN = path.join(import.meta.dirname, "../../../plugin");
+const TEMPORARY = await realpath("/tmp");
 
 const ID_BYTES = 4;
+const NAME = String.raw`[\w-]+-session`;
+const ID = String.raw`[\da-f]{${2 * ID_BYTES}}`;
+const FOLDER = new RegExp(`${TEMPORARY}/${NAME}/${ID}`, "gu");
 
-const TOOLS = [
-  "Agent",
-  "Bash",
-  "Edit",
-  "NotebookEdit",
-  "Read",
-  "ToolSearch",
-  "Write",
-  `mcp__${SERVER}`,
-];
+const FOLDER_AS_NAME = new RegExp(
+  `${TEMPORARY.replaceAll("/", "-")}-${NAME}-${ID}`,
+  "gu"
+);
 
-const SERVERS = {
-  mcpServers: {
-    [SERVER]: {
-      args: [path.join(import.meta.dirname, "tools.ts")],
-      command: process.execPath,
-    },
-  },
+/** What a session starts with, and what Claude does in it. */
+export type Scenario<Reply extends Answer = Answer> = {
+  /** The tools of Claude Code that Claude may use without asking. */
+  readonly allowedTools?: readonly string[];
+  /** Plays Claude. It gets the whole conversation each time, and says what comes next. */
+  readonly answer: (request: Request) => Reply;
+  /** The files of the project, by their path in it. */
+  readonly files?: Readonly<Record<string, Uint8Array | string>>;
+  /**
+   * The connected servers, and what each of their tools answers. Claude may use all of
+   * them without asking.
+   */
+  readonly servers?: Readonly<
+    Record<string, Readonly<Record<string, ToolAnswer>>>
+  >;
+};
+
+/** A session that is ready to start. */
+export type Session<Reply extends Answer = Answer> = {
+  /** What `answer` of the scenario has given so far, in order. */
+  readonly answers: readonly Reply[];
+  /** What the command `claude` needs for this session. */
+  readonly args: readonly string[];
+  /**
+   * Ends the session, and moves its files to a folder. It fails when the scenario had no
+   * answer for Claude Code.
+   */
+  readonly close: (results: string) => Promise<void>;
+  readonly home: Home;
+  readonly mod: Mod;
+  readonly mode: Mode;
+};
+
+type SessionOptions<Reply extends Answer> = {
+  readonly mod: Mod;
+  readonly mode?: Mode;
+  readonly scenario: Scenario<Reply>;
+};
+
+/** Takes the folder of a session out of a text, because it has another name each time. */
+export const hideSession = (text: string) =>
+  text.replaceAll(FOLDER, "/session").replaceAll(FOLDER_AS_NAME, "-session");
+
+const writeFiles = async (
+  folder: string,
+  files: NonNullable<Scenario["files"]>
+) => {
+  await Promise.all(
+    Object.entries(files).map(async ([name, content]) => {
+      const file = path.join(folder, name);
+      await mkdir(path.dirname(file), { recursive: true });
+      await writeFile(file, content);
+    })
+  );
+};
+
+const connectServers = async (
+  folder: string,
+  servers: NonNullable<Scenario["servers"]>
+) => {
+  const described = Object.entries(servers).map(([name, answers]) => {
+    const file = path.join(folder, `${name}.json`);
+
+    return {
+      file: [`${name}.json`, JSON.stringify(answers)],
+      server: [
+        name,
+        {
+          args: [path.join(import.meta.dirname, "tools.ts"), file],
+          command: process.execPath,
+        },
+      ],
+    } as const;
+  });
+
+  await writeFiles(
+    folder,
+    Object.fromEntries(described.map(({ file }) => file))
+  );
+
+  return Object.fromEntries(described.map(({ server }) => server));
 };
 
 const canBeCopied = async (file: string) => {
@@ -52,32 +114,47 @@ const canBeCopied = async (file: string) => {
 
 /**
  * Prepares a session: a home folder, a project with files, a stand-in for the API and one
- * for a connected server. The tools of Claude Code are the real ones. The folder is
+ * for each connected server. The tools of Claude Code are the real ones. The folder is
  * outside of this repository, so that Claude Code doesn't take that for its project. Its
- * name is random, so that the tests can run in two copies of the repository at once.
+ * name is random, so that the tests can run in two copies of the repository at once. Its
+ * path is as long on every Mac, so that a line with that path breaks at the same place.
  *
  * `close` keeps all files of the session but sockets, which can't be copied. Claude Code
  * makes one, and sometimes leaves it behind.
  */
-export const createSession = async () => {
-  const folder = path.join(FOLDER, randomBytes(ID_BYTES).toString("hex"));
-  const calls = createCalls(path.join(folder, "project"));
-  const api = await startApi(answerWith(calls));
+export const createSession = async <Reply extends Answer>({
+  mod,
+  mode = "dark",
+  scenario: { allowedTools = [], answer, files = {}, servers = {} },
+}: SessionOptions<Reply>) => {
+  const id = randomBytes(ID_BYTES).toString("hex");
+  const folder = path.join(TEMPORARY, `${mod.name}-session`, id);
+  const api = await startApi({ answer, project: path.join(folder, "project") });
 
   const home = await createHome({
     folder,
-    allowedTools: TOOLS,
+    mode,
+    allowedTools: [
+      ...allowedTools,
+      ...Object.keys(servers).map((name) => `mcp__${name}`),
+    ],
     api: api.url,
-    mode: "dark",
   });
 
-  await writeProject(home.project);
+  await writeFiles(home.project, files);
 
-  return {
-    calls,
+  const mcpServers = await connectServers(
+    path.join(folder, "servers"),
+    servers
+  );
+
+  const session: Session<Reply> = {
     home,
-    args: ["--mcp-config", JSON.stringify(SERVERS)],
-    close: async (results: string) => {
+    mod,
+    mode,
+    answers: api.answers,
+    args: ["--mcp-config", JSON.stringify({ mcpServers })],
+    close: async (results) => {
       api.close();
       await cp(folder, path.join(results, "home"), {
         filter: canBeCopied,
@@ -87,36 +164,18 @@ export const createSession = async () => {
 
       await writeFile(
         path.join(results, "api.jsonl"),
-        api.answers.map((answer) => `${JSON.stringify(answer)}\n`).join("")
+        api.log.map((reply) => `${JSON.stringify(reply)}\n`).join("")
       );
+
+      const [mistake] = api.mistakes;
+
+      if (mistake !== undefined) {
+        throw new Error("The stand-in for Claude had no answer.", {
+          cause: mistake,
+        });
+      }
     },
-    hasFinished: (turn: number) => hasFinished(api.answers, calls, turn),
   };
-};
 
-/** A session that is ready to start. */
-export type Session = Awaited<ReturnType<typeof createSession>>;
-
-const PATIENCE = { intervals: [60], timeout: 10_000 };
-
-/** Waits until something is true. */
-export const waitUntil = async (
-  isTrue: () => Promise<boolean>,
-  message: string
-) => {
-  await expect.poll(isTrue, { ...PATIENCE, message }).toBe(true);
-};
-
-/** Reads something until it is there, and the same twice in a row. */
-export const readWhenStill = async (read: () => Promise<string>) => {
-  let last = "";
-
-  await waitUntil(async () => {
-    const before = last;
-    last = await read();
-
-    return last !== "" && last === before;
-  }, "the pane no longer changes");
-
-  return last;
+  return session;
 };

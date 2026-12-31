@@ -1,123 +1,59 @@
-import { writeFile } from "node:fs/promises";
-
-import type { View } from "../../plugin/test/views.ts";
-import { startClaude } from "../helpers/apps/terminal.ts";
-import { NEXT_TURN } from "../helpers/session/calls.ts";
-import { findCards, readScreen } from "../helpers/session/screen.ts";
-import {
-  PLUGIN,
-  readWhenStill,
-  waitUntil,
-} from "../helpers/session/session.ts";
+import { hasFinished } from "../helpers/session/answers.ts";
+import type { Planned } from "../helpers/session/answers.ts";
+import { createCalls, NEXT_TURN } from "../helpers/session/calls.ts";
+import { findCards } from "../helpers/session/screen.ts";
+import type { Card } from "../helpers/session/screen.ts";
 import type { Session } from "../helpers/session/session.ts";
+import type { Terminal } from "../helpers/session/terminal.ts";
+import { readWhenStill } from "../helpers/session/wait.ts";
+import { waitUntil } from "../helpers/wait-until.ts";
 
 const CLICK_COLUMN = 8;
-const COLUMNS_APART = 2;
-const MANY_STEPS = 100;
 
-type TerminalOptions = {
-  /** Where to store what helps to find out why something went wrong. */
-  readonly results: string;
-  readonly session: Session;
-  readonly window: View["window"];
+/** The timeline in a terminal. */
+export type Timeline = {
+  /** Clicks the line of a call. */
+  readonly click: (card: Pick<Card, "row">) => Promise<void>;
+  /** Moves the focus to the timeline. If it's closed, it opens. */
+  readonly goTo: () => Promise<void>;
+  /** Opens the timeline before Claude has made any calls. */
+  readonly open: () => Promise<void>;
+  readonly readCards: () => Promise<readonly Card[]>;
+  readonly readText: () => Promise<string>;
+  /** Lets Claude make the calls of its next turn, and waits until it has. */
+  readonly takeTurn: () => Promise<void>;
 };
 
-/**
- * Starts Claude Code in a terminal without a window, and acts as the person in front of
- * it. Two quick clicks at one place, or one column apart, are a double click, which selects
- * a word. So a click always goes at least two columns away from the one before it. Keys
- * that arrive in the same moment scroll the pane instead of moving the focus, so `press`
- * takes only one.
- */
-export const openTerminal = async ({
-  results,
-  session,
-  window,
-}: TerminalOptions) => {
-  const terminal = await startClaude({
-    args: ["--debug-file", `${results}-debug.log`, ...session.args],
-    home: session.home,
-    mode: "dark",
-    plugin: PLUGIN,
-    window,
-  });
-
-  let size = window;
-  let lastColumn = -COLUMNS_APART;
+/** Does what a person does with the timeline in a terminal. */
+export const createTimeline = (
+  terminal: Terminal,
+  session: Session<Planned>
+) => {
+  const calls = createCalls(session.home.project);
   let turns = 0;
 
-  const read = async () => await readScreen(terminal, size);
-
-  const readText = async () => {
-    const { lines } = await read();
-
-    return lines.join("\n");
+  const goTo = async () => {
+    await terminal.submit("/timeline");
   };
 
-  const readAll = async () => await terminal.text();
-
-  const readCards = async () => {
-    await readWhenStill(readAll);
-
-    return findCards(await read());
-  };
-
-  const clickAt = async (column: number, row: number) => {
-    const isNear = Math.abs(column - lastColumn) < COLUMNS_APART;
-    lastColumn = isNear ? lastColumn + COLUMNS_APART : column;
-    await terminal.mouse.click(lastColumn, row);
-  };
-
-  const save = async (name: string) => {
-    await writeFile(`${results}-${name}.txt`, await terminal.text());
-    await terminal.screenshot(`${results}-${name}.png`);
-  };
-
-  return {
-    readAll,
-    readCards,
-    readText,
-    save,
-    click: async (row: number) => {
-      const { left } = await read();
-      await clickAt(left + CLICK_COLUMN, row);
+  const timeline: Timeline = {
+    goTo,
+    click: async ({ row }) => {
+      await terminal.click({ column: CLICK_COLUMN, row });
     },
-    clickText: async (text: string) => {
-      const { left, lines, top } = await read();
+    open: async () => {
+      await goTo();
+      await terminal.waitFor("No tool calls yet.");
+    },
+    readCards: async () => {
+      await readWhenStill(terminal.readScreen);
 
-      const row = lines.findIndex(
-        (line, index) => index > top && line.includes(text)
-      );
+      return findCards(await terminal.read());
+    },
+    readText: async () => {
+      const lines = await terminal.read();
 
-      if (row === -1) {
-        throw new Error(`The pane doesn't have "${text}".`);
-      }
-
-      const column = lines[row]?.indexOf(text) ?? 0;
-      await clickAt(left + column, row);
-    },
-    close: async () => {
-      await save("screen");
-      await terminal.closeQuiet();
-    },
-    openTimeline: async () => {
-      await terminal.submit("/timeline");
-      await terminal.getByText("No tool calls yet.").first().wait();
-    },
-    goToTimeline: async () => {
-      await terminal.submit("/timeline");
-    },
-    press: async (key: string) => {
-      await terminal.keyboard.press(key);
-    },
-    resize: async (next: View["window"]) => {
-      size = next;
-      await terminal.resize(next.width, next.height);
-    },
-    scroll: async (direction: "down" | "up") => {
-      const { left, top } = await read();
-      const place = { column: left + CLICK_COLUMN, row: top + 5 };
-      await terminal.turnWheel(direction, place, MANY_STEPS);
+      return lines.join("\n");
     },
     takeTurn: async () => {
       turns += 1;
@@ -125,22 +61,14 @@ export const openTerminal = async ({
       await terminal.submit(NEXT_TURN);
 
       await waitUntil(
-        async () => await Promise.resolve(session.hasFinished(turn)),
+        async () =>
+          await Promise.resolve(hasFinished(session.answers, calls, turn)),
         `turn ${turn} is finished`
       );
 
-      await readWhenStill(readAll);
-    },
-    submit: terminal.submit,
-    waitFor: async (text: string) => {
-      await waitUntil(async () => {
-        const shown = await readText();
-
-        return shown.includes(text);
-      }, `the pane shows "${text}"`);
+      await readWhenStill(terminal.readScreen);
     },
   };
-};
 
-/** A terminal with Claude Code in it. */
-export type Terminal = Awaited<ReturnType<typeof openTerminal>>;
+  return timeline;
+};

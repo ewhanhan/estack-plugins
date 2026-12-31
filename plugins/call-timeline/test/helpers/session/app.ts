@@ -1,19 +1,23 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { writeFile } from "node:fs/promises";
+import path from "node:path";
 import { createInterface } from "node:readline";
 
 import type { RenderElement } from "claude-code";
 import { z } from "zod";
 
-import type { View } from "../../../plugin/test/views.ts";
-import { PANE } from "../../../src/pane-keys.ts";
+import type { View } from "./drawing.ts";
+import type { Site } from "./mod.ts";
 import { findPart, partSchema } from "./parts.ts";
-import { PLUGIN } from "./session.ts";
+import type { Part } from "./parts.ts";
 import type { Session } from "./session.ts";
 
-/** An app that shows panes in its own way. */
+/** An app that shows what a mod draws in its own way. */
 export type Surface = Exclude<View["app"], "terminal">;
+
+/** Such an app at one size. */
+export type AppView = View & { readonly app: Surface };
 
 const ENTRY_POINTS = {
   desktop: "claude-desktop",
@@ -22,28 +26,61 @@ const ENTRY_POINTS = {
 
 const CLIENT = "session";
 
-const lineSchema = z.discriminatedUnion("type", [
+const answerSchema = z.discriminatedUnion("subtype", [
   z.object({
-    response: z.object({
-      error: z.string().optional(),
-      request_id: z.string(),
-      response: z.unknown(),
-    }),
-    type: z.literal("control_response"),
+    request_id: z.string(),
+    response: z.unknown(),
+    subtype: z.literal("success"),
   }),
+  z.object({
+    error: z.string(),
+    request_id: z.string(),
+    subtype: z.literal("error"),
+  }),
+]);
+
+const messageSchema = z.discriminatedUnion("type", [
+  z.object({ response: answerSchema, type: z.literal("control_response") }),
   z.object({ session_id: z.string(), type: z.literal("result") }),
 ]);
 
-const drawnSchema = z.object({ tree: z.custom<RenderElement>() });
+const kindSchema = z.looseObject({ type: z.string() });
+
+const drawnSchema = z.object({
+  tree: z.custom<RenderElement>(
+    (tree) => kindSchema.safeParse(tree).success,
+    "This isn't a drawing"
+  ),
+});
+
+const pressedSchema = z.object({ handled: z.boolean() });
 
 const LONGEST_MESSAGE = 5000;
 
 const parseLine = (line: string) => {
   try {
-    return lineSchema.safeParse(JSON.parse(line)).data ?? null;
+    return kindSchema.parse(JSON.parse(line));
   } catch {
     return null;
   }
+};
+
+const readMessage = (line: string) => {
+  const message = parseLine(line);
+
+  if (message?.type !== "control_response" && message?.type !== "result") {
+    return null;
+  }
+
+  const { data, error } = messageSchema.safeParse(message);
+
+  if (error !== undefined) {
+    throw new Error(
+      `Claude Code sent a "${message.type}" in a form that is new:\n${z.prettifyError(error)}`
+    );
+  }
+
+  return data;
 };
 
 type Viewport = {
@@ -65,7 +102,7 @@ type Pressed = Press & {
   readonly surface: Surface;
 };
 
-type PaneProps = {
+type SiteProps = {
   readonly bodyColumns: number;
   readonly bodyRows: number;
   readonly columns: number;
@@ -94,9 +131,9 @@ type Request =
     }
   | {
       readonly client_id: string;
-      readonly component: "Pane";
+      readonly component: Site["component"];
       readonly instance_id: string;
-      readonly props: PaneProps;
+      readonly props: SiteProps;
       readonly subtype: "ui_render";
       readonly surface: Surface;
       readonly viewport: Viewport;
@@ -120,23 +157,49 @@ const createViewport = ({ columns, rows }: View) =>
 
 type AppOptions = {
   /** More arguments for the command `claude`. */
-  readonly args: readonly string[];
+  readonly args?: readonly string[];
   /** Where to store what helps to find out why something went wrong. */
   readonly results: string;
   readonly session: Session;
-  readonly surface: Surface;
+  readonly view: AppView;
+};
+
+/** A Claude Code that an app talks to, with the mod in it. */
+export type App = {
+  /** Chooses a value in the part of the mod that has a key, such as a filter. */
+  readonly choose: (key: string, value: string) => Promise<void>;
+  /** Ends Claude Code. The session stays, and can go on in another app. */
+  readonly close: () => Promise<void>;
+  /** Asks for what the mod draws here, or would draw at another size. */
+  readonly draw: (view?: View) => Promise<RenderElement>;
+  /** Presses the part of the mod that has a key. */
+  readonly press: (key: string) => Promise<void>;
+  /** Asks for what the mod draws here, in a form in which `findPart` finds its parts. */
+  readonly read: () => Promise<Part>;
+  /**
+   * Sends a prompt or a command, and waits until its turn is over. It gives the ID of the
+   * session.
+   */
+  readonly say: (words: string) => Promise<string>;
 };
 
 /**
  * Starts the Claude Code that is installed, the way the desktop app and VS Code do: as a
- * program that exchanges messages with the app. The app asks it for the drawing of the
- * pane, and tells it what the person presses. None of these messages is documented.
+ * program that exchanges messages with the app. The app asks it for what the mod draws, and
+ * tells it what the person presses. None of these messages is documented.
  *
- * When Claude Code ends by itself, everything that waits for an answer fails at once, and
- * says so.
+ * When Claude Code ends by itself, or sends a message in another form, everything that waits
+ * for an answer fails at once, and says so.
  */
-export const openApp = ({ args, results, session, surface }: AppOptions) => {
-  const { env, project } = session.home;
+export const openApp = async ({
+  args = [],
+  results,
+  session,
+  view: opened,
+}: AppOptions) => {
+  const { home, mod } = session;
+  const { env, project } = home;
+  const { app: surface } = opened;
 
   const claude = spawn(
     // oxlint-disable-next-line sonarjs/no-os-command-from-path -- It runs the Claude Code that the person has.
@@ -149,7 +212,7 @@ export const openApp = ({ args, results, session, surface }: AppOptions) => {
       "--output-format",
       "stream-json",
       "--plugin-dir",
-      PLUGIN,
+      path.join(mod.root, "plugin"),
       "--permission-mode",
       "default",
       "--debug-file",
@@ -175,6 +238,9 @@ export const openApp = ({ args, results, session, surface }: AppOptions) => {
   const end = waitForEnd();
   end.catch(() => null);
 
+  const mistake = Promise.withResolvers<never>();
+  mistake.promise.catch(() => null);
+
   const messages: string[] = [];
   const questions = new Map<string, PromiseWithResolvers<unknown>>();
   let turn = Promise.withResolvers<string>();
@@ -189,6 +255,19 @@ export const openApp = ({ args, results, session, surface }: AppOptions) => {
     messages.push(`${sender}: ${shortened}\n`);
   };
 
+  const answer = (response: z.infer<typeof answerSchema>) => {
+    const question = questions.get(response.request_id);
+
+    if (response.subtype === "success") {
+      question?.resolve(response.response);
+    } else {
+      question?.reject(new Error(response.error));
+    }
+  };
+
+  const waitFor = async <Value>(promise: Promise<Value>) =>
+    await Promise.race([promise, end, mistake.promise]);
+
   claude.stdin.on("error", ({ message }) => {
     record("app", message);
   });
@@ -196,19 +275,17 @@ export const openApp = ({ args, results, session, surface }: AppOptions) => {
   createInterface({ input: claude.stdout }).on("line", (line) => {
     record("claude", line);
     lastDrawing = line.includes('"tree":') ? line : lastDrawing;
-    const data = parseLine(line);
 
-    if (data?.type === "result") {
-      turn.resolve(data.session_id);
-    } else if (data !== null) {
-      const { error, request_id: id, response } = data.response;
-      const question = questions.get(id);
+    try {
+      const message = readMessage(line);
 
-      if (error === undefined) {
-        question?.resolve(response);
-      } else {
-        question?.reject(new Error(error));
+      if (message?.type === "result") {
+        turn.resolve(message.session_id);
+      } else if (message !== null) {
+        answer(message.response);
       }
+    } catch (error) {
+      mistake.reject(error);
     }
   });
 
@@ -224,18 +301,18 @@ export const openApp = ({ args, results, session, surface }: AppOptions) => {
     questions.set(id, question);
     send({ request, request_id: id, type: "control_request" });
 
-    return await Promise.race([question.promise, end]);
+    return await waitFor(question.promise);
   };
 
-  const draw = async (view: View) => {
+  const draw = async (view: View = opened) => {
     const { columns, placement, rows } = view;
 
     const { tree } = drawnSchema.parse(
       await ask({
         surface,
         client_id: CLIENT,
-        component: "Pane",
-        instance_id: PANE,
+        component: mod.site.component,
+        instance_id: mod.site.id,
         props: {
           columns,
           placement,
@@ -245,7 +322,7 @@ export const openApp = ({ args, results, session, surface }: AppOptions) => {
           focused: false,
           isFocused: false,
           scroll: { bodyRows: rows, contentRows: rows, offset: 0 },
-          title: "Timeline",
+          title: mod.site.title,
           view: {},
         },
         subtype: "ui_render",
@@ -256,46 +333,58 @@ export const openApp = ({ args, results, session, surface }: AppOptions) => {
     return tree;
   };
 
-  const read = async (view: View) => partSchema.parse(await draw(view));
+  const read = async () => partSchema.parse(await draw());
 
-  const press = async (view: View, key: string, how: Press) => {
-    const { press: handler = null } = findPart(await read(view), key) ?? {};
+  const press = async (key: string, how: Press) => {
+    const { press: handler = null } = findPart(await read(), key) ?? {};
 
     if (handler === null) {
-      throw new Error(`The pane has nothing to press with the key ${key}.`);
+      throw new Error(`${mod.name} has nothing to press with the key ${key}.`);
     }
 
-    await ask({ key, surface, client_id: CLIENT, ...handler, ...how });
+    const { handled } = pressedSchema.parse(
+      await ask({ key, surface, client_id: CLIENT, ...handler, ...how })
+    );
+
+    if (!handled) {
+      throw new Error(`${mod.name} didn't get the press of ${key}.`);
+    }
   };
 
-  return {
+  const close = async () => {
+    claude.kill();
+    await Promise.allSettled([end]);
+
+    await writeFile(`${results}-messages.log`, messages);
+    await writeFile(`${results}-last-drawing.json`, lastDrawing);
+  };
+
+  try {
+    await ask({ subtype: "initialize" });
+
+    await ask({
+      surface,
+      answers: ["ui_copy"],
+      client_id: CLIENT,
+      subtype: "ui_attach",
+      viewport: createViewport(opened),
+    });
+  } catch (error) {
+    await close();
+    throw error;
+  }
+
+  const app: App = {
+    close,
     draw,
     read,
-    attach: async (view: View) => {
-      await ask({ subtype: "initialize" });
-
-      await ask({
-        surface,
-        answers: ["ui_copy"],
-        client_id: CLIENT,
-        subtype: "ui_attach",
-        viewport: createViewport(view),
-      });
+    choose: async (key, value) => {
+      await press(key, { subtype: "ui_select", value });
     },
-    choose: async (view: View, key: string, value: string) => {
-      await press(view, key, { subtype: "ui_select", value });
+    press: async (key) => {
+      await press(key, { subtype: "ui_press" });
     },
-    close: async () => {
-      claude.kill();
-      await Promise.allSettled([end]);
-
-      await writeFile(`${results}-messages.log`, messages);
-      await writeFile(`${results}-last-drawing.json`, lastDrawing);
-    },
-    press: async (view: View, key: string) => {
-      await press(view, key, { subtype: "ui_press" });
-    },
-    say: async (words: string) => {
+    say: async (words) => {
       turn = Promise.withResolvers();
 
       send({
@@ -305,10 +394,9 @@ export const openApp = ({ args, results, session, surface }: AppOptions) => {
         type: "user",
       });
 
-      return await Promise.race([turn.promise, end]);
+      return await waitFor(turn.promise);
     },
   };
-};
 
-/** A Claude Code that an app talks to. */
-export type App = ReturnType<typeof openApp>;
+  return app;
+};

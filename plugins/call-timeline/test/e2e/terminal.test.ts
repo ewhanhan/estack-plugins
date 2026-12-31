@@ -11,7 +11,7 @@ import {
   hideChanging,
   shortenLines,
 } from "../helpers/session/outline.ts";
-import { waitUntil } from "../helpers/session/session.ts";
+import { waitUntil } from "../helpers/wait-until.ts";
 
 const BUTTON = /^\s*[╭│╰]/u;
 const BAR_OR_SPACE = /[ ━]{2,}/gu;
@@ -37,19 +37,18 @@ test.describe("in a terminal that is high enough for all calls", () => {
 
   for (const caller of ["claude", "subagent"] as const) {
     test(`a click expands a call of ${caller}, and another one collapses it`, async ({
-      session,
-      terminal,
+      calls: { subagent, turns },
+      timeline,
     }) => {
-      const { subagent, turns } = session.calls;
       const calls = [...turns.flat(), ...subagent];
 
       for (const _ of turns) {
         // oxlint-disable-next-line no-await-in-loop -- One turn follows the other.
-        await terminal.takeTurn();
+        await timeline.takeTurn();
       }
 
-      const cards = await terminal.readCards();
-      const collapsed = await terminal.readText();
+      const cards = await timeline.readCards();
+      const collapsed = await timeline.readText();
 
       expect(cards).toHaveLength(calls.length);
       expect(cards[calls.indexOf(findSlowCall(calls))]?.title).toMatch(
@@ -60,24 +59,24 @@ test.describe("in a terminal that is high enough for all calls", () => {
         caller === "claude" ? turns.flat() : subagent,
         async (call) => {
           const { head = [], row = 0 } = cards[calls.indexOf(call)] ?? {};
-          await terminal.click(row);
+          await timeline.click({ row });
 
           await waitUntil(
             async () => {
-              const text = await terminal.readText();
+              const text = await timeline.readText();
 
               return text !== collapsed;
             },
             `${nameCall(call)} is expanded`
           );
 
-          const expanded = await terminal.readCards();
+          const expanded = await timeline.readCards();
           const card = expanded.find(({ details }) => details !== null);
-          await terminal.click(card?.row ?? row);
+          await timeline.click(card ?? { row });
 
           await waitUntil(
             async () => {
-              const text = await terminal.readText();
+              const text = await timeline.readText();
 
               return text === collapsed;
             },

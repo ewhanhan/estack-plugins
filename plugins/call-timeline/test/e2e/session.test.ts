@@ -3,28 +3,38 @@ import { readdir } from "node:fs/promises";
 import { createServer } from "node:net";
 import path from "node:path";
 
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 
-import { answerWith, hasFinished } from "../helpers/session/answers.ts";
-import { createCalls, NEXT_TURN } from "../helpers/session/calls.ts";
+import { test } from "../fixtures/session.fixture.ts";
+import { hasFinished } from "../helpers/session/answers.ts";
+import { NEXT_TURN } from "../helpers/session/calls.ts";
+import { CALLS } from "../helpers/session/scenario.ts";
 import { createSession } from "../helpers/session/session.ts";
+import { MOD } from "../mod.ts";
 
-test("a turn isn't finished when Claude Code asks for something else", () => {
-  const calls = createCalls("/project");
+test("a turn isn't finished when Claude Code asks for something else", async ({
+  calls,
+  session,
+}) => {
+  const { ANTHROPIC_BASE_URL: api } = session.home.env;
 
-  const aside = answerWith(calls)({
-    messages: [{ content: [{ text: NEXT_TURN, type: "text" }] }],
-    model: "claude",
-    stream: true,
-    tools: [],
+  const aside = await fetch(`${api}/v1/messages`, {
+    body: JSON.stringify({
+      messages: [{ content: NEXT_TURN, role: "user" }],
+      model: "claude",
+      stream: true,
+      tools: [],
+    }),
+    method: "POST",
   });
 
-  expect(aside.words).toBeDefined();
-  expect(hasFinished([aside], calls, 1)).toBe(false);
+  expect(aside.status).toBe(200);
+  expect(await aside.text()).toContain("text_delta");
+  expect(hasFinished(session.answers, calls, 1)).toBe(false);
 });
 
 test("a session leaves its files, also when Claude Code left a socket", async () => {
-  const session = await createSession();
+  const session = await createSession({ mod: MOD, scenario: CALLS });
   const { project } = session.home;
   const files = await readdir(project);
   const results = test.info().outputPath();

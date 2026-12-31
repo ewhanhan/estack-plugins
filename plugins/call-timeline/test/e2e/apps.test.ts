@@ -12,11 +12,10 @@ for (const surface of SURFACES) {
 
   test.describe(surface, () => {
     test("shows what a call did as soon as its turn is over", async ({
-      session,
+      calls: { subagent, turns },
       startApp,
     }) => {
-      const { subagent, turns } = session.calls;
-      const timeline = await openTimeline(startApp(surface), surface);
+      const timeline = await openTimeline(startApp, surface);
       const texts: string[] = [];
 
       // oxlint-disable no-await-in-loop -- One turn follows the other.
@@ -35,12 +34,11 @@ for (const surface of SURFACES) {
     });
 
     test("shows the same later, and filters the calls", async ({
-      session,
+      calls: { subagent, turns },
       startApp,
     }) => {
-      const { subagent, turns } = session.calls;
       const calls = [...turns.flat(), ...subagent];
-      const timeline = await openTimeline(startApp(surface), surface);
+      const timeline = await openTimeline(startApp, surface);
 
       for (const _ of turns) {
         // oxlint-disable-next-line no-await-in-loop -- One turn follows the other.
@@ -65,13 +63,11 @@ for (const surface of SURFACES) {
     });
 
     test("shows the same in a resumed session", async ({
-      session,
+      calls: { subagent, turns },
       startApp,
     }) => {
-      const { subagent, turns } = session.calls;
       const calls = [...turns.flat(), ...subagent];
-      const app = startApp(surface);
-      const timeline = await openTimeline(app, surface);
+      const timeline = await openTimeline(startApp, surface);
 
       for (const _ of turns) {
         // oxlint-disable-next-line no-await-in-loop -- One turn follows the other.
@@ -80,12 +76,12 @@ for (const surface of SURFACES) {
 
       await expect.poll(timeline.countCalls).toBe(calls.length);
 
-      await app.close();
+      await timeline.close();
 
-      const resumed = await openTimeline(
-        startApp(surface, ["--resume", timeline.id]),
-        surface
-      );
+      const resumed = await openTimeline(startApp, surface, [
+        "--resume",
+        timeline.id,
+      ]);
 
       const texts = await describeCalls(calls, resumed.readCall);
 

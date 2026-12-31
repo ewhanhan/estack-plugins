@@ -1,16 +1,8 @@
-import type { RenderElement, RenderSurface } from "claude-code";
+import type { RenderElement } from "claude-code";
 
-/** An app at one size, and the room that the pane gets there. */
-export type View = {
-  readonly app: Extract<RenderSurface, "desktop" | "terminal" | "vscode">;
-  /** How wide the app says that the pane is. */
-  readonly columns: number;
-  readonly placement: "dock" | "inline";
-  /** How high the app says that the pane is. */
-  readonly rows: number;
-  /** The size of the window in cells for a terminal, and in pixels for an app. */
-  readonly window: { readonly height: number; readonly width: number };
-};
+import type { Mode, View } from "../../test/helpers/session/drawing.ts";
+
+export type { Mode, View } from "../../test/helpers/session/drawing.ts";
 
 /**
  * Where `pnpm run test:visual` draws the cases. The room is what the app gives the pane in
@@ -95,8 +87,6 @@ export const VIEWS: readonly View[] = [
     window: { height: 1600, width: 1400 },
   },
 ];
-
-export type Mode = "dark" | "light";
 
 /** What the pane shows in one case and view, as the mod drew it. */
 export type Drawing = {

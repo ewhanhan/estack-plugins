@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 
-import type { Mode } from "../../../plugin/test/views.ts";
+import type { Mode } from "../session/drawing.ts";
 
 const NO_API = "http://127.0.0.1:9";
 const NO_KEY = "sk-ant-this-is-not-a-key-but-Claude-Code-wants-one";

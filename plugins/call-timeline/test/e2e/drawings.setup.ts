@@ -3,9 +3,11 @@ import { storeDrawing } from "../helpers/session/drawings.ts";
 import { openTimeline } from "../pages/timeline.page.ts";
 
 for (const surface of ["desktop", "vscode"] as const) {
-  test(`stores what ${surface} gets to draw`, async ({ session, startApp }) => {
-    const { subagent, turns } = session.calls;
-    const timeline = await openTimeline(startApp(surface), surface);
+  test(`stores what ${surface} gets to draw`, async ({
+    calls: { subagent, turns },
+    startApp,
+  }) => {
+    const timeline = await openTimeline(startApp, surface);
 
     // oxlint-disable no-await-in-loop -- Only one call is expanded at a time.
     for (const _ of turns) {

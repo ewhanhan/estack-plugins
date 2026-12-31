@@ -1,5 +1,6 @@
 import path from "node:path";
 
+import type { Call as AnyCall } from "./api.ts";
 import { FILES } from "./project.ts";
 
 /** What the person writes, so that Claude makes the calls of the next turn. */
@@ -15,15 +16,7 @@ const SUBAGENT_FILE = "subagent.ts";
 const PRINT_MUCH = "seq 1 20000";
 const PRINT_SLOWLY = "echo early; sleep 4";
 
-type Value =
-  | boolean
-  | number
-  | string
-  | readonly Value[]
-  | { readonly [name: string]: Value };
-
-type Input = {
-  readonly [name: string]: Value | undefined;
+type Input = AnyCall["input"] & {
   readonly command?: string;
   readonly description?: string;
   readonly file_path?: string;
@@ -31,13 +24,8 @@ type Input = {
   readonly query?: string;
 };
 
-/** A call that the stand-in for Claude makes. */
-export type Call = {
-  /** The ID that Claude Code and the pane know it by. */
-  readonly id: string;
-  readonly input: Input;
-  readonly tool: string;
-};
+/** A call that the stand-in for Claude makes, with the inputs that `nameCall` looks at. */
+export type Call = AnyCall & { readonly input: Input };
 
 type NewCall = Omit<Call, "id">;
 

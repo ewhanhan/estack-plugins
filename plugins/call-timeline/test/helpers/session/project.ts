@@ -1,6 +1,4 @@
 import { Buffer } from "node:buffer";
-import { writeFile } from "node:fs/promises";
-import path from "node:path";
 
 import {
   JPEG,
@@ -8,6 +6,7 @@ import {
   PHONE_SCREENSHOT,
   PICTURE,
 } from "../../../plugin/test/pictures.ts";
+import type { Scenario } from "./session.ts";
 
 const LONG_FILE_LINES = 1400;
 const LARGE_BYTES = 120_000;
@@ -68,31 +67,19 @@ export const FILES = {
 
 const decode = (base64: string) => Buffer.from(base64, "base64");
 
-const CONTENTS = {
-  chart: Buffer.concat([decode(PICTURE), Buffer.alloc(LARGE_BYTES)]),
-  empty: "",
-  long: Array.from(
+/** The files of the project. */
+export const PROJECT = {
+  [FILES.chart]: Buffer.concat([decode(PICTURE), Buffer.alloc(LARGE_BYTES)]),
+  [FILES.empty]: "",
+  [FILES.long]: Array.from(
     { length: LONG_FILE_LINES },
     (_, index) => `export const line${index + 1} = ${index + 1};\n`
   ).join(""),
-  notebook: JSON.stringify(NOTEBOOK, null, 1),
-  panorama: decode(PANORAMA),
-  pdf: PDF,
-  phone: decode(PHONE_SCREENSHOT),
-  photo: decode(JPEG),
-  picture: decode(PICTURE),
-  short: SUM_CART,
-} satisfies Record<keyof typeof FILES, Buffer | string>;
-
-const isFile = (name: string): name is keyof typeof FILES => name in FILES;
-
-/** Puts the files of the project into a folder. */
-export const writeProject = async (folder: string) => {
-  await Promise.all(
-    Object.keys(FILES)
-      .filter(isFile)
-      .map(async (name) => {
-        await writeFile(path.join(folder, FILES[name]), CONTENTS[name]);
-      })
-  );
-};
+  [FILES.notebook]: JSON.stringify(NOTEBOOK, null, 1),
+  [FILES.panorama]: decode(PANORAMA),
+  [FILES.pdf]: PDF,
+  [FILES.phone]: decode(PHONE_SCREENSHOT),
+  [FILES.photo]: decode(JPEG),
+  [FILES.picture]: decode(PICTURE),
+  [FILES.short]: SUM_CART,
+} satisfies Scenario["files"];

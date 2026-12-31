@@ -2,7 +2,7 @@ import { expect } from "@playwright/test";
 
 import { VIEWS } from "../../plugin/test/views.ts";
 import { test } from "../fixtures/session.fixture.ts";
-import { waitUntil } from "../helpers/session/session.ts";
+import { waitUntil } from "../helpers/wait-until.ts";
 
 const LAST = "✗ Edit";
 const FAILED = ["✗ Bash", "✗ Read", LAST];
@@ -10,16 +10,17 @@ const FRAME_COLUMNS = { dock: 0, inline: 4 };
 
 test("the filter leaves only failed calls, in a terminal of every size", async ({
   terminal,
+  timeline,
 }) => {
-  await terminal.takeTurn();
-  await terminal.takeTurn();
-  await terminal.takeTurn();
+  await timeline.takeTurn();
+  await timeline.takeTurn();
+  await timeline.takeTurn();
   await terminal.clickText("All ▾");
   await terminal.waitFor("Running");
   await terminal.clickText("Failed");
   await terminal.waitFor("Failed ▾");
 
-  const cards = await terminal.readCards();
+  const cards = await timeline.readCards();
 
   expect(cards.map(({ title }) => title.slice(0, LAST.length))).toEqual(FAILED);
 
@@ -29,12 +30,12 @@ test("the filter leaves only failed calls, in a terminal of every size", async (
       await terminal.resize(window);
 
       await waitUntil(async () => {
-        const text = await terminal.readText();
-        const edge = text.split("\n").find((line) => line.startsWith("╭"));
+        const lines = await terminal.read();
+        const [edge] = lines;
 
         return (
           edge?.length === columns + FRAME_COLUMNS[placement] &&
-          text.includes(LAST)
+          lines.some((line) => line.includes(LAST))
         );
       }, `a terminal of ${window.width} columns has the last one in sight`);
     }

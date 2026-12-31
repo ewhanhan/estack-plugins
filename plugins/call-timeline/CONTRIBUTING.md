@@ -231,7 +231,7 @@ CALLS_FILE="$PWD/test/out/calls.json" claude --plugin-dir plugin --plugin-dir te
 
 ### Add a call or an app
 
-To check another call, add it to `test/helpers/session/calls.ts`, and the files it needs to `test/helpers/session/project.ts`. To let a connected server answer something else, change `test/helpers/session/tools.ts`. Then approve the texts.
+To check another call, add it to `test/helpers/session/calls.ts`, and the files it needs to `test/helpers/session/project.ts`. To let a connected server answer something else, change `TOOLS` in `test/helpers/session/scenario.ts`. Then approve the texts.
 
 The messages between an app and Claude Code aren't documented. If an update changes them, correct `test/helpers/session/app.ts`. It stops with the error that Claude Code answered, and `claude-1-messages.log` has the message before it.
 

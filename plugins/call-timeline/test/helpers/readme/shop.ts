@@ -1,7 +1,7 @@
-import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import type { Answer, Request } from "../session/api.ts";
+import type { Scenario } from "../session/session.ts";
 
 const CART = "src/cart/total.js";
 const CART_TEST = "test/total.test.js";
@@ -40,17 +40,6 @@ test("takes off the discount", async () => {
   }),
 };
 
-/** Puts the files of a small shop into a folder. One of its tests fails. */
-export const writeShop = async (folder: string) => {
-  await Promise.all(
-    Object.entries(FILES).map(async ([name, content]) => {
-      const file = path.join(folder, name);
-      await mkdir(path.dirname(file), { recursive: true });
-      await writeFile(file, content);
-    })
-  );
-};
-
 /** What the person writes, one after the other. */
 export const PROMPTS = {
   fix: `Run npm test and see what fails. Read ${CART} and ${CART_TEST}, tell me in one sentence what's wrong, then fix it and run npm test again.`,
@@ -61,20 +50,16 @@ const POINTS = `- **Compute the subtotal first:** sum each line's quantity × un
 - **Apply the discount to the eligible amount, then clamp:** subtract the discount from the subtotal, never let the result go below zero, and round to the currency's precision once, at the end.
 - **Add tax and shipping last:** both usually depend on the discounted amount, so total = discounted subtotal + tax + shipping.`;
 
-/** The tools that Claude uses there. */
-export const TOOLS = ["Bash(npm test)", "Edit", "Read"];
-
 const runTests = (id: string) => ({
   id,
   input: { command: "npm test", description: "Run the tests" },
   tool: "Bash",
 });
 
-/** Plays Claude, which finds the mistake. The commands and the edit really run. */
-export const answerIn = (folder: string) => {
+const answer = ({ blocks, project }: Request) => {
   const read = (id: string, name: string) => ({
     id,
-    input: { file_path: path.join(folder, name) },
+    input: { file_path: path.join(project, name) },
     tool: "Read",
   });
 
@@ -87,7 +72,7 @@ export const answerIn = (folder: string) => {
         {
           id: "toolu_fix",
           input: {
-            file_path: path.join(folder, CART),
+            file_path: path.join(project, CART),
             new_string: RIGHT,
             old_string: WRONG,
           },
@@ -100,14 +85,22 @@ export const answerIn = (folder: string) => {
     { calls: [runTests("toolu_test_again")] },
   ];
 
-  return ({ messages, tools }: Request) => {
-    const blocks = messages.flatMap(({ content }) => content);
-    const made = blocks.filter(({ type }) => type === "tool_result").length;
-    const isFixing = blocks.some(({ text }) => text.includes(PROMPTS.fix));
-    const step = isFixing && tools.length > 0 ? steps[made] : undefined;
+  const made = blocks.filter(({ type }) => type === "tool_result").length;
+  const isFixing = blocks.some(({ text }) => text.includes(PROMPTS.fix));
 
-    return (step ?? {
-      words: isFixing ? "Both tests pass now." : POINTS,
-    }) satisfies Answer;
-  };
+  const next: Answer = isFixing
+    ? (steps[made] ?? { words: "Both tests pass now." })
+    : { words: POINTS };
+
+  return next;
+};
+
+/**
+ * A small shop, in which one test fails. Claude finds the mistake. The commands and the
+ * edit really run.
+ */
+export const SHOP: Scenario = {
+  answer,
+  allowedTools: ["Bash(npm test)", "Edit", "Read"],
+  files: FILES,
 };

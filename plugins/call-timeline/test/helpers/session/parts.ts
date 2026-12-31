@@ -33,7 +33,7 @@ export const partSchema = z.object({
     .object({ handle: z.number(), plugin: z.string() })
     .nullable()
     .default(null),
-  props: propsSchema.default(propsSchema.parse({})),
+  props: propsSchema.prefault({}),
   type: z.string(),
 });
 

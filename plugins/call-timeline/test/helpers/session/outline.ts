@@ -1,27 +1,17 @@
 import { CONVERSATION } from "../../../src/pane-keys.ts";
 import { listParts } from "./parts.ts";
 import type { Part } from "./parts.ts";
-import { FOLDER } from "./session.ts";
+import { hideSession } from "./session.ts";
 
 const SHOWN_LINES = 8;
 const MOST_NATURAL_SPACES = 20;
-
-const SESSION = String.raw`[\da-f]{8}`;
-const HOME = new RegExp(`${FOLDER}/${SESSION}`, "gu");
-
-const HOME_AS_NAME = new RegExp(
-  `${FOLDER.replaceAll("/", "-")}-${SESSION}`,
-  "gu"
-);
 
 const RESULTS_FOLDER = /\/[\da-f-]{36}\/tool-results/gu;
 const RESULT_ID = /blob-\d+-\w+/gu;
 
 /** Takes out what is another one in every session. */
 export const hideChanging = (text: string) =>
-  text
-    .replaceAll(HOME, "/session")
-    .replaceAll(HOME_AS_NAME, "-session")
+  hideSession(text)
     .replaceAll(RESULTS_FOLDER, "/(id)/tool-results")
     .replaceAll(RESULT_ID, "blob-(id)");
 

@@ -1,15 +1,16 @@
 import { expect } from "@playwright/test";
 
 import { test } from "../fixtures/session.fixture.ts";
-import { waitUntil } from "../helpers/session/session.ts";
+import { waitUntil } from "../helpers/wait-until.ts";
 
 const MORE = /↑ (?<above>\d+) more(?: · ↓ (?<below>\d+) more)?/u;
 
 test("the keys go from call to call, and the timeline stays at an older one", async ({
   terminal,
+  timeline,
 }) => {
   const readFocused = async () => {
-    const cards = await terminal.readCards();
+    const cards = await timeline.readCards();
 
     return cards.find(({ isFocused }) => isFocused);
   };
@@ -24,13 +25,13 @@ test("the keys go from call to call, and the timeline stays at an older one", as
 
   const readMore = async () => {
     const { above = 0, below = 0 } =
-      MORE.exec(await terminal.readText())?.groups ?? {};
+      MORE.exec(await timeline.readText())?.groups ?? {};
 
     return { above: Number(above), below: Number(below) };
   };
 
   const isAtNewest = async () => {
-    const cards = await terminal.readCards();
+    const cards = await timeline.readCards();
     const { below } = await readMore();
 
     return below === 0 && cards.at(-1)?.isFocused === true;
@@ -42,17 +43,17 @@ test("the keys go from call to call, and the timeline stays at an older one", as
     await expect.poll(readFocused).toBeUndefined();
   };
 
-  await terminal.takeTurn();
-  await terminal.takeTurn();
+  await timeline.takeTurn();
+  await timeline.takeTurn();
 
-  const inSight = await terminal.readCards();
+  const inSight = await timeline.readCards();
 
   const [newest, second, ...older] = inSight
     .map(({ title }) => title)
     .toReversed();
 
   await test.step("starts at the newest call", async () => {
-    await terminal.goToTimeline();
+    await timeline.goTo();
     await waitForFocus(newest);
   });
 
@@ -100,7 +101,7 @@ test("the keys go from call to call, and the timeline stays at an older one", as
   await test.step("stays there when new calls come", async () => {
     await goToPrompt();
     const before = await readMore();
-    await terminal.takeTurn();
+    await timeline.takeTurn();
     const { above, below } = await readMore();
 
     expect(above).toBe(before.above);
@@ -108,7 +109,7 @@ test("the keys go from call to call, and the timeline stays at an older one", as
   });
 
   await test.step("goes along again from the newest", async () => {
-    await terminal.goToTimeline();
+    await timeline.goTo();
 
     await expect.poll(isAtNewest).toBe(true);
 
@@ -122,7 +123,7 @@ test("the keys go from call to call, and the timeline stays at an older one", as
 
     await goToPrompt();
     const before = await readMore();
-    await terminal.takeTurn();
+    await timeline.takeTurn();
     const { above, below } = await readMore();
 
     expect(above).toBeGreaterThan(before.above);
