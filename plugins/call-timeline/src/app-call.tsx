@@ -1,4 +1,4 @@
-import type { BoxProps, Elements } from "claude-code";
+import type { BoxProps, Elements, Space } from "claude-code";
 
 import type { Phase } from "../plugin/types/index.d.ts";
 import type { AppGrid } from "./app-grid.ts";
@@ -29,20 +29,23 @@ const readEdge = ({ kind }: Phase) => {
 /**
  * How each layout looks: the space between the calls, how much more of it an expanded
  * one has around it, and the box around a collapsed one.
+ *
+ * VS Code draws only the text of a collapsed call, so there a gap between cards would be
+ * an empty line between texts. The gap `sm` is none there, and some in the desktop app.
  */
 export const APP_LAYOUTS: Readonly<
   Record<
     Layout,
     {
       readonly expandedMargin: number;
-      readonly gap: number;
+      readonly gap: Space;
       readonly readBox: (phase: Phase) => BoxProps;
     }
   >
 > = {
   cards: {
     expandedMargin: 0,
-    gap: 1,
+    gap: "sm",
     readBox: (phase) => ({
       ...readEdge(phase),
       paddingX: APP_INDENT,

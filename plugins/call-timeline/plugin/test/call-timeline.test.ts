@@ -900,6 +900,15 @@ describe("the apps", () => {
     expect(await readCall()).toEqual(["Edit", "+1 −1", "total.ts  src/cart/"]);
   });
 
+  test("leave no empty line between cards in VS Code, which draws only their text", async ($, on) => {
+    const world = createWorld(on);
+    await startCall($, world, "edit", EDIT, { sends: EDITED });
+    await startCall($, world, "test", TEST, { sends: TEST_FAILED });
+    const { findList } = await mountPane($, { surface: "vscode" });
+
+    expect(await findList()).toMatchObject({ rowGap: 0 });
+  });
+
   test("get each call as one line of text too", async ($, on) => {
     const world = createWorld(on);
     await startCall($, world, "edit", EDIT, { sends: EDITED });

@@ -396,6 +396,11 @@ export const mountPane = async (
       await pane.select({ key: "filter", value });
     },
     find: pane.find,
+    findList: async () => {
+      const lists = await pane.findAll({ text: /Edit.*Bash/su, type: "Box" });
+
+      return lists.at(-1)?.props;
+    },
     findPath: async (path: string) => {
       const texts = await pane.findAll({ type: "Text" });
 
