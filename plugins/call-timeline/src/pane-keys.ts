@@ -1,6 +1,9 @@
 /** The id of the pane. */
 export const PANE = "call-timeline";
 
+/** The key of the filter above the calls. */
+export const FILTER = "filter";
+
 /**
  * The key of a call's button, which is another one while the call is expanded.
  * Claude Code moves the focus to a key once it is drawn, so a key that is new makes

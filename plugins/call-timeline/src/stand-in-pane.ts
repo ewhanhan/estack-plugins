@@ -7,7 +7,7 @@ import type { Conversation } from "./conversation.ts";
 import { addFlight } from "./flights.ts";
 import { chooseFilter, toggleCall } from "./follow.ts";
 import type { Place } from "./follow.ts";
-import { callKey, CONVERSATION, entryKey, PANE } from "./pane-keys.ts";
+import { callKey, CONVERSATION, entryKey, FILTER, PANE } from "./pane-keys.ts";
 import {
   calls,
   filter,
@@ -52,6 +52,9 @@ const MOVES = { down: "abovePrompt:next", up: "abovePrompt:previous" } as const;
  *   other move ends that, even when the person scrolls to the end.
  * - `/timeline` puts the focus on the newest call, after the mod scrolled. Without calls
  *   there is nothing to focus.
+ * - The filter is above the part that scrolls. So the focus can go there while the pane
+ *   stays at the end. But when the mod scrolls to the filter, that ends it, although
+ *   nothing moves.
  * - A click leaves the keyboard in the prompt box, and then the mod can't move the focus.
  * - While there is more than fits, the up and down keys scroll, unless the mod says
  *   otherwise.
@@ -147,6 +150,10 @@ export const createPane = async (register: (on: On, place: Place) => void) => {
   const reveal = async (key: string) => {
     const { entries, offset } = await layOut();
 
+    if (key === FILTER) {
+      return await scroll(offset, BY_MOD);
+    }
+
     const area = entries
       .flatMap(({ areas }) => areas)
       .find((one) => one.key === key);
@@ -165,8 +172,11 @@ export const createPane = async (register: (on: On, place: Place) => void) => {
       "ui.focus",
       { ...SITE, element, origin, plugin: PANE },
       async () => {
-        const { offset } = await layOut();
-        position = offset;
+        if (element !== FILTER) {
+          const { offset } = await layOut();
+          position = offset;
+        }
+
         focused = element;
 
         return {};
@@ -263,6 +273,9 @@ export const createPane = async (register: (on: On, place: Place) => void) => {
     },
     open: async (conversation: Conversation) => {
       await openConversation($, conversation);
+    },
+    openFilter: async () => {
+      await focus(FILTER, BY_PERSON);
     },
     pressEscape: () => {
       hasKeyboard = false;

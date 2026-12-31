@@ -103,6 +103,23 @@ describe(followNewest, () => {
     await expect(readMore()).resolves.toStrictEqual({ above: 6, below: 0 });
   });
 
+  it("goes along when the person opens the filter and chooses nothing", async () => {
+    const { addCalls, openFilter, readMore } = await openPane(FOUR);
+    await openFilter();
+    await addCalls(FIFTH);
+
+    await expect(readMore()).resolves.toStrictEqual({ above: 6, below: 0 });
+  });
+
+  it("stays where the person scrolled to, also when they open the filter", async () => {
+    const { addCalls, openFilter, readMore, scrollBy } = await openPane(FOUR);
+    await scrollBy(-2);
+    await openFilter();
+    await addCalls(FIFTH);
+
+    await expect(readMore()).resolves.toStrictEqual({ above: 1, below: 5 });
+  });
+
   it("stays at an older call that the arrow keys went to", async () => {
     const { addCalls, pressArrow, readFocusedId, readMore } =
       await openPane(FOUR);

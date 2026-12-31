@@ -2,7 +2,7 @@ import { read, update } from "claude-code";
 import type { EngineInterface, On } from "claude-code";
 
 import type { Filter } from "../plugin/types/index.d.ts";
-import { callKey, entryKey, PANE } from "./pane-keys.ts";
+import { callKey, entryKey, FILTER, PANE } from "./pane-keys.ts";
 import { filter, openedId, readCalls } from "./state.ts";
 
 const MOVES_INSTEAD_OF_SCROLLS: ReadonlyMap<string, string> = new Map([
@@ -89,7 +89,8 @@ export const toggleCall = async (
  *
  * Claude Code puts the focus on the newest call when the pane opens, after it was
  * scrolled to the end. That stops it from following, so each move of the focus to
- * the newest call makes it follow again.
+ * the newest call makes it follow again. The filter is no place in the list, so a move
+ * there changes nothing.
  */
 export const followNewest = (on: On, place: Place) => {
   on("ui.scroll", { requestId: PANE }, async ($, e, next) => {
@@ -109,7 +110,7 @@ export const followNewest = (on: On, place: Place) => {
   on("ui.focus", { requestId: PANE }, async ($, e, next) => {
     const moved = await next(e);
 
-    if (e.element !== undefined) {
+    if (e.element !== undefined && e.element !== FILTER) {
       const { id, isExpanded } = await findNewest($);
       place.isAtEnd = id !== null && e.element === callKey(id, isExpanded);
       await hasMoved($.ui.scroll({ in: PANE, to: { key: e.element } }));

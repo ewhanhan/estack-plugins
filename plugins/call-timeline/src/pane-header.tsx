@@ -3,6 +3,7 @@ import type { ElementTable } from "claude-code";
 import type { Call, Filter, Phase } from "../plugin/types/index.d.ts";
 import { FILTERS, isFilter, measure } from "./calls.ts";
 import { MARKS } from "./marks.ts";
+import { FILTER } from "./pane-keys.ts";
 import { keepTogether } from "./text.ts";
 import { formatDuration } from "./timing.ts";
 
@@ -51,7 +52,7 @@ export const Header = ({
     <Box alignItems="center" columnGap={2}>
       <Box flexShrink={0}>
         <Select
-          key="filter"
+          key={FILTER}
           onSelect={(value) => {
             if (isFilter(value)) {
               void onFilter(value);

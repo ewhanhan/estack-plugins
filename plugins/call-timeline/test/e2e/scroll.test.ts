@@ -40,6 +40,14 @@ test("the timeline goes along with new calls, unless the person scrolled up", as
     await waitForLast("legal].pdf");
     await terminal.takeTurn();
     await waitForLast("select:WebSearch");
+  });
+
+  await test.step("goes along after the person only looked at the filter", async () => {
+    await terminal.clickText("All ▾");
+    await terminal.waitFor("Running");
+    await terminal.press("Escape");
+    await terminal.waitFor("All ▾");
+    await terminal.press("Escape");
     await terminal.takeTurn();
     await waitForLast("empty.txt");
   });
