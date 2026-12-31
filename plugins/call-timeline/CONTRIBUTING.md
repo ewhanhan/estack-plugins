@@ -35,7 +35,7 @@ Files named `terminal-` draw only in a terminal, those named `app-` only in the 
 | `src/marks.ts` | Holds the icon and the color of each phase of a call |
 | `src/layout.ts` | Names the layouts, and says when cards don't fit |
 | `src/tools.ts` | Says for each tool what its calls are about and what they show |
-| `src/shells.ts` | Lists the tools that run a command, such as Bash |
+| `src/shells.ts` | Lists the tools that run a command and answer like Bash |
 | `src/tool.ts`, `src/blocks.ts` | Hold what those descriptions are made of |
 | `src/outcome.ts` | Tells failures, refusals and stopped calls apart |
 | `src/calls.ts`, `src/state.ts` | Hold the list, the filters and what is saved |
@@ -75,9 +75,9 @@ A test of a file in `src/` is beside that file. `claude plugin test` finds only 
 A tool that the mod doesn't know shows its input and its answer. To show more for it:
 
 1. Look up its input and its result in `plugin/.claude-plugin/types/claude-code-tools/index.d.ts`. Claude Code writes that file when you start a session with your copy.
-2. Describe it with `defineTool` in `src/tools.ts`, and add it to `TOOLS`. For a path, an address, a search or a description, use `lineSchema`.
+2. If it runs a command and answers like Bash, add it to `SHELLS` in `src/shells.ts`. If not, describe it with `defineTool` in `src/tools.ts`, and add it to `TOOLS`. For a path, an address or a search, use `lineSchema`. For a description, use `descriptionSchema`, which refuses a blank one.
 3. Add an example to the first test in `src/tools.test.ts`.
-4. If it runs a command and answers like Bash, leave out step 2, and add it to `SHELLS` in `src/shells.ts`.
+4. If it isn't in `SHELLS`, but Claude Code writes its output to a file while it runs, as for Monitor, add it to `hasLiveOutput` in `src/live-output.ts`.
 5. Let Claude use it in a session, and expand the call. No check notices a field with a wrong name. The call then looks like one of a tool that the mod doesn't know.
 
 ## Add a setting

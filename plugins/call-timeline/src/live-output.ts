@@ -5,8 +5,12 @@ import { startCommand } from "./flights.ts";
 import { SHELLS } from "./shells.ts";
 import { changeFlights } from "./state.ts";
 
-/** Whether the output of a tool goes to such a file. */
-export const isShell = (tool: string) => SHELLS.has(tool) || tool === "Monitor";
+/**
+ * Whether Claude Code writes the output of a tool to a file while it runs. Monitor isn't
+ * one of the shells, because its answer has another form.
+ */
+export const hasLiveOutput = (tool: string) =>
+  SHELLS.has(tool) || tool === "Monitor";
 
 const listFolderIfAny = async ($: EngineInterface, folder: string) => {
   try {
