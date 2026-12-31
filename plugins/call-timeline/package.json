@@ -1,35 +1,29 @@
 {
-  "name": "claude-call-timeline",
+  "name": "call-timeline",
   "private": true,
   "description": "A live timeline of tool calls, beside the Claude Code conversation.",
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "build": "vp pack",
-    "check": "vp check && vp pack && claude plugin validate . && claude plugin validate plugin",
+    "check": "vp check && vp run validate",
     "drive": "vp pack && node test/helpers/session/drive.ts",
-    "icon": "resvg --width 1024 --height 1024 src/icon.svg plugin/.claude-plugin/icon.png",
     "images": "vp pack && node test/helpers/readme/draw.ts",
     "play": "vp pack && node test/helpers/session/play.ts",
     "search": "node test/helpers/apps/search.ts",
-    "test": "vp test run && vp pack && cd plugin && claude plugin test .",
+    "test": "vp test run && vp run test:plugin",
     "test:e2e": "vp pack && playwright test test/e2e",
     "test:visual": "vp pack && node test/helpers/pictures/draw.ts && playwright test --project=visual",
-    "types": "curl -fsSL --create-dirs -o plugin/.claude-plugin/types/claude-code/index.d.ts https://raw.githubusercontent.com/anthropics/claude-code/v$(claude --version | cut -d' ' -f1)/mods/types/claude-code.d.ts",
     "verify": "pnpm run check && pnpm run test"
   },
   "dependencies": {
-    "zod": "4.6.7"
+    "zod": "catalog:"
   },
   "devDependencies": {
-    "@interfere/landmines": "0.5.0",
-    "@microsoft/tui-test": "0.1.2",
-    "@playwright/test": "1.66.1",
-    "@types/node": "26.6.12",
-    "eslint-plugin-sonarjs": "4.2.3",
-    "typescript": "7.1.2",
-    "ultracite": "8.4.1",
-    "vite-plus": "1.11.1"
+    "@microsoft/tui-test": "catalog:",
+    "@playwright/test": "catalog:",
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vite-plus": "catalog:"
   },
   "engines": {
     "node": ">=22.18"

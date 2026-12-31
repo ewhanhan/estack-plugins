@@ -1,28 +1,22 @@
 {
-  "name": "claude-code-card",
+  "name": "code-card",
   "private": true,
   "description": "Copy buttons on the code blocks in Claude Code's replies, one for each command.",
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "build": "vp pack",
-    "check": "vp check && vp pack && claude plugin validate . && claude plugin validate plugin",
-    "icon": "resvg --width 1024 --height 1024 src/icon.svg plugin/.claude-plugin/icon.png",
-    "test": "vp test run && vp pack && claude plugin test plugin",
-    "types": "curl -fsSL --create-dirs -o plugin/.claude-plugin/types/claude-code/index.d.ts https://raw.githubusercontent.com/anthropics/claude-code/v$(claude --version | cut -d' ' -f1)/mods/types/claude-code.d.ts",
+    "check": "vp check && vp run validate",
+    "test": "vp test run && vp run test:plugin",
     "verify": "pnpm run check && pnpm run test"
   },
   "dependencies": {
-    "unbash": "6.0.6",
-    "zod": "4.6.7"
+    "unbash": "catalog:",
+    "zod": "catalog:"
   },
   "devDependencies": {
-    "@interfere/landmines": "0.5.0",
-    "@types/node": "26.6.12",
-    "eslint-plugin-sonarjs": "4.2.3",
-    "typescript": "7.1.2",
-    "ultracite": "8.4.1",
-    "vite-plus": "1.11.1"
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vite-plus": "catalog:"
   },
   "engines": {
     "node": ">=22.18"

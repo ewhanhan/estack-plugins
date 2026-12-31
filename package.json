@@ -1,0 +1,25 @@
+{
+  "name": "claude-plugins-estack",
+  "private": true,
+  "description": "Mods for Claude Code.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "vp run -r build",
+    "check": "vp check && vp run -r validate && claude plugin validate .",
+    "test": "vp test run && vp run -r test:plugin",
+    "types": "vp run -r types",
+    "verify": "vp run check && vp run test"
+  },
+  "devDependencies": {
+    "@interfere/landmines": "catalog:",
+    "@types/node": "catalog:",
+    "eslint-plugin-sonarjs": "catalog:",
+    "typescript": "catalog:",
+    "ultracite": "catalog:",
+    "vite-plus": "catalog:"
+  },
+  "engines": {
+    "node": ">=22.18"
+  }
+}

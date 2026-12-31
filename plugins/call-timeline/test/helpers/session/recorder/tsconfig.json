@@ -1,5 +1,5 @@
 {
-  "extends": "../../../../src/tsconfig.json",
+  "extends": "../../../../../../tooling/tsconfig/mod.json",
   "include": [
     "hooks",
     "../../../../plugin/types",

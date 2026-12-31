@@ -1,8 +1,5 @@
 {
-  "extends": "../tsconfig.json",
-  "compilerOptions": {
-    "lib": ["es2024", "esnext.array", "dom", "dom.iterable"]
-  },
+  "extends": "../../../tooling/tsconfig/browser.json",
   "include": ["**/*.ts", "../plugin/types", "../plugin/.claude-plugin/types"],
   "exclude": ["helpers/apps/stage", "helpers/session/recorder", "out"]
 }

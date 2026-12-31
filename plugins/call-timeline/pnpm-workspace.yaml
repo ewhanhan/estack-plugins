@@ -1,3 +1,0 @@
-allowBuilds:
-  # It comes built for each system. Its script would only build it again.
-  koffi: false

@@ -7,8 +7,8 @@
     "name": "ewhanhan",
     "url": "https://github.com/ewhanhan"
   },
-  "homepage": "https://github.com/ewhanhan/claude-whats-next#readme",
-  "repository": "https://github.com/ewhanhan/claude-whats-next",
+  "homepage": "https://github.com/ewhanhan/claude-plugins-estack/tree/main/plugins/whats-next#readme",
+  "repository": "https://github.com/ewhanhan/claude-plugins-estack",
   "license": "MIT",
   "engines": {
     "claude-code": ">=2.1.358"

@@ -1,14 +1,5 @@
 {
-  "extends": "../tsconfig.json",
-  "compilerOptions": {
-    "target": "es2023",
-    "types": [],
-    "module": "esnext",
-    "moduleResolution": "bundler",
-    "jsx": "react",
-    "jsxFactory": "h",
-    "jsxFragmentFactory": "Fragment"
-  },
+  "extends": "../../../tooling/tsconfig/mod.json",
   "include": [
     "**/*.ts",
     "**/*.tsx",

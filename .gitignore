@@ -1,0 +1,4 @@
+node_modules/
+.DS_Store
+plugins/*/plugin/.claude-plugin/types/
+plugins/*/plugin/hooks/*.js
