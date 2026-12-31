@@ -5,7 +5,7 @@ One file for each thing that people do with the timeline. Read this page first, 
 ## Before you start
 
 - [What the skill needs](../SKILL.md#what-it-needs) is installed.
-- The mod is built from the code that you want to check. `pnpm run drive`, `pnpm run test`, `pnpm run test:visual` and `pnpm run test:e2e` build it. `claude plugin test plugin` alone doesn't, and then it checks the build before.
+- The mod is built from the code that you want to check. `pnpm run drive`, `pnpm run test`, `pnpm run test:visual` and `pnpm run test:e2e` build it. `claude plugin test .` alone, in `plugin/`, doesn't, and then it checks the build before.
 - One drive passes: `pnpm run drive turn "click:sleep 0.2" "see:No output"`.
 
 ## How to drive

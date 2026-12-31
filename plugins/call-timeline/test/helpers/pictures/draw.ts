@@ -37,7 +37,8 @@ const failedSchema = z.object({
 
 const drawCases = async () => {
   try {
-    const output = await run("claude", ["plugin", "test", COPY], {
+    const output = await run("claude", ["plugin", "test", "."], {
+      cwd: COPY,
       maxBuffer: MAX_OUTPUT,
     });
 
