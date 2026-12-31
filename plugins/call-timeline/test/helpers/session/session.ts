@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { cp, realpath, rm, writeFile } from "node:fs/promises";
+import { cp, lstat, realpath, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import { expect } from "@playwright/test";
@@ -44,11 +44,20 @@ const SERVERS = {
   },
 };
 
+const canBeCopied = async (file: string) => {
+  const stats = await lstat(file);
+
+  return !stats.isSocket();
+};
+
 /**
  * Prepares a session: a home folder, a project with files, a stand-in for the API and one
  * for a connected server. The tools of Claude Code are the real ones. The folder is
  * outside of this repository, so that Claude Code doesn't take that for its project. Its
  * name is random, so that the tests can run in two copies of the repository at once.
+ *
+ * `close` keeps all files of the session but sockets, which can't be copied. Claude Code
+ * makes one, and sometimes leaves it behind.
  */
 export const createSession = async () => {
   const folder = path.join(FOLDER, randomBytes(ID_BYTES).toString("hex"));
@@ -70,7 +79,10 @@ export const createSession = async () => {
     args: ["--mcp-config", JSON.stringify(SERVERS)],
     close: async (results: string) => {
       api.close();
-      await cp(folder, path.join(results, "home"), { recursive: true });
+      await cp(folder, path.join(results, "home"), {
+        filter: canBeCopied,
+        recursive: true,
+      });
       await rm(folder, { force: true, recursive: true });
 
       await writeFile(
