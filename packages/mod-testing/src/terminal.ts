@@ -8,9 +8,8 @@ import type { Mode, View } from "./drawing.ts";
 import type { Home } from "./home.ts";
 import type { Screen } from "./mod.ts";
 import type { Session } from "./session.ts";
-import { PATIENCE } from "./wait.ts";
+import { PATIENCE, START_TIMEOUT } from "./wait.ts";
 
-const START_TIMEOUT = 15_000;
 const WHEEL = { down: 65, up: 64 };
 const COLUMNS_APART = 2;
 const MANY_STEPS = 100;

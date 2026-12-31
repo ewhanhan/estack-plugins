@@ -12,6 +12,7 @@ import type { Site } from "./mod.ts";
 import { findPart, partSchema } from "./parts.ts";
 import type { Part } from "./parts.ts";
 import type { Session } from "./session.ts";
+import { START_TIMEOUT } from "./wait.ts";
 
 /** An app that shows what a mod draws in its own way. */
 export type Surface = Exclude<View["app"], "terminal">;
@@ -189,7 +190,7 @@ export type App = {
  * tells it what the person presses. None of these messages is documented.
  *
  * When Claude Code ends by itself, or sends a message in another form, everything that waits
- * for an answer fails at once, and says so.
+ * for an answer fails at once, and says so. If it doesn't answer at its start, it's ended.
  */
 export const openApp = async ({
   args = [],
@@ -227,11 +228,13 @@ export const openApp = async ({
     }
   );
 
+  const logs = `What it said is in ${results}-messages.log and ${results}-debug.log.`;
+
   const waitForEnd = async () => {
     await once(claude, "exit");
 
     throw new Error(
-      `Claude Code has ended with ${claude.exitCode ?? claude.signalCode}. What it said is in ${results}-messages.log and ${results}-debug.log.`
+      `Claude Code has ended with ${claude.exitCode ?? claude.signalCode}. ${logs}`
     );
   };
 
@@ -361,6 +364,12 @@ export const openApp = async ({
     await writeFile(`${results}-last-drawing.json`, lastDrawing);
   };
 
+  const limit = setTimeout(() => {
+    mistake.reject(
+      new Error(`Claude Code didn't answer at its start. ${logs}`)
+    );
+  }, START_TIMEOUT);
+
   try {
     await ask({ subtype: "initialize" });
 
@@ -374,6 +383,8 @@ export const openApp = async ({
   } catch (error) {
     await close();
     throw error;
+  } finally {
+    clearTimeout(limit);
   }
 
   const app: App = {
