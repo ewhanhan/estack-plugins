@@ -198,6 +198,7 @@ for (const { errors, module, title } of BROKEN) {
     const terminal = await openTerminal({ results, session, window });
 
     await expect
+      .configure({ soft: true })
       .poll(async () => await readFile(`${results}-debug.log`, "utf-8"))
       .toMatch(errors);
 
