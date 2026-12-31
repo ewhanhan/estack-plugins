@@ -5,12 +5,16 @@ import type { App, AppView, Surface } from "../helpers/session/app.ts";
 import { nameCall, NEXT_TURN } from "../helpers/session/calls.ts";
 import type { Call } from "../helpers/session/calls.ts";
 import type { CallDrawing } from "../helpers/session/drawings.ts";
-import { hasDetails, outline, readLine } from "../helpers/session/outline.ts";
+import {
+  hasDetails,
+  HAS_ENDED,
+  outline,
+  readLine,
+} from "../helpers/session/outline.ts";
 import { findPart, listParts } from "../helpers/session/parts.ts";
 import { readWhenStill } from "../helpers/session/wait.ts";
 import { waitUntil } from "../helpers/wait-until.ts";
 
-const HAS_ENDED = /^[✓✗⊘]/u;
 const COLLAPSED = callKey("", false);
 
 type StartApp = (view: AppView, args?: readonly string[]) => Promise<App>;

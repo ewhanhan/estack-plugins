@@ -8,6 +8,7 @@ import {
 } from "../helpers/session/calls.ts";
 import {
   DURATION,
+  HAS_ENDED,
   hideChanging,
   shortenLines,
 } from "../helpers/session/outline.ts";
@@ -47,10 +48,17 @@ test.describe("in a terminal that is high enough for all calls", () => {
         await timeline.takeTurn();
       }
 
+      await expect
+        .poll(async () => {
+          const shown = await timeline.readCards();
+
+          return shown.filter(({ title }) => HAS_ENDED.test(title)).length;
+        })
+        .toBe(calls.length);
+
       const cards = await timeline.readCards();
       const collapsed = await timeline.readText();
 
-      expect(cards).toHaveLength(calls.length);
       expect(cards[calls.indexOf(findSlowCall(calls))]?.title).toMatch(
         DURATION
       );

@@ -51,6 +51,9 @@ const writeCode = ({ format, language, source, startLine }: Part["props"]) => {
 const listTexts = (part: Part): readonly string[] =>
   part.type === "Text" ? [writeText(part)] : part.children.flatMap(listTexts);
 
+/** How the line of a call begins that no longer waits or runs. */
+export const HAS_ENDED = /^[✓✗⊘]/u;
+
 /**
  * How long a call took, in its line. It is another one each time, and it isn't there when
  * the call was very short.
