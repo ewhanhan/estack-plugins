@@ -7,6 +7,7 @@ import { expect } from "@playwright/test";
 import type { Mode, View } from "./drawing.ts";
 import type { Home } from "./home.ts";
 import type { Screen } from "./mod.ts";
+import { endsLikeRow } from "./screen.ts";
 import type { Session } from "./session.ts";
 import { PATIENCE, START_TIMEOUT } from "./wait.ts";
 
@@ -44,6 +45,7 @@ export type ClaudeTerminal = Omit<TuiTest, "submit" | "type" | "write"> & {
   /**
    * Writes a text or a command, and presses Enter once the prompt box has it. While Claude
    * Code starts, it keeps a text that arrives, but an Enter right behind it can be lost.
+   * Spaces and line breaks at the end are left out, as Claude Code does too.
    */
   readonly submit: (text: string) => Promise<void>;
   /** Turns the mouse wheel at a place, one step after the other. */
@@ -107,27 +109,22 @@ export const startClaude = async ({
     throw error;
   }
 
-  const readWordAtCursor = async () => {
+  const readRowToCursor = async () => {
     const { x, y } = await terminal.getCursor();
     const cells = await terminal.cells(0, y, x, 1);
-    const text = cells.map(({ char }) => char).join("");
 
-    return text.split(/\s/u).at(-1) ?? "";
+    return cells.map(({ char }) => char).join("");
   };
 
   const claude: ClaudeTerminal = Object.assign(terminal, {
     submit: async (text: string) => {
-      await terminal.type(text);
+      await terminal.type(text.trimEnd());
 
       await expect
-        .poll(
-          async () => {
-            const word = await readWordAtCursor();
-
-            return word !== "" && text.endsWith(word);
-          },
-          { ...PATIENCE, message: `the prompt box has "${text}"` }
-        )
+        .poll(async () => endsLikeRow(text, await readRowToCursor()), {
+          ...PATIENCE,
+          message: `the prompt box has "${text}"`,
+        })
         .toBe(true);
 
       await terminal.press("Enter");
