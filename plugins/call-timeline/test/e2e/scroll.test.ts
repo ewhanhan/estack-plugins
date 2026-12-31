@@ -23,7 +23,7 @@ test("the timeline goes along with new calls, unless the person scrolled up", as
 
   await test.step("goes along", async () => {
     await terminal.takeTurn();
-    await waitForLast("data:image/png");
+    await waitForLast("Print the chart");
     await terminal.takeTurn();
     await waitForLast("sum-cart.ts");
   });

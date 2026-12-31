@@ -5,6 +5,7 @@ A press on a call shows what it did, below its line: the diff of an edit, the li
 ## Sub-features
 
 - `expand-tools`: each kind of tool shows its input and its result in its own way. A tool that the timeline doesn't know shows JSON.
+- `expand-described`: a Bash call that Claude described shows the whole description, and below it the command.
 - `expand-running`: a running command shows its latest output, once a second.
 - `expand-later`: an older call shows the same as a new one, also in a resumed session.
 - `expand-pictures`: the desktop app draws PNG files, and so do some terminals. VS Code writes the name.

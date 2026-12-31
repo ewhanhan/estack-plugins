@@ -163,7 +163,12 @@ const playMixed: Play = async ($, world) => {
     $,
     world,
     "run",
-    { ...TEST, agentId: "b" },
+    {
+      agentId: "b",
+      command: "npm test",
+      description: "Run the tests",
+      tool: "Bash",
+    },
     { runSeconds: LONG_RUN, sends: TESTED }
   );
   await world.clock.advance(2 * SECOND);
@@ -212,7 +217,13 @@ const playWorst: Play = async ($, world) => {
     $,
     world,
     "command",
-    { agentId: "a", command: UPLOAD, tool: "Bash" },
+    {
+      agentId: "a",
+      command: UPLOAD,
+      description:
+        "Upload each report to the workspace, and notify bartholomew.fitzgerald@northwind-industries-holdings.example.com",
+      tool: "Bash",
+    },
     { sends: fail(UPLOAD_ERROR) }
   );
   await startCall(

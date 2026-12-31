@@ -48,7 +48,7 @@ const useServer = (name: string, input: Input) =>
   useTool(`mcp__${SERVER}__${name}`, input);
 
 const runCommand = (command: string, options?: Input) =>
-  useTool("Bash", { command, description: "Look", ...options });
+  useTool("Bash", { command, ...options });
 
 const addIds = (caller: string, calls: readonly NewCall[]) =>
   calls.map(
@@ -59,7 +59,8 @@ const addIds = (caller: string, calls: readonly NewCall[]) =>
 /**
  * The calls of a session, which real tools answer. Each is here because its result has a
  * form of its own: no output, too much of it, colors, a progress line, a part of a file,
- * a picture. The subagent makes some of them again, because Claude Code saves less of its
+ * a picture. Claude describes most commands but doesn't have to, so some here have no
+ * description. The subagent makes some of them again, because Claude Code saves less of its
  * results. It gets a turn of its own, so that the calls are in the same order each time.
  */
 export const createCalls = (project: string) => {
@@ -85,19 +86,24 @@ export const createCalls = (project: string) => {
 
   const commands = [
     runCommand(
-      String.raw`printf '\033[32mok\033[0m \033[1m1,284 tests\033[0m\n'; echo 'warning: slow' >&2`
+      String.raw`printf '\033[32mok\033[0m \033[1m1,284 tests\033[0m\n'; echo 'warning: slow' >&2`,
+      { description: "Print how many tests passed, in color" }
     ),
-    runCommand("true"),
+    runCommand("true", { description: "Do nothing" }),
     runCommand(PRINT_MUCH),
     runCommand(
-      String.raw`for i in $(seq 0 20 100); do printf '\r%s%%' $i; done; echo`
+      String.raw`for i in $(seq 0 20 100); do printf '\r%s%%' $i; done; echo`,
+      { description: "Count to 100% on one line" }
     ),
     runCommand(PRINT_SLOWLY, { timeout: 1000 }),
     runCommand("sleep 0.2; echo later", { run_in_background: true }),
     runCommand("echo 'AssertionError: expected 90, received 110' >&2; exit 3"),
-    runCommand(String.raw`printf 'NAME\tSIZE\n割引コード\t1\nJo\t12345678\n'`),
+    runCommand(String.raw`printf 'NAME\tSIZE\n割引コード\t1\nJo\t12345678\n'`, {
+      description: "割引コードの表を表示する",
+    }),
     runCommand(
-      `echo "data:image/png;base64,$(base64 < ${FILES.chart} | tr -d '\\n')"`
+      `echo "data:image/png;base64,$(base64 < ${FILES.chart} | tr -d '\\n')"`,
+      { description: "Print the chart as a picture" }
     ),
   ];
 
@@ -147,7 +153,9 @@ export const createCalls = (project: string) => {
 
   return {
     subagent: addIds("subagent", [
-      runCommand("echo from-the-subagent"),
+      runCommand("echo from-the-subagent", {
+        description: "Say hello from the subagent",
+      }),
       read(FILES.short),
       read(FILES.long, { limit: 3, offset: 1284 }),
       read(FILES.picture),

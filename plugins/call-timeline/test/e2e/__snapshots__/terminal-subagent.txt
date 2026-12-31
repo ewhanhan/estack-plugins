@@ -1,6 +1,8 @@
 ## toolu_subagent_1 · Bash · echo from-the-subagent
 
-✓ Bash  echo from-the-subagent
+✓ Bash  Say hello from the subagent
+
+Say hello from the subagent
 
 echo from-the-subagent
 

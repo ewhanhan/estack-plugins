@@ -173,8 +173,21 @@ const explainPrinted = (text: string) => {
   return printed === null ? output(text) : [printed];
 };
 
+const commandSchema = z.object({
+  command: z.string(),
+  description: lineSchema.catch(""),
+});
+
+const explainCommand = ({
+  command,
+  description,
+}: z.infer<typeof commandSchema>) => [
+  ...(description === "" ? [] : [note(description)]),
+  ...code(command, { language: "bash" }),
+];
+
 const bash = defineTool({
-  input: z.object({ command: z.string() }),
+  input: commandSchema,
   result: z.object({
     backgroundTaskId: z.string().optional(),
     isImage: z.boolean().default(false),
@@ -182,7 +195,8 @@ const bash = defineTool({
     stderr: z.string(),
     stdout: z.string(),
   }),
-  subject: (input) => toText(input.command),
+  subject: ({ command, description }) =>
+    toText(description === "" ? command : description),
   note: (result) => {
     if (result.isImage) {
       return "image";
@@ -190,9 +204,9 @@ const bash = defineTool({
 
     return result.backgroundTaskId === undefined ? "" : "in background";
   },
-  asked: (input) => code(input.command, { language: "bash" }),
+  asked: explainCommand,
   answered: (result, input) => [
-    ...code(input.command, { language: "bash" }),
+    ...explainCommand(input),
     ...(result.isImage
       ? [
           ...explainPrinted(result.stdout),
@@ -289,8 +303,12 @@ const TOOLS: ReadonlyMap<string, Tool> = new Map([
  * Finds what the timeline knows about a tool. To show another tool better than
  * `anyTool` does, define it above and add it to `TOOLS`.
  *
- * Paths, addresses and searches are read as one line without terminal codes, because a
- * single control character keeps the whole pane from being drawn.
+ * Paths, addresses, searches and descriptions are read as one line without terminal
+ * codes, because a single control character keeps the whole pane from being drawn.
+ *
+ * Claude describes most commands in a few words, which say more in a short line than the
+ * start of the command does. That is Claude's word for it, so an expanded call has the
+ * command itself below.
  *
  * Every picture that `Read` found has a link to its file, which needs the path as it
  * came. `Write` shows a new file whole, because it has no changes. An `Agent` in

@@ -51,6 +51,16 @@ describe(findTool, () => {
       "image",
     ],
     [
+      "Bash",
+      {
+        command: "date; uptime",
+        description: "Show current date and system uptime",
+      },
+      { stderr: "", stdout: "11:32 up 7 days" },
+      { kind: "text", text: "Show current date and system uptime" },
+      "",
+    ],
+    [
       "WebSearch",
       { query: "claude code mods" },
       {
@@ -304,6 +314,46 @@ describe(findTool, () => {
       text: "the result",
     });
   });
+
+  it.each([[" "], [null], [7]])(
+    "names a command by itself when its description is %j",
+    (description) => {
+      const use = createUse({ command: "date", description });
+
+      expect(findTool("Bash").readSubject(use)).toStrictEqual({
+        kind: "text",
+        text: "date",
+      });
+      expect(findTool("Bash").explain(use)).toContainEqual({
+        kind: "code",
+        language: "bash",
+        source: "date",
+      });
+    }
+  );
+
+  it.each([
+    ["runs", null],
+    ["is over", { isError: false, result: { stderr: "", stdout: "11:32" } }],
+    ["failed", { isError: true, result: "Error: no" }],
+  ])(
+    "shows the whole description above a command that %s",
+    (_when, answered) => {
+      const input = {
+        command: "date; uptime",
+        description: "Show current date\nand \u001B[1msystem uptime",
+      };
+
+      const answer = answered === null ? null : { ...answered, text: "11:32" };
+
+      expect(
+        findTool("Bash").explain({ answer, input }).slice(0, 2)
+      ).toStrictEqual([
+        { kind: "note", text: "Show current date and system uptime" },
+        { kind: "code", language: "bash", source: "date; uptime" },
+      ]);
+    }
+  );
 
   it("shows the command and the error of a command that failed", () => {
     const answer = { isError: true, result: "Error: no", text: "no such file" };

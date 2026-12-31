@@ -1,6 +1,8 @@
 ## toolu_turn1_1 · Bash · printf '\033[32mok\033[0m \033[1m1,284 tests\033[0m\n'; echo…
 
-✓ Bash  printf '\033[32mok\033[0m \0…
+✓ Bash  Print how many tests passed,…
+
+Print how many tests passed, in color
 
 printf '\033[32mok\033[0m \033[1m1,284 tests\033[0m\n'; echo 'warning: slow' >&2
 
@@ -9,7 +11,9 @@ warning: slow
 
 ## toolu_turn1_2 · Bash · true
 
-✓ Bash  true
+✓ Bash  Do nothing
+
+Do nothing
 
 true
 
@@ -39,7 +43,9 @@ seq 1 20000
 
 ## toolu_turn1_4 · Bash · for i in $(seq 0 20 100); do printf '\r%s%%' $i; done; echo
 
-✓ Bash  for i in $(seq 0 20 100); do…
+✓ Bash  Count to 100% on one line
+
+Count to 100% on one line
 
 for i in $(seq 0 20 100); do printf '\r%s%%' $i; done; echo
 
@@ -73,7 +79,9 @@ AssertionError: expected 90, received 110
 
 ## toolu_turn1_8 · Bash · printf 'NAME\tSIZE\n割引コード\t1\nJo\t12345678\n'
 
-✓ Bash  printf 'NAME\tSIZE\n割引コー…
+✓ Bash  割引コードの表を表示する
+
+割引コードの表を表示する
 
 printf 'NAME\tSIZE\n割引コード\t1\nJo\t12345678\n'
 
@@ -83,7 +91,9 @@ Jo      12345678
 
 ## toolu_turn1_9 · Bash · png;base64,$(base64 < chart.png | tr -d '\n')"
 
-✓ Bash  echo "data:image/png;base64,…  image
+✓ Bash  Print the chart as a picture  image
+
+Print the chart as a picture
 
 echo "data:image/png;base64,$(base64 < chart.png | tr -d '\n')"
 
