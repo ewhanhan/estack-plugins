@@ -33,7 +33,8 @@ export type Scenario<Reply extends Answer = Answer> = {
   readonly files?: Readonly<Record<string, Uint8Array | string>>;
   /**
    * The connected servers, and what each of their tools answers. Claude may use all of
-   * them without asking.
+   * them without asking. It calls a tool `mcp__<server>__<tool>`. In there, each space and
+   * each dot of a name is a `_`.
    */
   readonly servers?: Readonly<
     Record<string, Readonly<Record<string, ToolAnswer>>>
@@ -106,6 +107,9 @@ const connectServers = async (
   return Object.fromEntries(described.map(({ server }) => server));
 };
 
+const allowServer = (name: string) =>
+  `mcp__${name.replaceAll(/[^\w-]/gu, "_")}`;
+
 const canBeCopied = async (file: string) => {
   const stats = await lstat(file);
 
@@ -134,10 +138,7 @@ export const createSession = async <Reply extends Answer>({
   const home = await createHome({
     folder,
     mode,
-    allowedTools: [
-      ...allowedTools,
-      ...Object.keys(servers).map((name) => `mcp__${name}`),
-    ],
+    allowedTools: [...allowedTools, ...Object.keys(servers).map(allowServer)],
     api: api.url,
   });
 

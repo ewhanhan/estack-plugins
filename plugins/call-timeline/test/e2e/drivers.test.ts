@@ -15,6 +15,16 @@ const LISTEN: Scenario<Heard> = {
   }),
 };
 
+const READ_NOTES: Scenario = {
+  answer: ({ blocks }) =>
+    blocks.some(({ type }) => type === "tool_result")
+      ? { words: "Finished." }
+      : { calls: [{ id: "toolu_1", input: {}, tool: "mcp__my_notes__read" }] },
+  servers: {
+    "my notes": { read: { content: [{ text: "Buy milk.", type: "text" }] } },
+  },
+};
+
 const PROMPTS = [
   "Look around. ",
   "Look around again.\n",
@@ -27,6 +37,7 @@ const PROMPTS = [
 ];
 
 const test = createModTest({ mod: MOD, scenario: LISTEN });
+const testNotes = createModTest({ mod: MOD, scenario: READ_NOTES });
 
 test("a prompt arrives, whatever it ends with", async ({
   session,
@@ -56,3 +67,14 @@ test("a screen leaves its text when there can be no picture of it", async ({
     readFile(info.outputPath("claude-heart.txt"), "utf-8")
   ).resolves.toContain("I ❤️");
 });
+
+testNotes(
+  "Claude may use a server that has a space in its name",
+  async ({ session, terminal }) => {
+    await terminal.submit("Read my notes.");
+
+    await expect
+      .poll(() => session.answers.at(-1), { timeout: 10_000 })
+      .toStrictEqual({ words: "Finished." });
+  }
+);
