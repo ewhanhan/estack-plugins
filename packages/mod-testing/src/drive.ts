@@ -40,6 +40,19 @@ const readSize = (words: string) => {
   return { height: Number(height), width: Number(width) };
 };
 
+const findFolder = ({ root }: Mod, name: string) => {
+  const results = path.join(root, "test/out");
+  const folder = path.resolve(results, "drive", name);
+
+  if (!folder.startsWith(`${results}${path.sep}`)) {
+    throw new Error(
+      `A drive empties the folder in --name first, so that has to be in ${results}. This one is ${folder}.`
+    );
+  }
+
+  return folder;
+};
+
 const readScreen = async (terminal: Terminal) => {
   const screen = await terminal.readScreen();
 
@@ -151,6 +164,9 @@ type DriveOptions<Page, Reply extends Answer> = {
  * Starts a session in a terminal without a window, and does what the command line says, one
  * step after the other. Each step leaves the screen, as a text and as a picture. In the
  * end, it writes what the screen has.
+ *
+ * `--name` is the folder for all that, in `test/out/drive`. It's emptied first, so it can't
+ * be one outside of `test/out`.
  */
 export const drive = async <Page, Reply extends Answer>({
   createPage,
@@ -197,7 +213,7 @@ export const drive = async <Page, Reply extends Answer>({
   });
 
   const window = readSize(values.size);
-  const out = path.resolve(mod.root, "test/out/drive", values.name);
+  const out = findFolder(mod, values.name);
   await rm(out, { force: true, recursive: true });
   await mkdir(out, { recursive: true });
 

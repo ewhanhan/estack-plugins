@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { readdir, readFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { text } from "node:stream/consumers";
 
@@ -95,3 +96,18 @@ for (const { steps, title } of [
     await expect(readdir(results)).rejects.toThrow("ENOENT");
   });
 }
+
+test("a drive refuses to empty a folder that isn't for results", async ({
+  drive,
+}) => {
+  const folder = await mkdtemp(path.join(tmpdir(), "drive-"));
+  await writeFile(path.join(folder, "thesis.txt"), "Chapter 1");
+
+  const { code, complaint } = await drive("--name", folder, "turn");
+  const files = await readdir(folder);
+  await rm(folder, { recursive: true });
+
+  expect(code).toBe(1);
+  expect(complaint).toContain("test/out");
+  expect(files).toEqual(["thesis.txt"]);
+});
