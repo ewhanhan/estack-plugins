@@ -85,10 +85,10 @@ export const startClaude = async ({
   });
 
   const variables = Object.entries({
-    ...home.env,
     CLAUDE_CODE_NO_FLICKER: "1",
     COLORTERM: "truecolor",
     TERM: "xterm-256color",
+    ...home.env,
     ...env,
   }).map(([name, value]) => `${name}=${value}`);
 

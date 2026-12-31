@@ -45,7 +45,7 @@ const RUN_CAL: Scenario = {
             },
           ],
         },
-  env: { GREETING: "Hello" },
+  env: { COLORTERM: "none" },
 };
 
 const PROMPTS = [
@@ -132,7 +132,7 @@ const testNotes = createModTest({ mod: MOD, scenario: READ_NOTES });
 const testProgram = createModTest({ mod: MOD, scenario: RUN_CAL }).extend({
   scenario: async ({ scenario }, use, info) => {
     const cal = info.outputPath("it's cal.ts");
-    const code = `console.log(process.env["GREETING"], process.argv.slice(2));`;
+    const code = `console.log(process.env["COLORTERM"], process.argv.slice(2));`;
     await writeFile(cal, code);
     await use({ ...scenario, programs: { cal } });
   },
@@ -179,7 +179,7 @@ testNotes(
 );
 
 testProgram(
-  "a stand-in runs instead of a program of the computer",
+  "a stand-in runs instead of a program, with the variables of the scenario",
   async ({ session, terminal }) => {
     await terminal.submit("Show the calendar.");
 
@@ -189,7 +189,7 @@ testProgram(
 
     await expect(
       readFile(path.join(session.home.project, "said.txt"), "utf-8")
-    ).resolves.toBe("Hello [ 'two words', '$HOME' ]\n");
+    ).resolves.toBe("none [ 'two words', '$HOME' ]\n");
   }
 );
 
