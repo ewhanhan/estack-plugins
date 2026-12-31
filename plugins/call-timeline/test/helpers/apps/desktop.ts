@@ -162,6 +162,10 @@ const mountInPage = async ({ mode, parts, tree }: Mounted) => {
  *
  * For a link in a text, the app wants to know who is signed in and what it is configured
  * for. It gets an account without anything in it.
+ *
+ * In the end, the window is as high as the page, so that nothing scrolls. While a page
+ * scrolls, Chrome draws what sticks to its edge apart from the rest, such as the button
+ * that copies code. A picture that goes beyond the window sometimes misses that.
  */
 export const openInDesktop = async (
   browser: Browser,
@@ -183,6 +187,12 @@ export const openInDesktop = async (
   const columns = await page.evaluate(mountInPage, { mode, parts, tree });
   checkRoom(view, { columns }, errors);
   await waitUntilLoaded();
+
+  const height = await page.evaluate(
+    () => document.documentElement.scrollHeight
+  );
+
+  await page.setViewportSize({ height, width: view.window.width });
 
   return { errors, page, pane: page.locator("#pane") } satisfies Opened;
 };
