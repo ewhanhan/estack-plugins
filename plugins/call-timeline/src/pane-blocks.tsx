@@ -1,9 +1,9 @@
-import type { Elements } from "claude-code";
+import type { ElementTable } from "claude-code";
 
 import type { Block } from "./blocks.ts";
 
 export type DetailParts = Pick<
-  Elements["terminal"],
+  ElementTable,
   "Box" | "Code" | "Image" | "Link" | "Markdown" | "Text"
 >;
 

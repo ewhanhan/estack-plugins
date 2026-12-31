@@ -1,4 +1,4 @@
-import type { Elements } from "claude-code";
+import type { ElementTable } from "claude-code";
 
 import type { Call } from "../plugin/types/index.d.ts";
 
@@ -6,7 +6,7 @@ import type { Call } from "../plugin/types/index.d.ts";
 export const CALLER_ROWS = 1;
 
 type CallerProps = Pick<Call, "agent"> & {
-  readonly parts: Pick<Elements["terminal"], "Text">;
+  readonly parts: Pick<ElementTable, "Text">;
   /** What happens to a task that is too long for the line. */
   readonly wrap: "truncate-end" | "wrap";
 };

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import type { Call } from "../plugin/types/index.d.ts";
-import { keepFitting, measureExpanded, measureGrid } from "./grid.ts";
+import { keepFitting, measureExpanded, measureGrid } from "./terminal-grid.ts";
 
 const slow: Call = {
   agent: null,

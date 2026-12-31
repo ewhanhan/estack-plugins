@@ -1,14 +1,13 @@
-import type { Elements, RenderChildren } from "claude-code";
+import type { Elements } from "claude-code";
 
-import type { Call, Phase } from "../plugin/types/index.d.ts";
-import type { Block } from "./blocks.ts";
+import type { Phase } from "../plugin/types/index.d.ts";
 import { MARKS } from "./marks.ts";
 import { Detail } from "./pane-blocks.tsx";
 import type { DetailParts } from "./pane-blocks.tsx";
-import { callKey } from "./pane-keys.ts";
-import { CUTS, Summary } from "./pane-summary.tsx";
-import type { SummaryProps } from "./pane-summary.tsx";
-import type { Destination } from "./reveal.ts";
+import { CallButton, REVEAL_LABELS } from "./pane-button.tsx";
+import type { ExpandedListedCall, ListedCall } from "./pane-list.tsx";
+import { CUTS, Summary } from "./terminal-summary.tsx";
+import type { SummaryProps } from "./terminal-summary.tsx";
 
 type Parts = Pick<Elements["terminal"], "Box" | "Button" | "Text">;
 
@@ -28,49 +27,13 @@ export const EDGE_COLUMNS = INDENT_COLUMNS + PADDING_COLUMNS + BORDER_COLUMNS;
 /** How high the tallest card is, which is one that says what went wrong. */
 export const CARD_ROWS = 4;
 
-type CallButtonProps = {
-  readonly call: Call;
-  readonly children: RenderChildren;
-  /** Whether the keyboard starts here when the person goes to the pane. */
-  readonly hasAutoFocus: boolean;
-  readonly isExpanded: boolean;
-  /** What to call it where its children aren't drawn. Otherwise that is their text. */
-  readonly label?: string;
-  readonly onToggle: () => Promise<void>;
-  readonly parts: Pick<Parts, "Button">;
-};
-
-/** What expands a call when it is pressed, or collapses it. */
-export const CallButton = ({
-  call,
-  children,
-  hasAutoFocus,
-  isExpanded,
-  label,
-  onToggle,
-  parts: { Button },
-}: CallButtonProps) => (
-  <Button
-    key={callKey(call.id, isExpanded)}
-    {...(hasAutoFocus && { autoFocus: true })}
-    {...(label !== undefined && { label })}
-    onPress={onToggle}
-    plain
-  >
-    {children}
-  </Button>
-);
-
 const cardEdge = ({ kind }: Phase) => {
   const { color, isQuiet } = MARKS[kind];
 
   return { borderColor: isQuiet ? "subtle" : color, borderStyle: "round" };
 };
 
-export type CallProps = Pick<
-  CallButtonProps,
-  "call" | "hasAutoFocus" | "onToggle"
-> &
+export type CallProps = ListedCall &
   Pick<SummaryProps, "grid" | "now"> & { readonly parts: Parts };
 
 /** A call as a card, which can be pressed anywhere, its edge included. */
@@ -137,23 +100,8 @@ export const CallRow = ({
   );
 };
 
-type ExpandedCallProps = Pick<
-  CallProps,
-  "call" | "grid" | "hasAutoFocus" | "now" | "onToggle"
-> & {
-  readonly blocks: readonly Block[];
-  readonly destination: Destination;
-  readonly onReveal: () => Promise<void>;
-  readonly parts: DetailParts & Parts;
-};
-
-/** What the button of an expanded call says, by where it leads. */
-export const REVEAL_LABELS: Readonly<Record<Destination, string>> = {
-  call: "Show in conversation →",
-  main: "← Back to Claude",
-  start: "Show where it started →",
-  subagent: "Open subagent →",
-};
+type ExpandedCallProps = CallProps &
+  ExpandedListedCall & { readonly parts: DetailParts };
 
 const RevealButton = ({
   destination,

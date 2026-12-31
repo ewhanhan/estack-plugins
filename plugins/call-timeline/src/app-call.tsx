@@ -1,4 +1,4 @@
-import type { BoxProps, Elements, Space } from "claude-code";
+import type { ElementTable, Space } from "claude-code";
 
 import type { Phase } from "../plugin/types/index.d.ts";
 import type { AppGrid } from "./app-grid.ts";
@@ -8,8 +8,8 @@ import type { Layout } from "./layout.ts";
 import { MARKS } from "./marks.ts";
 import { Detail } from "./pane-blocks.tsx";
 import type { DetailParts } from "./pane-blocks.tsx";
-import { CallButton, REVEAL_LABELS } from "./pane-call.tsx";
-import type { ListedCall } from "./pane-list.tsx";
+import { CallButton, REVEAL_LABELS } from "./pane-button.tsx";
+import type { ExpandedListedCall, ListedCall } from "./pane-list.tsx";
 
 const EDGES_COLUMNS = 4;
 const HUNK_START = /^@@ -\d+(?:,\d+)? \+\d+(?:,\d+)? @@/mu;
@@ -28,7 +28,7 @@ const readEdge = ({ kind }: Phase) => {
 
 /**
  * How each layout looks: the space between the calls, how much more of it an expanded
- * one has around it, and the box around a collapsed one.
+ * one has around it, and the edge and the padding of a collapsed one.
  *
  * VS Code draws only the text of a collapsed call, so there a gap between cards would be
  * an empty line between texts. The gap `sm` is none there, and some in the desktop app.
@@ -39,31 +39,20 @@ export const APP_LAYOUTS: Readonly<
     {
       readonly expandedMargin: number;
       readonly gap: Space;
-      readonly readBox: (phase: Phase) => BoxProps;
+      readonly hasEdge: boolean;
+      readonly paddingY: Space;
     }
   >
 > = {
-  cards: {
-    expandedMargin: 0,
-    gap: "sm",
-    readBox: (phase) => ({
-      ...readEdge(phase),
-      paddingX: APP_INDENT,
-      paddingY: "sm",
-    }),
-  },
-  rows: {
-    expandedMargin: 1,
-    gap: 0,
-    readBox: () => ({ paddingX: APP_INDENT, paddingY: "xs" }),
-  },
+  cards: { expandedMargin: 0, gap: "sm", hasEdge: true, paddingY: "sm" },
+  rows: { expandedMargin: 1, gap: 0, hasEdge: false, paddingY: "xs" },
 };
 
-export type AppCallProps = Omit<ListedCall, "details"> & {
+type AppCallProps = ListedCall & {
   readonly grid: AppGrid;
   readonly layout: Layout;
   readonly now: number;
-  readonly parts: Pick<Elements["terminal"], "Box" | "Button" | "Text">;
+  readonly parts: Pick<ElementTable, "Box" | "Button" | "Text">;
 };
 
 /** A call as a card or a row, which can be pressed anywhere. */
@@ -76,6 +65,7 @@ export const AppCall = ({
   ...button
 }: AppCallProps) => {
   const { Box } = parts;
+  const { hasEdge, paddingY } = APP_LAYOUTS[layout];
 
   return (
     <CallButton
@@ -85,7 +75,12 @@ export const AppCall = ({
       label={describeCall(call, now)}
       parts={parts}
     >
-      <Box {...APP_LAYOUTS[layout].readBox(call.phase)} flexDirection="column">
+      <Box
+        {...(hasEdge && readEdge(call.phase))}
+        flexDirection="column"
+        paddingX={APP_INDENT}
+        paddingY={paddingY}
+      >
         <AppSummary
           call={call}
           grid={grid}
@@ -107,11 +102,11 @@ const writeOutputAsCode = (block: Block) =>
       } satisfies Block)
     : block;
 
-export type ExpandedAppCallProps = Omit<AppCallProps, "parts"> & {
-  readonly columns: number;
-  readonly details: NonNullable<ListedCall["details"]>;
-  readonly parts: AppCallProps["parts"] & DetailParts;
-};
+type ExpandedAppCallProps = AppCallProps &
+  ExpandedListedCall & {
+    readonly columns: number;
+    readonly parts: DetailParts;
+  };
 
 /**
  * A call with what it did below it. Only its first lines and the button at its end can
@@ -124,12 +119,14 @@ export type ExpandedAppCallProps = Omit<AppCallProps, "parts"> & {
  * nothing, so that the button reaches the edge.
  */
 export const ExpandedAppCall = ({
+  blocks,
   call,
   columns,
-  details: { blocks, destination, onReveal },
+  destination,
   grid,
   layout,
   now,
+  onReveal,
   parts,
   ...button
 }: ExpandedAppCallProps) => {

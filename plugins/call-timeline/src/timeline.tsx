@@ -9,9 +9,9 @@ import { goToEnd, goToToggled } from "./follow.ts";
 import type { Place } from "./follow.ts";
 import type { Layout } from "./layout.ts";
 import { PANE } from "./pane-keys.ts";
-import { FramedTimeline, Timeline } from "./pane.tsx";
 import { findDestination, goToDestination } from "./reveal.ts";
 import { calls, filter, flights, openedId } from "./state.ts";
+import { FramedTimeline, Timeline } from "./terminal-pane.tsx";
 
 export type TimelineOptions = {
   readonly layout: Layout;

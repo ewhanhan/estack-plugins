@@ -1,14 +1,14 @@
-import type { Elements, RenderChildren } from "claude-code";
+import type { ElementTable, RenderChildren } from "claude-code";
 
 import type { Call, Subject } from "../plugin/types/index.d.ts";
 import type { AppGrid } from "./app-grid.ts";
 import { measure } from "./calls.ts";
-import { readDuration, readFact } from "./grid.ts";
 import { MARKS, readIcon } from "./marks.ts";
+import { readDuration, readFact, readProblem } from "./pane-facts.ts";
 import { BAR_COLUMNS, measureBar } from "./timing.ts";
 import { shortenName } from "./tools.ts";
 
-type SummaryParts = Pick<Elements["terminal"], "Box" | "Text">;
+type SummaryParts = Pick<ElementTable, "Box" | "Text">;
 
 const ICON_COLUMNS = 2;
 const GAP = 1;
@@ -55,7 +55,7 @@ const End = ({ children, minColumns, parts: { Box } }: EndProps) => (
   </Box>
 );
 
-export type AppSummaryProps = {
+type AppSummaryProps = {
   readonly call: Call;
   readonly grid: AppGrid;
   readonly isExpanded: boolean;
@@ -82,7 +82,7 @@ export const AppSummary = ({
   const { color, isQuiet } = MARKS[phase.kind];
   const isWhole = isExpanded && subject.kind === "path";
   const isBelow = grid.hasSubjectBelow || isWhole;
-  const problem = "problem" in phase ? phase.problem : "";
+  const problem = readProblem(phase);
   const fact = readFact(phase);
   const duration = readDuration(call, now);
   const bar = measureBar(measure(call, now), grid.longestMs);
@@ -156,7 +156,7 @@ export const describeCall = (call: Call, now: number) =>
     call.subject.text,
     readFact(call.phase),
     readDuration(call, now),
-    "problem" in call.phase ? call.phase.problem : "",
+    readProblem(call.phase),
   ]
     .filter((text) => text !== "")
     .join(" ");

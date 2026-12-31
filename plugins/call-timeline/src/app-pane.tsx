@@ -8,7 +8,7 @@ import { measureAppGrid } from "./app-grid.ts";
 import { FILTERS } from "./calls.ts";
 import { Header } from "./pane-header.tsx";
 import { CallList } from "./pane-list.tsx";
-import type { TimelineProps } from "./pane.tsx";
+import type { TimelineProps } from "./pane-list.tsx";
 
 /**
  * All that the pane shows in the apps. They write in letters of different widths, draw
@@ -47,27 +47,25 @@ export const AppTimeline = ({
         <CallList
           callerIndent={APP_INDENT}
           calls={shown}
-          drawCall={({ details, ...listed }) =>
-            details === null ? (
-              <AppCall
-                {...listed}
-                grid={grid}
-                layout={layout}
-                now={now}
-                parts={parts}
-              />
-            ) : (
-              <ExpandedAppCall
-                {...listed}
-                columns={columns}
-                details={details}
-                grid={grid}
-                layout={layout}
-                now={now}
-                parts={parts}
-              />
-            )
-          }
+          drawCollapsed={(listed) => (
+            <AppCall
+              {...listed}
+              grid={grid}
+              layout={layout}
+              now={now}
+              parts={parts}
+            />
+          )}
+          drawExpanded={(listed) => (
+            <ExpandedAppCall
+              {...listed}
+              columns={columns}
+              grid={grid}
+              layout={layout}
+              now={now}
+              parts={parts}
+            />
+          )}
           expanded={expanded}
           gap={APP_LAYOUTS[layout].gap}
           onReveal={onReveal}

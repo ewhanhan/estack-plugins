@@ -1,8 +1,10 @@
-import type { Elements, RenderElement, Space } from "claude-code";
+import type { ElementTable, RenderElement, Space } from "claude-code";
 
-import type { Call } from "../plugin/types/index.d.ts";
+import type { Call, Filter } from "../plugin/types/index.d.ts";
 import type { Block } from "./blocks.ts";
 import { changesCaller } from "./calls.ts";
+import type { Layout } from "./layout.ts";
+import type { DetailParts } from "./pane-blocks.tsx";
 import { Caller } from "./pane-caller.tsx";
 import { entryKey } from "./pane-keys.ts";
 import type { Destination } from "./reveal.ts";
@@ -16,19 +18,20 @@ type Details = {
 /** A call in the list, and what the person can do with it. */
 export type ListedCall = {
   readonly call: Call;
-  /** What an expanded call shows, and goes to. Null when it is collapsed. */
-  readonly details:
-    | (Details & { readonly onReveal: () => Promise<void> })
-    | null;
   /** Whether the keyboard starts here when the person goes to the pane. */
   readonly hasAutoFocus: boolean;
   readonly onToggle: () => Promise<void>;
 };
 
-export type CallListProps = {
+/** An expanded call in the list, with what it shows and where its button leads. */
+export type ExpandedListedCall = Details &
+  ListedCall & { readonly onReveal: () => Promise<void> };
+
+type CallListProps = {
   readonly calls: readonly Call[];
-  /** Draws a call. The terminal and the apps each do that in their own way. */
-  readonly drawCall: (listed: ListedCall) => RenderElement;
+  /** The terminal and the apps each draw a call in their own way. */
+  readonly drawCollapsed: (listed: ListedCall) => RenderElement;
+  readonly drawExpanded: (listed: ExpandedListedCall) => RenderElement;
   readonly expanded: (Details & { readonly id: string }) | null;
   /** The space before the line that says who made the calls. */
   readonly callerIndent: Space;
@@ -38,7 +41,22 @@ export type CallListProps = {
   readonly onReveal: (call: Call, destination: Destination) => Promise<void>;
   /** Expands the call, or collapses it. */
   readonly onToggle: (call: Call) => Promise<void>;
-  readonly parts: Pick<Elements["terminal"], "Box" | "Text">;
+  readonly parts: Pick<ElementTable, "Box" | "Text">;
+};
+
+/** What the pane is given, whichever way it is laid out. */
+export type TimelineProps = Pick<
+  CallListProps,
+  "calls" | "expanded" | "onReveal" | "onToggle"
+> & {
+  readonly columns: number;
+  readonly filter: Filter;
+  /** The layout that the person chose. A low terminal pane shows rows all the same. */
+  readonly layout: Layout;
+  readonly now: number;
+  readonly onFilter: (filter: Filter) => Promise<void>;
+  readonly parts: DetailParts & Pick<ElementTable, "Button" | "Select">;
+  readonly rows: number;
 };
 
 /**
@@ -51,7 +69,8 @@ export type CallListProps = {
 export const CallList = ({
   callerIndent,
   calls,
-  drawCall,
+  drawCollapsed,
+  drawExpanded,
   expanded,
   gap,
   onReveal,
@@ -63,22 +82,19 @@ export const CallList = ({
   return (
     <Box flexDirection="column" rowGap={gap}>
       {calls.map((call, index) => {
-        const details =
-          call.id === expanded?.id
-            ? {
-                blocks: expanded.blocks,
-                destination: expanded.destination,
-                onReveal: async () => {
-                  await onReveal(call, expanded.destination);
-                },
-              }
-            : null;
-
-        const isExpanded = details !== null;
+        const isExpanded = call.id === expanded?.id;
 
         const hasCaller =
           changesCaller(call, calls[index - 1]) ||
           (isExpanded && call.agent !== null);
+
+        const listed = {
+          call,
+          hasAutoFocus: call === calls.at(-1),
+          onToggle: async () => {
+            await onToggle(call);
+          },
+        };
 
         return (
           <Box flexDirection="column" key={entryKey(call.id, isExpanded)}>
@@ -91,14 +107,16 @@ export const CallList = ({
                 />
               </Box>
             ) : null}
-            {drawCall({
-              call,
-              details,
-              hasAutoFocus: call === calls.at(-1),
-              onToggle: async () => {
-                await onToggle(call);
-              },
-            })}
+            {isExpanded
+              ? drawExpanded({
+                  ...listed,
+                  blocks: expanded.blocks,
+                  destination: expanded.destination,
+                  onReveal: async () => {
+                    await onReveal(call, expanded.destination);
+                  },
+                })
+              : drawCollapsed(listed)}
           </Box>
         );
       })}

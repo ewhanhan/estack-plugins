@@ -1,4 +1,4 @@
-import type { Elements } from "claude-code";
+import type { ElementTable } from "claude-code";
 
 import type { Call, Filter, Phase } from "../plugin/types/index.d.ts";
 import { FILTERS, isFilter, measure } from "./calls.ts";
@@ -18,7 +18,7 @@ type HeaderProps = {
   readonly filter: Filter;
   readonly now: number;
   readonly onFilter: (filter: Filter) => Promise<void>;
-  readonly parts: Pick<Elements["terminal"], "Box" | "Select" | "Text">;
+  readonly parts: Pick<ElementTable, "Box" | "Select" | "Text">;
 };
 
 /** The filter, how long all calls ran, and how many need attention. */

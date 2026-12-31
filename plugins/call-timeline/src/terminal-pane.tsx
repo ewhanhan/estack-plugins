@@ -1,11 +1,12 @@
-import type { Elements, RenderElement } from "claude-code";
+import type { RenderElement } from "claude-code";
 
-import type { Filter } from "../plugin/types/index.d.ts";
 import { FILTERS } from "./calls.ts";
-import { measureExpanded, measureGrid } from "./grid.ts";
 import { fitLayout } from "./layout.ts";
 import type { Layout } from "./layout.ts";
-import type { DetailParts } from "./pane-blocks.tsx";
+import { CALLER_ROWS } from "./pane-caller.tsx";
+import { Header } from "./pane-header.tsx";
+import { CallList } from "./pane-list.tsx";
+import type { TimelineProps } from "./pane-list.tsx";
 import {
   CALLER_INDENT_COLUMNS,
   CallCard,
@@ -14,12 +15,9 @@ import {
   EDGE_COLUMNS,
   ExpandedCall,
   INDENT_COLUMNS,
-} from "./pane-call.tsx";
-import type { CallProps } from "./pane-call.tsx";
-import { CALLER_ROWS } from "./pane-caller.tsx";
-import { Header } from "./pane-header.tsx";
-import { CallList } from "./pane-list.tsx";
-import type { CallListProps } from "./pane-list.tsx";
+} from "./terminal-call.tsx";
+import type { CallProps } from "./terminal-call.tsx";
+import { measureExpanded, measureGrid } from "./terminal-grid.ts";
 
 const FRAME_WIDTH = 1;
 const HEADER_ROWS = 2;
@@ -29,20 +27,6 @@ const SCROLLBAR_COLUMNS = 1;
 const COLLAPSED_CALLS: Readonly<
   Record<Layout, (props: CallProps) => RenderElement>
 > = { cards: CallCard, rows: CallRow };
-
-export type TimelineProps = Pick<
-  CallListProps,
-  "calls" | "expanded" | "onReveal" | "onToggle"
-> & {
-  readonly columns: number;
-  readonly filter: Filter;
-  /** The layout that the person chose. A low terminal pane shows rows all the same. */
-  readonly layout: Layout;
-  readonly now: number;
-  readonly onFilter: (filter: Filter) => Promise<void>;
-  readonly parts: DetailParts & Pick<Elements["terminal"], "Button" | "Select">;
-  readonly rows: number;
-};
 
 /**
  * All that the pane shows in a terminal: the filter and the totals, which stay in place,
@@ -102,24 +86,17 @@ export const Timeline = ({
           <CallList
             callerIndent={CALLER_INDENT_COLUMNS}
             calls={shown}
-            drawCall={({ details, ...listed }) =>
-              details === null ? (
-                <CollapsedCall
-                  {...listed}
-                  grid={grid}
-                  now={now}
-                  parts={parts}
-                />
-              ) : (
-                <ExpandedCall
-                  {...listed}
-                  {...details}
-                  grid={measureExpanded(listed.call, grid, now)}
-                  now={now}
-                  parts={parts}
-                />
-              )
-            }
+            drawCollapsed={(listed) => (
+              <CollapsedCall {...listed} grid={grid} now={now} parts={parts} />
+            )}
+            drawExpanded={(listed) => (
+              <ExpandedCall
+                {...listed}
+                grid={measureExpanded(listed.call, grid, now)}
+                now={now}
+                parts={parts}
+              />
+            )}
             expanded={expanded}
             gap={0}
             onReveal={onReveal}

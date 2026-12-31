@@ -1,6 +1,6 @@
 import type { Call } from "../plugin/types/index.d.ts";
 import { measure } from "./calls.ts";
-import { findWidest, readDuration, readFact } from "./grid.ts";
+import { findWidest, readDuration, readFact } from "./pane-facts.ts";
 import { measureBar } from "./timing.ts";
 import { shortenName } from "./tools.ts";
 

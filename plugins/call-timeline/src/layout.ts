@@ -1,7 +1,7 @@
 /**
  * The ways to list the calls, by the names that `/config` and `/timeline` take. To add
- * one, add it here and in `plugin.json`, in `pane.tsx` the component that shows a call
- * in it in a terminal, and in `app-call.tsx` how it looks in the apps.
+ * one, add it here and in `plugin.json`, in `terminal-pane.tsx` the component that shows
+ * a call in it in a terminal, and in `app-call.tsx` how it looks in the apps.
  */
 export const LAYOUTS = ["cards", "rows"] as const;
 

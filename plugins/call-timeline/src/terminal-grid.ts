@@ -1,12 +1,12 @@
-import type { Call, Phase } from "../plugin/types/index.d.ts";
+import type { Call } from "../plugin/types/index.d.ts";
 import { measure } from "./calls.ts";
-import { formatDuration, measureBar } from "./timing.ts";
+import { findWidest, readDuration, readFact } from "./pane-facts.ts";
+import { measureBar } from "./timing.ts";
 import { shortenName } from "./tools.ts";
 
 const MAX_NAME_COLUMNS = 16;
 const MAX_NAME_SHARE = 1 / 3;
 const MIN_SUBJECT_COLUMNS = 14;
-const SHORTEST_SHOWN_MS = 100;
 
 const ICON_COLUMNS = 1;
 
@@ -15,24 +15,6 @@ export const WORD_GAP = 1;
 
 /** The space before each of the columns at the end of the line. */
 export const COLUMN_GAP = 2;
-
-/** One fact about a call. Empty when there is none. */
-export const readFact = (phase: Phase) => {
-  if (phase.kind === "running") {
-    return "";
-  }
-
-  return phase.kind === "waiting" || phase.kind === "denied"
-    ? phase.kind
-    : phase.note;
-};
-
-/** Writes how long a call ran. Empty when that was too short to matter. */
-export const readDuration = (call: Call, now: number) => {
-  const ms = measure(call, now);
-
-  return ms < SHORTEST_SHOWN_MS ? "" : formatDuration(ms);
-};
 
 /**
  * Keeps the columns that fit, and makes the others 0 wide. The most important one
@@ -47,12 +29,6 @@ export const keepFitting = (widths: readonly number[], room: number) => {
     return used > room ? 0 : width;
   });
 };
-
-/** The most that is read from any of the calls, or 0 when there are none. */
-export const findWidest = (
-  calls: readonly Call[],
-  read: (call: Call) => number
-) => Math.max(0, ...calls.map((call) => read(call)));
 
 type Room = {
   readonly longestMs: number;

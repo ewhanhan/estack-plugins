@@ -2,9 +2,10 @@ import type { Elements, RenderChildren } from "claude-code";
 
 import type { Call, Subject } from "../plugin/types/index.d.ts";
 import { measure } from "./calls.ts";
-import { COLUMN_GAP, readDuration, readFact, WORD_GAP } from "./grid.ts";
-import type { Grid } from "./grid.ts";
 import { MARKS, readIcon } from "./marks.ts";
+import { readDuration, readFact, readProblem } from "./pane-facts.ts";
+import { COLUMN_GAP, WORD_GAP } from "./terminal-grid.ts";
+import type { Grid } from "./terminal-grid.ts";
 import { measureBar } from "./timing.ts";
 import { shortenName } from "./tools.ts";
 
@@ -65,7 +66,7 @@ export const Summary = ({ call, grid, now, parts, wrap }: SummaryProps) => {
   const { Box, Text } = parts;
   const { phase, subject, tool } = call;
   const { color, isQuiet } = MARKS[phase.kind];
-  const problem = "problem" in phase ? phase.problem : "";
+  const problem = readProblem(phase);
 
   return (
     <Box flexDirection="column" width={grid.textColumns}>
