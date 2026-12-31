@@ -92,7 +92,7 @@ pnpm run drive --name narrow --size 120x40 turn type:/timeline "see:All ▾" "cl
 | `test:e2e` | A folder for each test in `test/out/e2e/results`, and `test/out/e2e/pictures` |
 | `drive` | `test/out/drive/<name>` |
 
-`CONTRIBUTING.md` says what each file has. When a part of the mod fails, only the log of Claude Code says so: search for `hook skipped`. `drawings.json` and the files in `home` are large, so don't read them whole. Look at their shape first, for example with `jq 'keys'`, and then at one entry.
+`CONTRIBUTING.md` says what each file has. When a part of the mod fails, only the log of Claude Code says so: search for `hook skipped`. `test:e2e` does that by itself, `drive` doesn't. `drawings.json` and the files in `home` are large, so don't read them whole. Look at their shape first, for example with `jq 'keys'`, and then at one entry.
 
 Copy what you want to keep before the next run removes it. All of `test/out` stays out of Git, and so has to stay everything that has paths of this computer or comes from a session of the user.
 

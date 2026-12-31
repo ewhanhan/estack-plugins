@@ -195,7 +195,7 @@ Each test leaves what it did in a folder of its own in `test/out/e2e/results`, a
 
 | File | What it has |
 | --- | --- |
-| `claude-debug.log`, `claude-1-debug.log` | The log of Claude Code. When a part of the mod fails, only this says so: search for `hook skipped` |
+| `claude-debug.log`, `claude-1-debug.log` | The log of Claude Code. When a part of the mod fails, only this says so, with `hook skipped`. The test then fails too |
 | `claude-1-messages.log` | What the app and Claude Code said to each other. Long messages are cut off. If Claude Code ended by itself, its last words are here |
 | `claude-1-last-drawing.json` | What the mod drew last for the app, in full |
 | `claude-screen.txt`, `claude-screen.png` | What the terminal showed last |

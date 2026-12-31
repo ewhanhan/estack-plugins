@@ -1,7 +1,7 @@
-import { readdir } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 
-import { test as base } from "@playwright/test";
+import { test as base, expect } from "@playwright/test";
 import type { TestInfo } from "@playwright/test";
 
 import type { View } from "../../plugin/test/views.ts";
@@ -25,6 +25,20 @@ const attachFiles = async (info: TestInfo) => {
   );
 };
 
+const findFailures = async (folder: string) => {
+  const files = await readdir(folder);
+
+  const logs = await Promise.all(
+    files
+      .filter((name) => name.endsWith("-debug.log"))
+      .map(async (name) => await readFile(path.join(folder, name), "utf-8"))
+  );
+
+  return logs
+    .flatMap((log) => log.split("\n"))
+    .filter((line) => line.includes("hook skipped"));
+};
+
 type Options = {
   /** The size of the terminal, in cells. */
   readonly window: View["window"];
@@ -42,12 +56,19 @@ type Fixtures = {
  * A test with a session of its own. Whatever happens, the session ends with it, and what
  * helps to find out why it failed stays in `test/out/e2e/results`. When it failed, the
  * report has those files too.
+ *
+ * When a part of the mod fails, Claude Code goes on without it, and only its log says so.
+ * So a test also fails when the log says that.
  */
 export const test = base.extend<Fixtures & Options>({
   session: async ({ browserName: _ }, use, info) => {
     const session = await createSession();
     await use(session);
     await session.close(info.outputPath());
+
+    expect
+      .soft(await findFailures(info.outputPath()), "no part of the mod failed")
+      .toStrictEqual([]);
 
     if (info.status !== info.expectedStatus) {
       await attachFiles(info);
