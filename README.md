@@ -18,7 +18,7 @@ claude plugin install code-card --marketplace ewhanhan/estack-plugins
 claude plugin install call-timeline --marketplace ewhanhan/estack-plugins
 ```
 
-The page of each mod says how to use it, what it costs, and what it does with your data.
+The page of each mod says how to use it, and what it does with your data.
 
 ## Contribute
 
