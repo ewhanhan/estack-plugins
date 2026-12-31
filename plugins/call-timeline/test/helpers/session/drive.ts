@@ -4,6 +4,7 @@ import { setTimeout as wait } from "node:timers/promises";
 import { parseArgs } from "node:util";
 
 import { openTerminal } from "../../pages/terminal.page.ts";
+import { findFailures } from "./failures.ts";
 import { createSession, readWhenStill, waitUntil } from "./session.ts";
 
 const RECORDER = path.join(import.meta.dirname, "recorder");
@@ -158,5 +159,12 @@ try {
   console.log(await terminal.readAll());
   await terminal.close();
   await session.close(out);
+  const failures = await findFailures(out);
+
+  if (failures.length > 0) {
+    process.exitCode = 1;
+    console.error(["A part of the mod failed:", ...failures].join("\n"));
+  }
+
   console.log(`What each step left is in ${path.relative("", out)}.`);
 }

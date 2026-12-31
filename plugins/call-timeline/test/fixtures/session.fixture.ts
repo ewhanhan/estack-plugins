@@ -1,4 +1,4 @@
-import { readdir, readFile } from "node:fs/promises";
+import { readdir } from "node:fs/promises";
 import path from "node:path";
 
 import { test as base, expect } from "@playwright/test";
@@ -7,6 +7,7 @@ import type { TestInfo } from "@playwright/test";
 import type { View } from "../../plugin/test/views.ts";
 import { openApp } from "../helpers/session/app.ts";
 import type { App, Surface } from "../helpers/session/app.ts";
+import { findFailures } from "../helpers/session/failures.ts";
 import { createSession } from "../helpers/session/session.ts";
 import type { Session } from "../helpers/session/session.ts";
 import { openTerminal } from "../pages/terminal.page.ts";
@@ -23,20 +24,6 @@ const attachFiles = async (info: TestInfo) => {
         await info.attach(name, { path: path.join(info.outputDir, name) });
       })
   );
-};
-
-const findFailures = async (folder: string) => {
-  const files = await readdir(folder);
-
-  const logs = await Promise.all(
-    files
-      .filter((name) => name.endsWith("-debug.log"))
-      .map(async (name) => await readFile(path.join(folder, name), "utf-8"))
-  );
-
-  return logs
-    .flatMap((log) => log.split("\n"))
-    .filter((line) => line.includes("hook skipped"));
 };
 
 type Options = {

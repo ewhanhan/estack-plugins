@@ -70,7 +70,7 @@ Run it when a change touches what the mod reads from a call, what a click does, 
 When a test fails:
 
 1. Read the message. It names the call by its ID, such as `toolu_turn2_4`, or shows which lines of `test/e2e/__snapshots__` differ.
-2. Open the test's folder in `test/out/e2e/results`. `CONTRIBUTING.md` lists what is in it. Search for the ID of the call in the messages and in the transcript, and for `hook skipped` in the log.
+2. Open the test's folder in `test/out/e2e/results`. `CONTRIBUTING.md` lists what is in it. Search for the ID of the call in the messages and in the transcript, and for `call-timeline` with `hook skipped`, `callback threw` or `did not load` in the log.
 3. Find out whether the mod, Claude Code or the test is wrong, and say which. After an update of Claude Code, it's often the messages between it and an app, in `test/helpers/session/app.ts`.
 4. If you need to know what Claude Code tells a mod about a call, [drive a session](#drive-a-session-yourself) to that call, and end with `type:/calls see:Wrote`. Then read `calls.json`.
 5. If only the text is new, and it's right, read all of the difference. Then run `pnpm run test:e2e --project=sessions -u`, and once more without `-u`.
@@ -103,7 +103,7 @@ pnpm run drive --name narrow --size 120x40 turn type:/timeline "see:All ▾" "cl
 | `test:e2e` | A folder for each test in `test/out/e2e/results`, and `test/out/e2e/pictures` |
 | `drive` | `test/out/drive/<name>` |
 
-`CONTRIBUTING.md` says what each file has. When a part of the mod fails, only the log of Claude Code says so: search for `hook skipped`. `test:e2e` does that by itself, `drive` doesn't. `drawings.json` and the files in `home` are large, so don't read them whole. Look at their shape first, for example with `jq 'keys'`, and then at one entry.
+`CONTRIBUTING.md` says what each file has. When a part of the mod fails, only the log of Claude Code says so: `call-timeline` with `hook skipped`, `callback threw` or `did not load`. `test:e2e` and `drive` search for that and then end with an error. The log names the event or the timer and the error, but no line, so look for those in `src/`. `drawings.json` and the files in `home` are large, so don't read them whole. Look at their shape first, for example with `jq 'keys'`, and then at one entry.
 
 Copy what you want to keep before the next run removes it. All of `test/out` stays out of Git, and so has to stay everything that has paths of this computer or comes from a session of the user.
 
