@@ -50,6 +50,18 @@ describe(addOwnCalls, () => {
     });
   });
 
+  it("gives the call to Claude too when a mod quoted the prompt first", () => {
+    const { add, ask } = start();
+    const prompt = say(add(LIST));
+    const call = { calls: [{ ...LIST, id: "toolu_own_1" }] };
+
+    expect(ask([say(`Name this: ${prompt.text}`)])).toStrictEqual(call);
+    expect(ask([prompt])).toStrictEqual(call);
+    expect(ask([prompt, ...finish("toolu_own_1")])).toStrictEqual({
+      words: "Answer 1",
+    });
+  });
+
   it("hides the call from the scenario, and leaves the rest to it", () => {
     const { add, answers, ask, seen } = start();
     const prompt = say(add(LIST));

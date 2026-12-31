@@ -10,8 +10,10 @@ const OWN = "toolu_own_";
  * The scenario goes on as if there were no such call. It gets to see the prompt, but neither
  * the call nor its result. `answers` has only what the scenario itself has answered.
  *
- * A prompt that waits until a call is over arrives inside a longer text. A mod may quote it
- * in a request of its own later. So the first request that has it gets the call.
+ * A prompt that waits until a call is over arrives inside a longer text. A mod can quote it
+ * in a request of its own, even before Claude gets it, and nothing tells the two apart. So
+ * every request that has the prompt gets the call, until the conversation has it too. A mod
+ * that asks before that gets an answer without words.
  */
 export const addOwnCalls = <Reply extends Answer>(
   scenario: Scenario<Reply>
@@ -24,9 +26,9 @@ export const addOwnCalls = <Reply extends Answer>(
     ...scenario,
     answer: ({ blocks, project }) => {
       for (const [prompt, call] of waiting) {
-        if (blocks.some(({ text }) => text.includes(prompt))) {
+        if (blocks.some(({ id }) => id === call.id)) {
           waiting.delete(prompt);
-
+        } else if (blocks.some(({ text }) => text.includes(prompt))) {
           return { calls: [call] };
         }
       }
