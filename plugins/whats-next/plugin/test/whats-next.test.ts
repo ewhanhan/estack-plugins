@@ -704,13 +704,22 @@ describe("while the model is asked", () => {
           .join("");
       };
 
-      await ui.advance(0.75 * SECOND);
+      const lookAfter = async (milliseconds: number) => {
+        await ui.advance(milliseconds);
+        const line = await ui.find({ in: "spinner", text: LOADING });
 
-      expect(await readLight()).toBe("ng…");
+        return { light: await readLight(), mark: line?.text.charAt(0) };
+      };
 
-      await ui.advance(0.24 * SECOND);
-
-      expect(await readLight()).toBe("ing");
+      expect(await lookAfter(SECOND - 10)).toEqual({ light: "ing", mark: "✻" });
+      expect(await lookAfter(10)).toEqual({ light: "tin", mark: "✽" });
+      expect(await lookAfter(SECOND - 10)).toEqual({ light: "gge", mark: "✢" });
+      expect(await lookAfter(10)).toEqual({ light: "ugg", mark: "·" });
+      expect(await lookAfter(6.2 * SECOND - 10)).toEqual({
+        light: "gge",
+        mark: "·",
+      });
+      expect(await lookAfter(10)).toEqual({ light: "ugg", mark: "·" });
 
       await ui.setMotionReduced(true);
       const still = await ui.find({ in: "spinner", text: LOADING });
