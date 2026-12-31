@@ -132,6 +132,14 @@ pnpm exec playwright show-report test/out/report
 
 The approved pictures stay on your computer, in `test/visual/__snapshots__`. They depend on your fonts and on the versions of your apps, so an update of an app can change them too. That's why you compare with a baseline, and not with them. Each baseline has a folder in `test/out/baselines`, and the approved pictures stay as they are. `BASELINE` can also be the whole path of a folder with pictures, for example of another copy of the repository.
 
+To find out whether a picture comes out the same each time, draw it several times:
+
+```bash
+pnpm run test:visual -g "a change" --repeat-each=10
+```
+
+One that varies is in the overview once for each way in which it came out, with how often. The end of the run lists it under `Not the same each time`.
+
 To check another session, add it to `CASES` in `plugin/test/cases.ts`. Use values that people really have, such as a path of pnpm or a server that has run for days. To draw another width, add a window to `VIEWS` in `plugin/test/views.ts`.
 
 ### Where the pictures come from

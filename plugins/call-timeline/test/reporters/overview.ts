@@ -155,6 +155,7 @@ const readResult = async (test: TestCase) => {
 type Drawn = {
   readonly app: string;
   readonly result: Result;
+  readonly share: string;
   readonly subject: string;
   readonly width: string;
 };
@@ -169,7 +170,7 @@ const captionPictures = ({ change, images, state }: Result) => {
   return images.map((_, index) => ` (changed: ${compared[index]})`);
 };
 
-const writeColumn = ({ app, result, width }: Drawn) => {
+const writeColumn = ({ app, result, share, width }: Drawn) => {
   const { errors, images, state } = result;
   const scale = app === "terminal" ? TERMINAL_SCALE : APP_SCALE;
 
@@ -177,7 +178,7 @@ const writeColumn = ({ app, result, width }: Drawn) => {
     const source = images[index];
 
     return `<figure>
-    <figcaption>${width}${caption}</figcaption>
+    <figcaption>${[width, share].filter(Boolean).join(", ")}${caption}</figcaption>
     ${source === undefined ? "" : `<img src="${source}" style="zoom: ${scale}">`}
   </figure>`;
   });
@@ -222,11 +223,26 @@ const readTest = async (test: TestCase) => {
     app,
     subject,
     width,
+    share: "",
     result: await readResult(test),
   } satisfies Drawn;
 };
 
 const nameDrawn = (drawn: Drawn) => `${readRow(drawn)} ${drawn.width}`;
+
+const countOutcomes = (repeats: readonly Drawn[]) => {
+  const outcomes = Map.groupBy(repeats, ({ result }) => JSON.stringify(result));
+
+  return [...outcomes.values()].flatMap((alike) =>
+    alike.slice(0, 1).map((drawn) => ({
+      ...drawn,
+      share:
+        alike.length === repeats.length
+          ? ""
+          : `${alike.length} of ${repeats.length} times`,
+    }))
+  );
+};
 
 const listFacts = (
   title: string,
@@ -284,6 +300,9 @@ const takeSheets = async (section: Locator, name: string) => {
  * 3.7 million of them, in a smaller size, in which small text is hard to read. Each begins
  * with the end of the one before it, so that a line that is cut in one is whole in the
  * other.
+ *
+ * With `--repeat-each`, a picture that comes out the same each time is there once. One that
+ * doesn't is there once for each way in which it came out, with how often.
  */
 export default class Overview implements Reporter {
   #tests: readonly TestCase[] = [];
@@ -299,7 +318,12 @@ export default class Overview implements Reporter {
       return;
     }
 
-    const drawn = await Promise.all(this.#tests.map(readTest));
+    const repeats = await Promise.all(this.#tests.map(readTest));
+
+    const drawn = [...Map.groupBy(repeats, nameDrawn).values()].flatMap(
+      countOutcomes
+    );
+
     await rm(SHEETS, { force: true, recursive: true });
     await mkdir(SHEETS, { recursive: true });
     await writeFile(PAGE, writePage(drawn));
@@ -335,6 +359,7 @@ export default class Overview implements Reporter {
         `\n${counts.join(", ")}. See ${PAGE}`,
         ...sheets,
         listFacts("What changed:", drawn, ({ result }) => result.change),
+        listFacts("Not the same each time:", drawn, ({ share }) => share),
       ].join("")
     );
   }
