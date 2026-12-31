@@ -107,16 +107,16 @@ A tool that the mod doesn't know shows its input and its answer. To show more fo
 pnpm exec playwright install chromium
 ```
 
-1. Before you change anything, approve the pictures of how the pane looks now:
+1. Before you change anything, store how the pane looks now. `before` is a name that you choose:
 
    ```bash
-   pnpm run test:visual -u all
+   BASELINE=before pnpm run test:visual -u all
    ```
 
-2. Make your change, and draw the pictures again:
+2. Make your change, and compare the pane with that:
 
    ```bash
-   pnpm run test:visual
+   BASELINE=before pnpm run test:visual
    ```
 
 3. Open `test/out/visual/overview.html`. Pictures with a pink outline are new, changed or broken. A changed one shows how it was, how it is, and the difference. If only a few pixels at the edge of a letter differ, such as those of a "-" that became a "–", there is no picture of the difference. A broken one says why, for example that a text sticks out of its card. To see one case alone, choose it at the bottom of the page.
@@ -130,7 +130,7 @@ To see one changed picture closely, open the report of Playwright, which is abou
 pnpm exec playwright show-report test/out/report
 ```
 
-The approved pictures stay on your computer, in `test/visual/__snapshots__`. They depend on your fonts and on the versions of your apps, so an update of an app can change them too. That's why you approve them before your change.
+The approved pictures stay on your computer, in `test/visual/__snapshots__`. They depend on your fonts and on the versions of your apps, so an update of an app can change them too. That's why you compare with a baseline, and not with them. Each baseline has a folder in `test/out/baselines`, and the approved pictures stay as they are. `BASELINE` can also be the whole path of a folder with pictures, for example of another copy of the repository.
 
 To check another session, add it to `CASES` in `plugin/test/cases.ts`. Use values that people really have, such as a path of pnpm or a server that has run for days. To draw another width, add a window to `VIEWS` in `plugin/test/views.ts`.
 

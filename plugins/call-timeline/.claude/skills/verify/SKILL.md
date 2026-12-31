@@ -37,16 +37,13 @@ A run of the pictures ends with an error as long as one waits for approval. So r
 
 ## Verify how the pane looks
 
-1. **Before you edit**, run `pnpm run test:visual`.
-   - All the same: go on.
-   - `test/visual/__snapshots__` is empty: run `pnpm run test:visual -u all`.
-   - Some changed, though the code didn't: an app was updated. Look at them as in step 4, tell the user, and then run `pnpm run test:visual -u all`.
+1. **Before you edit**, run `BASELINE=before pnpm run test:visual -u all`. It stores how the pane looks now in `test/out/baselines/before`. The approved pictures stay as they are.
 2. Make the change.
-3. Run `pnpm run test`, and then `pnpm run test:visual`. Both build the mod, so don't run them at the same time.
+3. Run `pnpm run test`, and then `BASELINE=before pnpm run test:visual`. Both build the mod, so don't run them at the same time. What differs comes from your change, and not from an update of an app.
 4. **Look at the pictures yourself.** Read every sheet that the run lists at its end. Each is a picture in `test/out/visual/sheets` with all the widths of one case in one app. A high one is in several parts, such as `a-long-change-cards-dark-desktop-1-of-3.png`, and you have to read all of them. Look for text that is cut off, parts that overlap, columns that don't line up, and things that are missing. Look at the narrowest width first. Before you call something broken, read "What the pictures don't show" in `CONTRIBUTING.md`.
 5. If a picture looks wrong, fix the code, and go back to step 3.
-6. If all of them look as the user wants, run `pnpm run test:visual -u all`. Never approve a picture that you didn't look at.
-7. Tell the user what changed in each app, and show them the sheets that matter.
+6. Tell the user what changed in each app, and show them the sheets that matter.
+7. If all of them look as the user wants, run `pnpm run test:visual` without `BASELINE`. It can list more pictures, because an app was updated since they were approved. Look at those too, and tell the user. Then run `pnpm run test:visual -u all`. Never approve a picture that you didn't look at.
 
 If nothing changed though you expected it, the cases don't show your change. Add one to `CASES` in `plugin/test/cases.ts`.
 
@@ -111,7 +108,7 @@ Each run ends what it started, and removes its folder in `/private/tmp/call-time
 - **"The app reported an error: …"**: the app wrote an error to its console, and went on. Find out what it says before you trust the picture.
 - **"gives the pane … But plugin/test/views.ts says …"**: the app now gives the pane another room. If another message comes before it, repair that first. If not, correct the numbers in `plugin/test/views.ts`.
 - **"The test kit couldn't draw every case"**: the mod or a case failed. The error is below the message.
-- **"Nothing draws these approved pictures any more"**: a case or a width is gone or has another name. If that is on purpose, tell the user which pictures those are, and delete them from `test/visual/__snapshots__`.
+- **"Nothing draws these approved pictures any more"**: a case or a width is gone or has another name. If that is on purpose, tell the user which pictures those are, and delete them from the folder that the message names.
 - **`test/visual/real.test.ts` fails**: ask the user for a new screenshot of the real app before you change a number there.
 
 ## What this can't tell

@@ -1,4 +1,13 @@
+import path from "node:path";
+
 import { defineConfig } from "@playwright/test";
+
+const { BASELINE } = process.env;
+
+const PICTURES =
+  BASELINE === undefined
+    ? "{testDir}/__snapshots__"
+    : path.resolve(import.meta.dirname, "test/out/baselines", BASELINE);
 
 const SESSIONS = {
   outputDir: "test/out/e2e/results",
@@ -13,7 +22,11 @@ export default defineConfig({
     {
       expect: {
         timeout: 20_000,
-        toHaveScreenshot: { scale: "device", threshold: 0 },
+        toHaveScreenshot: {
+          pathTemplate: `${PICTURES}/{arg}{ext}`,
+          scale: "device",
+          threshold: 0,
+        },
       },
       name: "visual",
       outputDir: "test/out/visual/results",
