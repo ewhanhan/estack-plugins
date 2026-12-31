@@ -67,19 +67,41 @@ test("a drive does each step, and leaves what the screen showed after it", async
   );
 });
 
-test("a drive stops at a step that fails, says why, and leaves its files", async ({
+test("a drive lets Claude make calls that aren't in the scenario", async ({
   drive,
 }) => {
-  const { code, complaint, results } = await drive("size:wide", "turn");
+  const { code, printed } = await drive(
+    'call:Bash {"command":"sleep 1; echo one"}',
+    'call:Bash {"command":"echo two"}',
+    "turn",
+    "type:/timeline",
+    "see:✓ Bash sleep 1; echo one",
+    "see:✓ Bash echo two"
+  );
 
-  expect(code).toBe(1);
-  expect(complaint).toContain('It stopped here: Error: "wide" isn\'t a size');
-
-  const files = await readdir(results);
-
-  expect(files).toEqual(expect.arrayContaining(["claude-screen.txt", "home"]));
-  expect(files).not.toContain("claude-2.txt");
+  expect(code, printed).toBe(0);
 });
+
+for (const { step, why } of [
+  { step: "size:wide", why: '"wide" isn\'t a size' },
+  { step: "call:Bash ls", why: '"Bash ls" isn\'t a call' },
+]) {
+  test(`a drive stops at "${step}", says why, and leaves its files`, async ({
+    drive,
+  }) => {
+    const { code, complaint, results } = await drive(step, "turn");
+
+    expect(code).toBe(1);
+    expect(complaint).toContain(`It stopped here: Error: ${why}`);
+
+    const files = await readdir(results);
+
+    expect(files).toEqual(
+      expect.arrayContaining(["claude-screen.txt", "home"])
+    );
+    expect(files).not.toContain("claude-2.txt");
+  });
+}
 
 for (const { steps, title } of [
   { steps: [], title: "no step" },

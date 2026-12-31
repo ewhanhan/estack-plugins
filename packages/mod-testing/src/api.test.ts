@@ -2,7 +2,7 @@ import { describe, expect, it, onTestFinished } from "vite-plus/test";
 import { z } from "zod";
 
 import { startApi } from "./api.ts";
-import type { Answer } from "./api.ts";
+import type { Answer, Request } from "./api.ts";
 
 const ASKED = JSON.stringify({
   max_tokens: 100,
@@ -40,7 +40,7 @@ const NEW = {
   settings: { max_tokens: 100, model: "claude", stream: true, tools: ["Bash"] },
 };
 
-const start = async (answer: () => Answer) => {
+const start = async (answer: (request: Request) => Answer) => {
   const api = await startApi({ answer, project: "/shop" });
   onTestFinished(api.close);
 
@@ -58,6 +58,29 @@ const start = async (answer: () => Answer) => {
 };
 
 describe(startApi, () => {
+  it("says which call a result belongs to", async () => {
+    const seen: Request[] = [];
+
+    const { ask } = await start((request) => {
+      seen.push(request);
+
+      return { words: "Done." };
+    });
+
+    await ask("/v1/messages", ASKED);
+
+    expect(seen).toStrictEqual([
+      {
+        blocks: [
+          { text: "Look.", type: "text" },
+          { id: "1", text: "", type: "tool_use" },
+          { id: "1", text: "", type: "tool_result" },
+        ],
+        project: "/shop",
+      },
+    ]);
+  });
+
   it("logs what is new in a request, and what it got", async () => {
     const { ask, readLog } = await start(() => ({ words: "Done." }));
 

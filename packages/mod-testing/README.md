@@ -68,7 +68,7 @@ Use it for what `claude plugin test` can't show: the prompt box, the screen of a
    };
    ```
 
-5. Write the test in `test/e2e/look.test.ts`. The scenario says what Claude does. Its `answer` gets the whole conversation each time, and returns what Claude says or does next. A call and its result are in there too, but only with their type:
+5. Write the test in `test/e2e/look.test.ts`. The scenario says what Claude does. Its `answer` gets the whole conversation each time, and returns what Claude says or does next. A call and its result are in there too, but only with their type and the ID of the call:
 
    ```ts
    import { createModTest } from "@estack/mod-testing";
@@ -134,7 +134,7 @@ export const test = createModTest({ mod: MOD, scenario: CALLS }).extend<{
 
 ## Try the mod without a test
 
-`drive` does the steps that you name on the command line, one after the other, and leaves what the screen showed after each one. An agent can use it, because it needs no window. All mods have the same steps, such as `type`, `click` and `see`. Yours can add some, which get the same object as your tests:
+`drive` does the steps that you name on the command line, one after the other, and leaves what the screen showed after each one. An agent can use it, because it needs no window. All mods have the same steps, such as `type`, `click` and `see`. With `'call:Bash {"command":"ls"}'`, Claude makes a call that isn't in your scenario. The scenario doesn't get to see it. Your mod can add steps, which get the same object as your tests:
 
 ```ts
 await drive({
@@ -192,6 +192,7 @@ The number counts the apps that the test has started.
 | `src/terminal.ts`, `src/screen.ts` | Start Claude Code in a terminal, act as the person in front of it, and find a text on its screen |
 | `src/app.ts`, `src/parts.ts` | Start Claude Code as an app does, and find the parts of what a mod draws. The messages between the two aren't documented, so an update of Claude Code can change them |
 | `src/drive.ts`, `src/play.ts` | Start a session for an agent, and for a person |
+| `src/own-calls.ts` | Adds the calls of the step `call` to a scenario |
 | `src/run-session.ts`, `recorder/` | Run such a session, and add the command `/calls`, which is a mod too |
 | `src/failures.ts` | Finds the parts of a mod that failed in the logs of Claude Code. An update can change the words there. Then the tests that begin with "a session fails" fail, in `plugins/call-timeline/test/e2e/drivers.test.ts` |
 | `src/wait.ts` | Says how often and how long to look for a change |

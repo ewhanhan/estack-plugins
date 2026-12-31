@@ -3,9 +3,11 @@ import { setTimeout as wait } from "node:timers/promises";
 import { parseArgs } from "node:util";
 
 import { expect } from "@playwright/test";
+import { z } from "zod";
 
 import type { Answer } from "./api.ts";
 import type { Mod } from "./mod.ts";
+import { addOwnCalls } from "./own-calls.ts";
 import { runSession } from "./run-session.ts";
 import type { Scenario, Session } from "./session.ts";
 import { openTerminal } from "./terminal.ts";
@@ -13,8 +15,8 @@ import type { Terminal } from "./terminal.ts";
 import { PATIENCE, readWhenStill } from "./wait.ts";
 
 const SIZE = /^(?<width>\d+)x(?<height>\d+)$/u;
+const OWN_CALL = /^(?<tool>\S+) (?<input>.+)$/su;
 const HARD_SPACES = /\u00A0/gu;
-const NAME_COLUMNS = 17;
 const BETWEEN_KEYS = 50;
 const SETTLING = 500;
 const SECOND = 1000;
@@ -38,6 +40,21 @@ const readSize = (words: string) => {
   return { height: Number(height), width: Number(width) };
 };
 
+const inputSchema = z.record(z.string(), z.json());
+
+const readCall = (words: string) => {
+  const { input = "", tool = "" } = OWN_CALL.exec(words)?.groups ?? {};
+
+  try {
+    return { tool, input: inputSchema.parse(JSON.parse(input)) };
+  } catch (error) {
+    throw new Error(
+      `"${words}" isn't a call. Write it like Bash {"command":"ls"}.`,
+      { cause: error }
+    );
+  }
+};
+
 const findFolder = ({ root }: Mod, name: string) => {
   const results = path.join(root, "test/out");
   const folder = path.resolve(results, "drive", name);
@@ -57,17 +74,29 @@ const readScreen = async (terminal: Terminal) => {
   return screen.replaceAll(HARD_SPACES, " ");
 };
 
+type Shared = {
+  readonly own: Pick<ReturnType<typeof addOwnCalls>, "add">;
+  readonly terminal: Terminal;
+};
+
 const STEPS = {
+  call: {
+    about: `let Claude make a call of your own, and go on while it runs: 'call:Bash {"command":"ls"}'`,
+    run: async ({ own, terminal }, words) => {
+      await terminal.submit(own.add(readCall(words)));
+    },
+    words: "<tool and input>",
+  },
   click: {
     about: "click the first place in the mod that has this text",
-    run: async (terminal, words) => {
+    run: async ({ terminal }, words) => {
       await terminal.clickText(words);
     },
     words: "<text>",
   },
   gone: {
     about: "wait until the screen no longer has this text, or stop",
-    run: async (terminal, words) => {
+    run: async ({ terminal }, words) => {
       await expect
         .poll(async () => await readScreen(terminal), PATIENCE)
         .not.toContain(words);
@@ -77,7 +106,7 @@ const STEPS = {
   press: {
     about:
       'press a key, or several with spaces between them: "Up", "Control+x x"',
-    run: async (terminal, words) => {
+    run: async ({ terminal }, words) => {
       // oxlint-disable no-await-in-loop -- A person presses one key after the other.
       for (const key of words.split(" ")) {
         await terminal.press(key);
@@ -89,7 +118,7 @@ const STEPS = {
   },
   see: {
     about: "wait until the screen has this text, or stop",
-    run: async (terminal, words) => {
+    run: async ({ terminal }, words) => {
       await expect
         .poll(async () => await readScreen(terminal), PATIENCE)
         .toContain(words);
@@ -98,38 +127,43 @@ const STEPS = {
   },
   size: {
     about: "change the size of the terminal",
-    run: async (terminal, words) => {
+    run: async ({ terminal }, words) => {
       await terminal.resize(readSize(words));
     },
     words: "120x40",
   },
   type: {
     about: "write a text or a command, and press Enter",
-    run: async (terminal, words) => {
+    run: async ({ terminal }, words) => {
       await terminal.submit(words);
     },
     words: "<text>",
   },
   wait: {
     about: "wait that long",
-    run: async (_terminal, words) => {
+    run: async (_here, words) => {
       await wait(Number(words) * SECOND);
     },
     words: "<seconds>",
   },
   wheel: {
     about: "turn the wheel over the mod, as far as it goes",
-    run: async (terminal, words) => {
+    run: async ({ terminal }, words) => {
       await terminal.scroll(words === "up" ? "up" : "down");
     },
     words: "up|down",
   },
-} satisfies Readonly<Record<string, Step<Terminal>>>;
+} satisfies Readonly<Record<string, Step<Shared>>>;
 
-const describeStep = <Page>([name, { about, words }]: [string, Step<Page>]) => {
-  const form = words === undefined ? name : `${name}:${words}`;
+const describeSteps = <Page>(steps: Iterable<[string, Step<Page>]>) => {
+  const forms = Array.from(steps, ([name, { about, words }]) => ({
+    about,
+    form: words === undefined ? name : `${name}:${words}`,
+  }));
 
-  return `  ${form.padEnd(NAME_COLUMNS)}${about}`;
+  const width = Math.max(...forms.map(({ form }) => form.length));
+
+  return forms.map(({ about, form }) => `  ${form.padEnd(width)}  ${about}`);
 };
 
 const adaptSteps = <Page, Here>(
@@ -180,11 +214,11 @@ export const drive = async <Page, Reply extends Answer>({
     },
   });
 
-  type Here = { readonly page: Page; readonly terminal: Terminal };
+  type Here = Shared & { readonly page: Page };
 
   const all = new Map([
     ...adaptSteps(steps, ({ page }: Here) => page),
-    ...adaptSteps(STEPS, ({ terminal }: Here) => terminal),
+    ...adaptSteps(STEPS, (here: Here) => here),
   ]);
 
   const usage = [
@@ -192,7 +226,7 @@ export const drive = async <Page, Reply extends Answer>({
     "",
     "  pnpm run drive [--name last] [--size 160x44] <step> …",
     "",
-    ...[...all].map(describeStep),
+    ...describeSteps(all),
   ].join("\n");
 
   if (positionals.length === 0) {
@@ -212,6 +246,7 @@ export const drive = async <Page, Reply extends Answer>({
 
   const window = readSize(values.size);
   const out = findFolder(mod, values.name);
+  const own = addOwnCalls(scenario);
 
   const act = async (here: Here) => {
     const { terminal } = here;
@@ -227,7 +262,7 @@ export const drive = async <Page, Reply extends Answer>({
     // oxlint-enable no-await-in-loop
   };
 
-  await runSession({ mod, out, scenario }, async (session) => {
+  await runSession({ mod, out, scenario: own.scenario }, async (session) => {
     const terminal = await openTerminal({
       results: path.join(out, "claude"),
       session,
@@ -235,7 +270,9 @@ export const drive = async <Page, Reply extends Answer>({
     });
 
     try {
-      await act({ page: createPage(terminal, session), terminal });
+      const { answers } = own;
+      const page = createPage(terminal, { ...session, answers });
+      await act({ own, page, terminal });
     } catch (error) {
       process.exitCode = 1;
       console.error(`It stopped here: ${String(error)}`);

@@ -12,15 +12,25 @@ const JSON_DATA = { "content-type": "application/json" };
 const USAGE = { input_tokens: 10, output_tokens: 10 };
 const LONG_TEXT = 200;
 
+const blockSchema = z.looseObject({
+  id: z.string().optional(),
+  text: z.string().optional(),
+  tool_use_id: z.string().optional(),
+  type: z.string(),
+});
+
+type Block = Readonly<z.infer<typeof blockSchema>>;
+
+const writeText = (text: string) => {
+  const blocks: readonly Block[] = [{ text, type: "text" }];
+
+  return blocks;
+};
+
 const requestSchema = z.looseObject({
   messages: z.array(
     z.looseObject({
-      content: z.union([
-        z.string().transform((text) => [{ text, type: "text" }]),
-        z.array(
-          z.looseObject({ text: z.string().optional(), type: z.string() })
-        ),
-      ]),
+      content: z.union([z.string().transform(writeText), z.array(blockSchema)]),
       role: z.string(),
     })
   ),
@@ -35,9 +45,13 @@ type Asked = Readonly<z.infer<typeof requestSchema>>;
 export type Request = {
   /**
    * The whole conversation so far: what everybody said, the calls, and their results. A
-   * call and a result have only a type. Their text is empty.
+   * call and its result have the ID of the call. Their text is empty.
    */
-  readonly blocks: readonly { readonly text: string; readonly type: string }[];
+  readonly blocks: readonly {
+    readonly id?: string;
+    readonly text: string;
+    readonly type: string;
+  }[];
   /** The folder of the project. */
   readonly project: string;
 };
@@ -131,7 +145,11 @@ const readRequest = (body: Json) => {
 
 const readBlocks = ({ messages }: Asked) =>
   messages.flatMap(({ content }) =>
-    content.map(({ text = "", type }) => ({ text, type }))
+    content.map(({ id, text = "", tool_use_id: caller, type }) => {
+      const call = caller ?? id;
+
+      return { text, type, ...(call !== undefined && { id: call }) };
+    })
   );
 
 const describeAsked = ({ messages, tools, ...settings }: Asked) => {
