@@ -5,9 +5,9 @@ import path from "node:path";
 import { startApi } from "./api.ts";
 import type { Answer, Request } from "./api.ts";
 import type { Mode } from "./drawing.ts";
-import { findFailures } from "./failures.ts";
 import { createHome } from "./home.ts";
 import type { Home } from "./home.ts";
+import { findFailures } from "./mod-log.ts";
 import type { Mod } from "./mod.ts";
 import type { ToolAnswer } from "./tool-answer.ts";
 
@@ -60,8 +60,8 @@ export type Session<Reply extends Answer = Answer> = {
   readonly args: readonly string[];
   /**
    * Ends the session, and moves its files to a folder. It fails when the scenario had no
-   * answer for Claude Code, or when a part of the mod failed. Only the logs say the latter,
-   * so they have to be in the same folder. Close the terminal and the apps first.
+   * answer for Claude Code, or when a part of the mod failed. It looks for the latter in the
+   * logs, so they have to be in the same folder. Close the terminal and the apps first.
    */
   readonly close: (results: string) => Promise<void>;
   readonly home: Home;

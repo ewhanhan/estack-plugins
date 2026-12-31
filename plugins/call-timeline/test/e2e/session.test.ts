@@ -3,7 +3,7 @@ import { readdir } from "node:fs/promises";
 import { createServer } from "node:net";
 import path from "node:path";
 
-import { createSession } from "@estack/mod-testing";
+import { createSession, startClaude } from "@estack/mod-testing";
 import { expect } from "@playwright/test";
 
 import { test } from "../fixtures/session.fixture.ts";
@@ -12,19 +12,38 @@ import { NEXT_TURN } from "../helpers/session/calls.ts";
 import { CALLS } from "../helpers/session/scenario.ts";
 import { MOD } from "../mod.ts";
 
-test("a prompt arrives, though Claude Code still starts", async ({
-  session,
-  terminal,
-}) => {
-  await terminal.submit(NEXT_TURN);
+const testStart = test.extend<{
+  readonly starting: Awaited<ReturnType<typeof startClaude>>;
+}>({
+  starting: async ({ session, window }, use, info) => {
+    const { args, home, mod, mode } = session;
 
-  await expect
-    .poll(() => session.answers.map(({ turn }) => turn), {
-      message: "the turns that Claude has answered in",
-      timeout: 10_000,
-    })
-    .toContain(1);
+    const claude = await startClaude({
+      home,
+      mode,
+      window,
+      args: ["--debug-file", info.outputPath("claude-debug.log"), ...args],
+      plugin: path.join(mod.root, "plugin"),
+    });
+
+    await use(claude);
+    await claude.closeQuiet();
+  },
 });
+
+testStart(
+  "a prompt arrives, though Claude Code still starts",
+  async ({ session, starting }) => {
+    await starting.submit(NEXT_TURN);
+
+    await expect
+      .poll(() => session.answers.map(({ turn }) => turn), {
+        message: "the turns that Claude has answered in",
+        timeout: 10_000,
+      })
+      .toContain(1);
+  }
+);
 
 test("a turn isn't finished when Claude Code asks for something else", async ({
   calls,

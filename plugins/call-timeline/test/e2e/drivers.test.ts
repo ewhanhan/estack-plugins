@@ -4,9 +4,10 @@ import path from "node:path";
 import {
   createModTest,
   createSession,
+  openApp,
   openTerminal,
 } from "@estack/mod-testing";
-import type { Answer, Scenario } from "@estack/mod-testing";
+import type { Answer, AppView, Scenario } from "@estack/mod-testing";
 import { expect } from "@playwright/test";
 
 import { MOD } from "../mod.ts";
@@ -58,41 +59,54 @@ const PROMPTS = [
   "👍",
 ];
 
-const BROKEN = [
+const FAILED =
+  /^(?=.*the hook)(?=.*the timer)(?=.*the promise)(?=.*the drawing)/su;
+
+const WITH_FAILURES = `
+  const fail = async (part) => {
+    throw new Error(part);
+  };
+
+  export const register = (on) => {
+    on("session.start", async ($) => {
+      $.clock.after(1, () => fail("the timer"));
+      void fail("the promise");
+      await fail("the hook");
+    });
+
+    on("ui.render", { component: "AbovePrompt" }, ($, event) => {
+      const { Client } = $.ui.resolve(event);
+
+      return h(Client, { key: "part", module: "./part.js" });
+    });
+  };`;
+
+const NOT_LOADED = [
   {
-    errors:
-      /^(?=.*the hook)(?=.*the timer)(?=.*the promise)(?=.*the drawing)/su,
-    module: `
-      const fail = async (part) => {
-        throw new Error(part);
-      };
+    error: "the module",
+    files: {
+      "hooks/register.js": `
+        export const register = () => {};
 
-      export const register = (on) => {
-        on("session.start", async ($) => {
-          $.clock.after(1, () => fail("the timer"));
-          void fail("the promise");
-          await fail("the hook");
-        });
-
-        on("ui.render", { component: "AbovePrompt" }, ($, event) => {
-          const { Client } = $.ui.resolve(event);
-
-          return h(Client, { key: "part", module: "./part.js" });
-        });
-      };`,
-    title: "parts of the mod fail",
+        throw new Error("the module");`,
+    },
+    title: "throws",
   },
-  {
-    errors: /the module/u,
-    module: `
-      export const register = () => {};
-
-      throw new Error("the module");`,
-    title: "the mod can't be loaded",
-  },
+  { error: "Path not found", files: {}, title: "isn't built" },
 ];
 
-const writeMod = async (root: string, module: string) => {
+const DESKTOP: AppView = {
+  app: "desktop",
+  columns: 80,
+  placement: "dock",
+  rows: 40,
+  window: { height: 900, width: 700 },
+};
+
+const writeMod = async (
+  root: string,
+  code: Readonly<Record<string, string>>
+) => {
   const files = {
     ".claude-plugin/plugin.json": JSON.stringify({
       name: "broken",
@@ -100,10 +114,7 @@ const writeMod = async (root: string, module: string) => {
       version: "0.0.0",
     }),
     "hooks/hooks.json": JSON.stringify({ modules: ["./register.js"] }),
-    "hooks/part.js": `export const Part = () => {
-      throw new Error("the drawing");
-    };`,
-    "hooks/register.js": module,
+    ...code,
   };
 
   await Promise.all(
@@ -182,28 +193,57 @@ testProgram(
   }
 );
 
-for (const { errors, module, title } of BROKEN) {
-  test(`a session fails when ${title}, and says why`, async ({
+test("a session fails when parts of the mod fail, and says why", async ({
+  window,
+}, info) => {
+  const root = info.outputPath("mod");
+  const results = info.outputPath("claude");
+
+  await writeMod(root, {
+    "hooks/part.js": `export const Part = () => {
+      throw new Error("the drawing");
+    };`,
+    "hooks/register.js": WITH_FAILURES,
+  });
+
+  const session = await createSession({
+    mod: { ...MOD, root, name: "broken" },
+    scenario: LISTEN,
+  });
+
+  const terminal = await openTerminal({ results, session, window });
+
+  await expect
+    .configure({ soft: true })
+    .poll(async () => await readFile(`${results}-debug.log`, "utf-8"))
+    .toMatch(FAILED);
+
+  await terminal.close();
+
+  await expect(session.close(info.outputPath())).rejects.toThrow(FAILED);
+});
+
+for (const { error, files, title } of NOT_LOADED) {
+  test(`a session fails at its start when the mod ${title}, and says why`, async ({
     window,
   }, info) => {
     const root = info.outputPath("mod");
     const results = info.outputPath("claude");
-    await writeMod(root, module);
+    await writeMod(root, files);
 
     const session = await createSession({
       mod: { ...MOD, root, name: "broken" },
       scenario: LISTEN,
     });
 
-    const terminal = await openTerminal({ results, session, window });
+    await expect
+      .soft(openTerminal({ results, session, window }))
+      .rejects.toThrow(error);
 
     await expect
-      .configure({ soft: true })
-      .poll(async () => await readFile(`${results}-debug.log`, "utf-8"))
-      .toMatch(errors);
+      .soft(openApp({ session, results: `${results}-1`, view: DESKTOP }))
+      .rejects.toThrow(error);
 
-    await terminal.close();
-
-    await expect(session.close(info.outputPath())).rejects.toThrow(errors);
+    await expect(session.close(info.outputPath())).rejects.toThrow(error);
   });
 }

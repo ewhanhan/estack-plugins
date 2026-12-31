@@ -8,6 +8,7 @@ import type { RenderElement } from "claude-code";
 import { z } from "zod";
 
 import type { View } from "./drawing.ts";
+import { waitForMod } from "./mod-log.ts";
 import type { Site } from "./mod.ts";
 import { findPart, partSchema } from "./parts.ts";
 import type { Part } from "./parts.ts";
@@ -187,7 +188,8 @@ export type App = {
 /**
  * Starts the Claude Code that is installed, the way the desktop app and VS Code do: as a
  * program that exchanges messages with the app. The app asks it for what the mod draws, and
- * tells it what the person presses. None of these messages is documented.
+ * tells it what the person presses. None of these messages is documented. It waits until the
+ * mod is ready.
  *
  * When Claude Code ends by itself, or sends a message in another form, everything that waits
  * for an answer fails at once, and says so. If it doesn't answer at its start, it's ended.
@@ -201,6 +203,7 @@ export const openApp = async ({
   const { home, mod } = session;
   const { env, project } = home;
   const { app: surface } = opened;
+  const log = `${results}-debug.log`;
 
   const claude = spawn(
     // oxlint-disable-next-line sonarjs/no-os-command-from-path -- It runs the Claude Code that the person has.
@@ -217,7 +220,7 @@ export const openApp = async ({
       "--permission-mode",
       "default",
       "--debug-file",
-      `${results}-debug.log`,
+      log,
       ...session.args,
       ...args,
     ],
@@ -228,7 +231,7 @@ export const openApp = async ({
     }
   );
 
-  const logs = `What it said is in ${results}-messages.log and ${results}-debug.log.`;
+  const logs = `What it said is in ${results}-messages.log and ${log}.`;
 
   const waitForEnd = async () => {
     await once(claude, "exit");
@@ -364,27 +367,34 @@ export const openApp = async ({
     await writeFile(`${results}-last-drawing.json`, lastDrawing);
   };
 
-  const limit = setTimeout(() => {
-    mistake.reject(
-      new Error(`Claude Code didn't answer at its start. ${logs}`)
-    );
-  }, START_TIMEOUT);
+  const attach = async () => {
+    const limit = setTimeout(() => {
+      mistake.reject(
+        new Error(`Claude Code didn't answer at its start. ${logs}`)
+      );
+    }, START_TIMEOUT);
+
+    try {
+      await ask({ subtype: "initialize" });
+
+      await ask({
+        surface,
+        answers: ["ui_copy"],
+        client_id: CLIENT,
+        subtype: "ui_attach",
+        viewport: createViewport(opened),
+      });
+    } finally {
+      clearTimeout(limit);
+    }
+  };
 
   try {
-    await ask({ subtype: "initialize" });
-
-    await ask({
-      surface,
-      answers: ["ui_copy"],
-      client_id: CLIENT,
-      subtype: "ui_attach",
-      viewport: createViewport(opened),
-    });
+    await attach();
+    await waitFor(waitForMod(log, mod.name));
   } catch (error) {
     await close();
     throw error;
-  } finally {
-    clearTimeout(limit);
   }
 
   const app: App = {

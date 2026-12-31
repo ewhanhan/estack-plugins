@@ -1,0 +1,90 @@
+import { readdir, readFile } from "node:fs/promises";
+import path from "node:path";
+
+import { expect } from "@playwright/test";
+
+import { PATIENCE } from "./wait.ts";
+
+const TIME = /^\S+ /u;
+
+const FAILURE =
+  /hook (?:failed:|skipped)|callback threw|instance unmounted|(?:did not|failed to) load/u;
+
+const NOT_FOUND = "Plugin loading errors:";
+const REJECTED = "a promise a plugin did not await rejected";
+
+const listFailures = (log: string, name: string) => {
+  const isNamed = new RegExp(String.raw`(?<![\w-])${name}[\]:@]`, "u");
+
+  const lines = log
+    .split("\n")
+    .filter(
+      (line) =>
+        line.includes(NOT_FOUND) ||
+        line.includes(REJECTED) ||
+        (isNamed.test(line) && FAILURE.test(line))
+    )
+    .map((line) => line.replace(TIME, ""));
+
+  return [...new Set(lines)];
+};
+
+/**
+ * Lists what Claude Code's logs say about parts of a mod that failed: a hook that threw or
+ * took too long, a callback of a timer, a `Client`, or the whole module. Claude Code goes on
+ * without such a part, and doesn't show each of these on the screen. A hook that failed
+ * doesn't count when its `.catch` has answered.
+ *
+ * When nothing waits for a promise and it rejects, the log doesn't always say whose it was.
+ * It counts for this mod then. In the logs of 487 sessions, no other mod did that.
+ */
+export const findFailures = async (folder: string, name: string) => {
+  const files = await readdir(folder);
+
+  const logs = await Promise.all(
+    files
+      .filter((file) => file.endsWith("-debug.log"))
+      .map(async (file) => await readFile(path.join(folder, file), "utf-8"))
+  );
+
+  return listFailures(logs.join("\n"), name);
+};
+
+/**
+ * Waits until a mod is ready: Claude Code has loaded it, and its hook for `session.start` is
+ * over. In a terminal, the prompt box is there a moment before that. When Claude Code ends
+ * in this moment, the hook fails, though nothing is wrong with it.
+ *
+ * It fails when Claude Code can't load the mod, for example because nobody has built it.
+ */
+export const waitForMod = async (log: string, name: string) => {
+  const loaded = `hooks module ${name}@inline loaded`;
+
+  const isReady = new RegExp(
+    String.raw`${loaded} (?!.*\bsession\.start\b)|(?<![\w-])${name}@inline.* session\.start settled`,
+    "u"
+  );
+
+  let failures: readonly string[] = [];
+
+  await expect
+    .poll(
+      async () => {
+        const text = await readFile(log, "utf-8");
+        failures = text.includes(loaded) ? [] : listFailures(text, name);
+
+        return failures.length > 0 || isReady.test(text);
+      },
+      {
+        ...PATIENCE,
+        message: `Claude Code has loaded "${name}", and its hook for session.start is over`,
+      }
+    )
+    .toBe(true);
+
+  if (failures.length > 0) {
+    throw new Error(
+      [`Claude Code can't load ${name}. Its log says:`, ...failures].join("\n")
+    );
+  }
+};

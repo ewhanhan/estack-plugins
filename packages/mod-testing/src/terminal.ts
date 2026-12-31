@@ -6,6 +6,7 @@ import { expect } from "@playwright/test";
 
 import type { Mode, View } from "./drawing.ts";
 import type { Home } from "./home.ts";
+import { waitForMod } from "./mod-log.ts";
 import type { Region, Screen } from "./mod.ts";
 import { endsLikeRow, findText } from "./screen.ts";
 import type { Session } from "./session.ts";
@@ -208,8 +209,8 @@ type TerminalOptions = {
 };
 
 /**
- * Starts Claude Code in a terminal without a window, and acts as the person in front of
- * it.
+ * Starts Claude Code in a terminal without a window, waits until the mod is ready, and acts
+ * as the person in front of it.
  *
  * Two quick clicks at one place, or one column apart, are a double click, which selects a
  * word. So a click always goes at least two columns away from the one before it. Keys that
@@ -227,14 +228,22 @@ export const openTerminal = async ({
   window,
 }: TerminalOptions) => {
   const { home, mod, mode } = session;
+  const log = `${results}-debug.log`;
 
   const claude = await startClaude({
     home,
     mode,
     window,
-    args: ["--debug-file", `${results}-debug.log`, ...session.args, ...args],
+    args: ["--debug-file", log, ...session.args, ...args],
     plugin: path.join(mod.root, "plugin"),
   });
+
+  try {
+    await waitForMod(log, mod.name);
+  } catch (error) {
+    await claude.closeQuiet();
+    throw error;
+  }
 
   let lastColumn = -COLUMNS_APART;
 

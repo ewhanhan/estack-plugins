@@ -1,26 +1,42 @@
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { appendFile, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { setTimeout } from "node:timers/promises";
 
 import { describe, expect, it, onTestFinished } from "vite-plus/test";
 
-import { findFailures } from "./failures.ts";
+import { findFailures, waitForMod } from "./mod-log.ts";
 
-const findIn = async (logs: Readonly<Record<string, readonly string[]>>) => {
-  const folder = await mkdtemp(path.join(tmpdir(), "failures-"));
+const writeLog = (lines: readonly string[]) =>
+  lines.map((line) => `2026-12-31T19:54:14.640Z ${line}\n`).join("");
+
+const makeFolder = async () => {
+  const folder = await mkdtemp(path.join(tmpdir(), "mod-log-"));
 
   onTestFinished(async () => {
     await rm(folder, { recursive: true });
   });
 
+  return folder;
+};
+
+const findIn = async (logs: Readonly<Record<string, readonly string[]>>) => {
+  const folder = await makeFolder();
+
   await Promise.all(
     Object.entries(logs).map(async ([name, lines]) => {
-      const log = lines.map((line) => `2026-12-31T19:54:14.640Z ${line}\n`);
-      await writeFile(path.join(folder, name), log.join(""));
+      await writeFile(path.join(folder, name), writeLog(lines));
     })
   );
 
   return await findFailures(folder, "whats-next");
+};
+
+const startLog = async (...lines: readonly string[]) => {
+  const log = path.join(await makeFolder(), "claude-debug.log");
+  await writeFile(log, writeLog(lines));
+
+  return log;
 };
 
 describe(findFailures, () => {
@@ -52,6 +68,10 @@ describe(findFailures, () => {
     {
       line: "[DEBUG] hooks worker: a promise a plugin did not await rejected: no",
       part: "a promise that nothing waits for",
+    },
+    {
+      line: "[DEBUG] Plugin loading errors: Path not found: /whats-next/plugin/hooks/register.js (hooks)",
+      part: "a mod that isn't built",
     },
   ])("finds $part", async ({ line }) => {
     await expect(
@@ -85,5 +105,53 @@ describe(findFailures, () => {
         "claude-2-debug.log": [skipped, threw],
       })
     ).resolves.toStrictEqual([threw, skipped]);
+  });
+});
+
+describe(waitForMod, () => {
+  const LOADED =
+    "[DEBUG] hooks module whats-next@inline loaded (worker, environment 1, tier user); events: turn.start";
+
+  it("goes on when the mod is loaded, and has no hook for the start", async () => {
+    const log = await startLog(LOADED);
+
+    await expect(waitForMod(log, "whats-next")).resolves.toBeUndefined();
+  });
+
+  it("waits until the hook of the mod for the start is over", async () => {
+    const log = await startLog(`${LOADED},session.start,command.run`);
+    const steps: string[] = [];
+
+    const start = async () => {
+      await setTimeout(200);
+      steps.push("over");
+
+      await appendFile(
+        log,
+        writeLog([
+          "[DEBUG] hooks module whats-next@inline, recorder@inline session.start settled in 8.8ms (worker hop, next() included)",
+        ])
+      );
+    };
+
+    const wait = async () => {
+      await waitForMod(log, "whats-next");
+      steps.push("ready");
+    };
+
+    await Promise.all([start(), wait()]);
+
+    expect(steps).toStrictEqual(["over", "ready"]);
+  });
+
+  it.each([
+    "[DEBUG] Plugin loading errors: Path not found: /whats-next/plugin/hooks/register.js (hooks)",
+    "[ERROR] hooks module whats-next@inline failed to load: Error: no",
+  ])("fails at once when the log says: %s", async (line) => {
+    const log = await startLog("[DEBUG] All is well", line, line);
+
+    await expect(waitForMod(log, "whats-next")).rejects.toThrow(
+      new Error(`Claude Code can't load whats-next. Its log says:\n${line}`)
+    );
   });
 });
