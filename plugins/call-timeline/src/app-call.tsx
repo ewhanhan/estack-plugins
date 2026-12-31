@@ -119,6 +119,9 @@ export type ExpandedAppCallProps = Omit<AppCallProps, "parts"> & {
  *
  * Output is drawn as code too, because the desktop app gives code a button to copy it,
  * and colors. For most output, the language of log files fits best.
+ *
+ * The desktop app pads a box with an edge, unless the box says how much. Here that is
+ * nothing, so that the button reaches the edge.
  */
 export const ExpandedAppCall = ({
   call,

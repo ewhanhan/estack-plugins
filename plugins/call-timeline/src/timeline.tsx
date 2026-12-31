@@ -23,9 +23,9 @@ export type TimelineOptions = {
  * reads the list and not the calls themselves, so it doesn't matter to it how they
  * are recorded.
  *
- * The apps have a way to draw it of their own, and a frame around the pane. So does the
- * terminal when the pane is above the prompt. Beside the conversation it has none, so
- * there it gets one here.
+ * The apps have a layout of their own. They also draw a frame around the pane, as the
+ * terminal does when the pane is above the prompt. Beside the conversation the terminal
+ * draws none, so there the pane gets one here.
  *
  * While a call runs, each drawing plans the next one a second later, for its duration
  * and, when it is expanded, for its output. So that ends by itself when the pane

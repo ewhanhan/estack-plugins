@@ -41,7 +41,7 @@ When subagents work, a line such as `↳ Fix the cart total` says whose calls ar
 To change these settings, run `/config`:
 
 - **Open by itself** is on at first. Turn it off to open the timeline only when you run `/timeline`.
-- **Layout** is `cards` at first. With `rows`, the calls have no edges, so you see more of them at once. You can also run `/timeline rows` or `/timeline cards`.
+- **Layout** is `cards` at first. With `rows`, only an expanded call has an edge, so you see more calls at once. You can also run `/timeline rows` or `/timeline cards`.
 
 ## Cost and privacy
 

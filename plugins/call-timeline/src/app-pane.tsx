@@ -13,7 +13,7 @@ import type { TimelineProps } from "./pane.tsx";
 /**
  * All that the pane shows in the apps. They write in letters of different widths, draw
  * no focus or scrollbar beside the calls, and scroll the pane as a whole. So here each
- * call fills the line it is on, and only the names of the tools have a width.
+ * call fills the line it is on, and `measureAppGrid` says what lines up.
  */
 export const AppTimeline = ({
   calls,
