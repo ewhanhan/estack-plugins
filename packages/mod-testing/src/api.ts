@@ -33,7 +33,10 @@ type Asked = Readonly<z.infer<typeof requestSchema>>;
 
 /** What Claude Code asks of Claude. */
 export type Request = {
-  /** The whole conversation so far: what everybody said, the calls, and their results. */
+  /**
+   * The whole conversation so far: what everybody said, the calls, and their results. A
+   * call and a result have only a type. Their text is empty.
+   */
   readonly blocks: readonly { readonly text: string; readonly type: string }[];
   /** The folder of the project. */
   readonly project: string;

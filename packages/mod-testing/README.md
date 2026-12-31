@@ -29,7 +29,17 @@ Use it for what `claude plugin test` can't show: the prompt box, the screen of a
    });
    ```
 
-3. Describe your mod in `test/mod.ts`. `findInTerminal` gets the screen, row by row and cell by cell, and returns the part that your mod has drawn. This one finds a pane by the frame that Claude Code draws around it:
+3. Give the tests the TypeScript settings for Node, in `test/tsconfig.json`. Without them, `pnpm run check` finds type errors in the next file. Also add `playwright.config.ts` to `include` in the `tsconfig.json` of your mod:
+
+   ```json
+   {
+     "extends": "../../../tooling/tsconfig/node.json",
+     "include": ["**/*.ts"],
+     "exclude": ["out"]
+   }
+   ```
+
+4. Describe your mod in `test/mod.ts`. `findInTerminal` gets the screen, row by row and cell by cell, and returns the part that your mod has drawn. This one finds a pane by the frame that Claude Code draws around it:
 
    ```ts
    import path from "node:path";
@@ -58,7 +68,7 @@ Use it for what `claude plugin test` can't show: the prompt box, the screen of a
    };
    ```
 
-4. Write the test in `test/e2e/look.test.ts`. The scenario says what Claude does. Its `answer` gets the whole conversation each time, and returns what Claude says or does next:
+5. Write the test in `test/e2e/look.test.ts`. The scenario says what Claude does. Its `answer` gets the whole conversation each time, and returns what Claude says or does next. A call and its result are in there too, but only with their type:
 
    ```ts
    import { createModTest } from "@estack/mod-testing";
@@ -85,7 +95,7 @@ Use it for what `claude plugin test` can't show: the prompt box, the screen of a
    });
    ```
 
-5. Build your mod, and run the test:
+6. Build your mod, and run the test:
 
    ```bash
    pnpm exec vp pack && pnpm exec playwright test
@@ -177,7 +187,7 @@ The number counts the apps that the test has started.
 | `src/session.ts`, `src/home.ts` | Prepare the folders, the settings and the stand-ins of a session |
 | `src/api.ts` | Stands in for the API, and logs what Claude Code asks |
 | `src/serve.ts`, `src/tool-answer.ts` | Stand in for a connected server |
-| `src/terminal.ts` | Starts Claude Code in a terminal, and acts as the person in front of it |
+| `src/terminal.ts`, `src/screen.ts` | Start Claude Code in a terminal, act as the person in front of it, and find a text on its screen |
 | `src/app.ts`, `src/parts.ts` | Start Claude Code as an app does, and find the parts of what a mod draws. The messages between the two aren't documented, so an update of Claude Code can change them |
 | `src/drive.ts`, `src/play.ts` | Start a session for an agent, and for a person |
 | `src/record.ts`, `recorder/` | Add the command `/calls`, which is a mod too |

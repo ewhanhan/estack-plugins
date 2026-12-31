@@ -11,7 +11,7 @@ const generated = [
   "plugins/*/plugin/hooks/*.js",
   "plugins/*/plugin/.claude-plugin/types/**",
   "plugins/call-timeline/test/*/__snapshots__/**",
-  "plugins/call-timeline/test/out/**",
+  "plugins/*/test/out/**",
 ];
 
 export default defineConfig({

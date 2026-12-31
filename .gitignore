@@ -3,3 +3,4 @@ node_modules/
 packages/mod-testing/types/
 plugins/*/plugin/.claude-plugin/types/
 plugins/*/plugin/hooks/*.js
+plugins/*/test/out/
