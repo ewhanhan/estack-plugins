@@ -182,7 +182,10 @@ export type Terminal = {
   /** Reads all that the terminal shows, also what isn't from the mod. */
   readonly readScreen: () => Promise<string>;
   readonly resize: (window: View["window"]) => Promise<void>;
-  /** Stores what the terminal shows, as a text and as a picture. */
+  /**
+   * Stores what the terminal shows, as a text and as a picture. tui-test can't draw every
+   * sign. Then a second text says why there's no picture.
+   */
   readonly save: (name: string) => Promise<void>;
   /** Turns the mouse wheel over the mod, as far as it goes. */
   readonly scroll: (direction: Direction) => Promise<void>;
@@ -278,8 +281,14 @@ export const openTerminal = async ({
   };
 
   const save = async (name: string) => {
-    await writeFile(`${results}-${name}.txt`, await claude.text());
-    await claude.screenshot(`${results}-${name}.png`);
+    const file = `${results}-${name}`;
+    await writeFile(`${file}.txt`, await claude.text());
+
+    try {
+      await claude.screenshot(`${file}.png`);
+    } catch (error) {
+      await writeFile(`${file}-no-picture.txt`, String(error));
+    }
   };
 
   const waitFor = async (text: string) => {
