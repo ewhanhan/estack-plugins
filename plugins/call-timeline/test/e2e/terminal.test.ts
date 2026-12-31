@@ -1,0 +1,97 @@
+import { expect } from "@playwright/test";
+
+import { test } from "../fixtures/session.fixture.ts";
+import {
+  describeCalls,
+  findSlowCall,
+  nameCall,
+} from "../helpers/session/calls.ts";
+import {
+  DURATION,
+  hideChanging,
+  shortenLines,
+} from "../helpers/session/outline.ts";
+import { waitUntil } from "../helpers/session/session.ts";
+
+const BUTTON = /^\s*[╭│╰]/u;
+const BAR_OR_SPACE = /[ ━]{2,}/gu;
+
+const describeHead = (head: readonly string[]) =>
+  hideChanging(
+    head
+      .map((line) =>
+        line.replace(DURATION, "").replaceAll(BAR_OR_SPACE, "  ").trimEnd()
+      )
+      .join("\n")
+  );
+
+const describeDetails = (details: readonly string[]) =>
+  hideChanging(
+    shortenLines(details.filter((line) => !BUTTON.test(line)))
+      .join("\n")
+      .trimEnd()
+  );
+
+test.describe("in a terminal that is high enough for all calls", () => {
+  test.use({ window: { height: 190, width: 170 } });
+
+  for (const caller of ["claude", "subagent"] as const) {
+    test(`a click expands a call of ${caller}, and another one collapses it`, async ({
+      session,
+      terminal,
+    }) => {
+      const { subagent, turns } = session.calls;
+      const calls = [...turns.flat(), ...subagent];
+
+      for (const _ of turns) {
+        // oxlint-disable-next-line no-await-in-loop -- One turn follows the other.
+        await terminal.takeTurn();
+      }
+
+      const cards = await terminal.readCards();
+      const collapsed = await terminal.readText();
+
+      expect(cards).toHaveLength(calls.length);
+      expect(cards[calls.indexOf(findSlowCall(calls))]?.title).toMatch(
+        DURATION
+      );
+
+      const texts = await describeCalls(
+        caller === "claude" ? turns.flat() : subagent,
+        async (call) => {
+          const { head = [], row = 0 } = cards[calls.indexOf(call)] ?? {};
+          await terminal.click(row);
+
+          await waitUntil(
+            async () => {
+              const text = await terminal.readText();
+
+              return text !== collapsed;
+            },
+            `${nameCall(call)} is expanded`
+          );
+
+          const expanded = await terminal.readCards();
+          const card = expanded.find(({ details }) => details !== null);
+          await terminal.click(card?.row ?? row);
+
+          await waitUntil(
+            async () => {
+              const text = await terminal.readText();
+
+              return text === collapsed;
+            },
+            `the pane is as it was before ${nameCall(call)} was expanded`
+          );
+
+          return [
+            describeHead(head),
+            describeDetails(card?.details ?? []),
+          ].join("\n\n");
+        }
+      );
+
+      expect(texts.join("\n")).toMatchSnapshot(`terminal-${caller}.txt`);
+    });
+  }
+});

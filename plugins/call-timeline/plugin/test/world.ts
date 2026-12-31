@@ -25,7 +25,7 @@ export type Input = Parameters<Engine["tool"]["call"]>[0];
 
 type Flight = PluginState["call-timeline"]["flights"][number];
 
-export type SavedCall = NonNullable<
+type SavedCall = NonNullable<
   PluginState["call-timeline"]["calls"]["value"]
 >[number];
 
@@ -67,6 +67,20 @@ export const TESTED = succeed({ stderr: "", stdout: "2 passed" });
 export const TEST_FAILED = fail(
   "Exit code 1\n\n> shop@1.0.0 test\n> vitest\n\nAssertionError: expected 90, received 110\n"
 );
+
+export const SCREENSHOT = `${ROOT}/wide.png`;
+
+export const READ_SCREENSHOT: Input = { file_path: SCREENSHOT, tool: "Read" };
+
+export const EXPLAINED_LATER = "The output appears when the command finishes.";
+
+export const SAVED: SavedCall = {
+  agent: null,
+  id: "saved",
+  phase: { kind: "done", ms: 5, note: "", problem: "" },
+  subject: { kind: "text", text: "npm test" },
+  tool: "Bash",
+};
 
 export type World = {
   /** What the tools got, after the mod passed it on. */

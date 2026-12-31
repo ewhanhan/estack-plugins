@@ -26,5 +26,9 @@
     "verbatimModuleSyntax": true,
     "skipLibCheck": true
   },
-  "include": ["vite.config.ts", "plugin/.claude-plugin/types"]
+  "include": [
+    "playwright.config.ts",
+    "vite.config.ts",
+    "plugin/.claude-plugin/types"
+  ]
 }

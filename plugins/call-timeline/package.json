@@ -8,7 +8,12 @@
     "build": "vp pack",
     "check": "vp check && vp pack && claude plugin validate . && claude plugin validate plugin",
     "icon": "resvg --width 1024 --height 1024 src/icon.svg plugin/.claude-plugin/icon.png",
+    "images": "vp pack && node test/helpers/readme/draw.ts",
+    "play": "vp pack && node test/helpers/session/play.ts",
+    "search": "node test/helpers/apps/search.ts",
     "test": "vp test run && vp pack && claude plugin test plugin",
+    "test:e2e": "vp pack && playwright test test/e2e",
+    "test:visual": "vp pack && node test/helpers/pictures/draw.ts && playwright test --project=visual",
     "types": "curl -fsSL --create-dirs -o plugin/.claude-plugin/types/claude-code/index.d.ts https://raw.githubusercontent.com/anthropics/claude-code/v$(claude --version | cut -d' ' -f1)/mods/types/claude-code.d.ts",
     "verify": "pnpm run check && pnpm run test"
   },
@@ -17,6 +22,8 @@
   },
   "devDependencies": {
     "@interfere/landmines": "0.5.0",
+    "@microsoft/tui-test": "0.1.2",
+    "@playwright/test": "1.66.1",
     "@types/node": "26.6.12",
     "eslint-plugin-sonarjs": "4.2.3",
     "typescript": "7.1.2",

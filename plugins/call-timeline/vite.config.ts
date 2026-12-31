@@ -9,6 +9,8 @@ import { defineConfig } from "vite-plus";
 const generated = [
   "plugin/hooks/register.js",
   "plugin/.claude-plugin/types/**",
+  "test/*/__snapshots__/**",
+  "test/out/**",
 ];
 
 export default defineConfig({

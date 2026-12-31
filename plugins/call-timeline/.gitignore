@@ -2,3 +2,5 @@ node_modules/
 .DS_Store
 plugin/.claude-plugin/types/
 plugin/hooks/register.js
+test/out/
+test/visual/__snapshots__/
