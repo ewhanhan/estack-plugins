@@ -166,7 +166,7 @@ The report shows each action, and which line of the test asked for it:
 pnpm exec playwright show-report test/out/report
 ```
 
-When a part of your mod fails, such as a hook that throws, Claude Code goes on without it, and only its log says so. So a session fails at its end when its log has such a line, and the error lists it. A `Client` is the exception: an app runs it itself, and `startApp` doesn't do that. Test it with `terminal`.
+When a part of your mod fails, such as a hook that throws, Claude Code goes on without it, and your test could still pass. The screen shows most of these failures, but not the one of a timer or of a promise that nothing waits for. The log has those too. So a session fails at its end when its log has such a line, and the error lists it. A `Client` is the exception: an app runs it itself, and `startApp` doesn't do that. Test it with `terminal`.
 
 Each test also leaves these files in its folder below `outputDir`:
 
