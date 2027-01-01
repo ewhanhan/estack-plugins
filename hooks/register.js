@@ -1,4 +1,4 @@
-import { atom, read, update } from "claude-code";
+import { atom, memberOf, read, update } from "claude-code";
 // src/code-card.tsx
 const PADDING = 2;
 /**
@@ -31,31 +31,22 @@ const Card = ({ action, children, elements: { Box, Text }, language }) => /* @__
 	paddingX: PADDING
 }, /* @__PURE__ */ h(Text, { dimColor: true }, ` ${language || "code"} `), /* @__PURE__ */ h(Box, { key: "action" }, action)));
 /** Code. Each empty line gets a space, because `Code` draws nothing for it. */
-const Source = ({ elements: { Code }, language, source, wrap }) => /* @__PURE__ */ h(Code, {
+const Source = ({ elements: { Code }, language, source }) => /* @__PURE__ */ h(Code, {
 	language,
-	source: source.replaceAll(/^$/gmu, " "),
-	wrap
+	source: source.replaceAll(/^$/gmu, " ")
 });
 /**
 * A command with an action at its right. The last space of the action reaches
 * into the padding, which lines it up with the one in the edge.
 */
-const Command = ({ action, elements, id, language, source }) => {
-	const { Box } = elements;
-	return /* @__PURE__ */ h(Box, {
-		columnGap: 1,
-		justifyContent: "space-between",
-		key: id
-	}, /* @__PURE__ */ h(Box, { flexShrink: 1 }, /* @__PURE__ */ h(Source, {
-		elements,
-		language,
-		source,
-		wrap: "wrap"
-	})), /* @__PURE__ */ h(Box, {
-		flexShrink: 0,
-		marginRight: -1
-	}, action));
-};
+const Command = ({ action, children, elements: { Box }, id }) => /* @__PURE__ */ h(Box, {
+	columnGap: 1,
+	justifyContent: "space-between",
+	key: id
+}, /* @__PURE__ */ h(Box, { flexShrink: 1 }, children), /* @__PURE__ */ h(Box, {
+	flexShrink: 0,
+	marginRight: -1
+}, action));
 /** A comment or an empty line, which needs a space to take up its line. */
 const Note = ({ elements: { Text }, text }) => /* @__PURE__ */ h(Text, { dimColor: true }, text || " ");
 // src/card-rules.ts
@@ -67,28 +58,25 @@ const PLAIN_TEXT = /* @__PURE__ */ new Set([
 	"txt"
 ]);
 const WIDE_CHARACTER = /[\u{2E80}-\u{10FFFF}]|\p{Emoji_Presentation}/gu;
-const countColumns = (line) => line.replaceAll(WIDE_CHARACTER, "xx").length;
+const CONTROL_CHARACTER = /[^\P{Cc}\t\n\r]/u;
+const TAB = 8;
+const countColumns = (line) => line.replaceAll(WIDE_CHARACTER, "xx").split("	").reduce((columns, text) => columns - columns % TAB + TAB + text.length, -8);
 const fits = (source, columns) => source.split("\n").every((line) => countColumns(line) <= columns - 8);
-/**
-* Whether a block has no language, or one that says it isn't code. Its lines are
-* never wrapped. Where a pane beside the reply takes some of the width, they can
-* be too long even in a card, and are then cut off.
-*/
 const isPlainText = (language) => PLAIN_TEXT.has(language);
 /**
 * Whether to draw a block as a card.
 *
-* Claude Code asks for a block when it opens, and again when it closes. Until it
-* closes there is no code to copy. Outside fullscreen, Claude Code takes no
-* clicks, so the buttons would do nothing.
+* Outside fullscreen, Claude Code takes no clicks, so the buttons would do nothing.
+*
+* Claude Code refuses a card with a control character in it, such as the start of an
+* escape sequence. It then shows what it drew last, which can be a single command.
 *
 * A line that is too long wraps in the card. That is fine for code, but it takes
-* a diagram apart, and plain text is often a diagram. Claude Code's own drawing
-* scrolls sideways instead, but not inside a card. So plain text that doesn't fit
-* gets no card.
+* a diagram apart, and plain text is often a diagram. Without a card there is more
+* room. So plain text that doesn't fit gets no card.
 */
-const getsCard = ({ isClosed, language, source }, viewport) => {
-	if (!isClosed || source.trim() === "" || viewport?.isFullscreen === false) return false;
+const getsCard = ({ language, source }, viewport) => {
+	if (source.trim() === "" || CONTROL_CHARACTER.test(source) || viewport?.isFullscreen === false) return false;
 	return !isPlainText(language) || viewport === void 0 || fits(source, viewport.columns);
 };
 // src/copy-button.tsx
@@ -125,28 +113,73 @@ const CopyButton = ({ elements: { Box, Button, Text }, id, isCopied, label, onPr
 };
 // src/copy.ts
 const COPIED_MS = 1500;
-let timer;
-/** The button that says "copied" now. */
+const timers = /* @__PURE__ */ new Map();
+/**
+* The button of each block that says "copied" now.
+*
+* When Claude Code loads the mod again, the timers stop, but the state stays. Each
+* load has a shape of its own, so it takes none of what an earlier one has left.
+*/
 const copiedButton = atom({
 	key: "copied",
 	plugin: "code-card"
-}, null);
-const clearCopied = async ($) => {
-	await update($, copiedButton, () => null);
-};
+}, null, { shape: crypto.randomUUID() });
 /** Copies a text, and has the button say so for a moment. */
-const copy = async ($, button, args) => {
+const copy = async ($, { block, id }, args) => {
 	const result = await $.ui.copy(args);
 	if (!result.isCopied) {
 		$.ui.toast(`Couldn't copy: ${result.reason}`);
 		return;
 	}
-	timer?.cancel();
-	timer = $.clock.after(COPIED_MS, () => {
-		clearCopied($);
-	});
-	await update($, copiedButton, () => button);
+	const copied = memberOf(copiedButton, { requestId: block });
+	timers.get(block)?.cancel();
+	timers.set(block, $.clock.after(COPIED_MS, () => {
+		update($, copied, () => null);
+	}));
+	await update($, copied, () => id);
 };
+// src/languages.ts
+const HIGHLIGHTED = new Set(`
+  abnf accesslog actionscript ada ado adoc ahk angelscript apache apacheconf applescript
+  arcade arduino arm armasm as asc asciidoc aspectj atom autohotkey autoit avrasm awk
+  axapta bash basic bat bf bind bnf brainfuck c c# c++ cal capnp capnproto cc cedar
+  ceylon cjs clean clj clojure clojure-repl cls cmake cmake.in cmd coffee coffeescript
+  console coq cos cpp cr craftcms crm crmsh crystal cs csharp cson csp css cts cxx d
+  dart dcl delphi dfm diff django dns do docker dockerfile dos dpr dsconfig dst dts dust
+  ebnf edn elixir elm erb erl erlang erlang-repl ex excel exs f# f90 f95 feature fix
+  flix fortran freepascal fs fsharp gams gauss gcode gemspec gherkin glsl gms go golang
+  golo gql gradle graph graphql groovy gss gyp h h++ haml handlebars haskell haxe hbs hh
+  hpp hs hsp html html.handlebars html.hbs htmlbars http https hx hxx hy hylang i7 iced
+  icl inform7 ini ino instances ipython irb irpf90 java javascript jboss-cli jinja
+  jldoctest js json jsonc jsp jsx julia julia-repl k kdb kotlin kt kts lasso lassoscript
+  latex lazarus ldif leaf less lfm lisp livecodeserver livescript llvm lpr ls lsl lua m
+  mak make makefile markdown matlab md mel mercury mikrotik mips mipsasm mizar mjs mk
+  mkd mkdown ml mm mojolicious monkey moo moon moonscript mts mysql n1ql nc nestedtext
+  nginx nginxconf nim nix nixos node-repl nsis nt obj-c obj-c++ objc objective-c++
+  objectivec ocaml openscad oracle osascript oxygene p21 parser3 pas pascal patch pb pbi
+  pcmk pde perl pf pf.conf pgsql php php-template php3 php4 php5 php6 php7 php8 pl
+  plaintext plist pluto pm podspec pony postgres postgresql powershell pp processing
+  profile prolog properties proto protobuf ps ps1 puppet purebasic pwsh py pycon python
+  python-repl q qml qt r rb re reasonml rib roboconf routeros rs rsl rss ruby
+  ruleslanguage rust sas scad scala scheme sci scilab scm scss sh shell shellsession
+  smali smalltalk sml sql st stan stanfuncs stata step step21 stp styl stylus subunit sv
+  svg svh swift taggerscript tao tap tcl tex text thor thrift tk toml tp ts tsx twig txt
+  typescript v vala vb vbnet vbs vbscript vbscript-html verilog vhdl vim wasm
+  wildfly-cli wren wsf x++ x86asm xhtml xjb xl xls xlsx xml xpath xq xqm xquery xsd xsl
+  yaml yml zep zephir zone zsh
+  `.trim().split(/\s+/u));
+const NAME = /^[\w+#.-]+/u;
+/** The part that Claude Code takes for the language, such as `js` in `js:app.js`. */
+const findName = (language) => NAME.exec(language)?.[0] ?? "";
+/**
+* Whether Claude Code draws a language in colors. When it doesn't, a line with the name
+* of the language comes before the code.
+*
+* Nothing in the mod API tells this. The list is what version 2.1.358 did with the names
+* in highlight.js, Shiki, Linguist, Prism and Pygments. A name that is missing here gets
+* the colors of `Code`, which differ a little.
+*/
+const isHighlighted = (name) => HIGHLIGHTED.has(name);
 // ../../node_modules/.pnpm/zod@4.6.7/node_modules/zod/v4/core/util.js
 function jsonStringifyReplacer(_, value) {
 	if (typeof value === "bigint") return value.toString();
@@ -7830,42 +7863,62 @@ const splitCommands = (language, source) => {
 * Another mod may draw a block as something else, such as a diagram in place of its
 * source. That drawing stays as it is. One of the type `engine` is Claude Code's own.
 *
-* When Claude Code loads the mod again, the timer that takes "copied" away stops,
-* but the state stays. So the start of a session clears it.
+* The card has such a drawing in it, so that the code keeps its colors. But Claude Code
+* starts it with a line for the language when it has no colors for that, when more comes
+* after the language, as in `ts title="a.ts"`, and when a person turned colors off. The
+* card has the language in its edge already. A changed `language` takes the place of the
+* whole opening line, and the space changes it without another effect. In the other two
+* cases, the code is drawn with `Code`, which has no such line.
+*
+* Claude Code asks for a block when it opens, and again when it closes. Until it
+* closes there is no code to copy.
 */
 const register = (on, options) => {
 	const { enabled: isEnabled, showLabels, useNerdFont } = readSettings(options);
 	if (!isEnabled) return;
-	on("session.start", async ($, e, next) => {
-		await clearCopied($);
-		return await next(e);
-	});
-	on("ui.render", { component: "CodeBlock" }, async ($, e, next) => {
+	on("ui.render", {
+		component: "CodeBlock",
+		props: { isClosed: true }
+	}, async ($, e, next) => {
 		if (!getsCard(e.props, e.viewport)) return await next(e);
 		const drawn = await next(e);
 		if (drawn.type !== "engine") return drawn;
 		const { language, source } = e.props;
 		const elements = $.ui.resolve(e);
-		const copied = await read($, copiedButton);
+		const copied = await read($, memberOf(copiedButton, e));
 		const lines = splitCommands(language, source);
-		const drawAction = ({ id, label, text }) => {
-			const button = `${e.requestId}:${id}`;
-			return /* @__PURE__ */ h(CopyButton, {
-				elements,
-				id,
-				isCopied: copied === button,
-				label,
-				onPress: async ({ surface }) => {
-					await copy($, button, {
-						surface,
-						text
-					});
-				},
-				showLabels,
-				useNerdFont
-			});
-		};
-		const drawLine = ({ kind, text }, index) => kind === "note" ? /* @__PURE__ */ h(Note, {
+		const name = findName(language);
+		const isOwn = language === "" || isHighlighted(name) && await $.settings.read({ key: "syntaxHighlightingDisabled" }) !== true;
+		const drawCode = async (text) => isOwn ? await next({
+			...e,
+			props: {
+				...e.props,
+				language: `${name} `,
+				source: text
+			}
+		}) : /* @__PURE__ */ h(Source, {
+			elements,
+			language: name,
+			source: text
+		});
+		const drawAction = ({ id, label, text }) => /* @__PURE__ */ h(CopyButton, {
+			elements,
+			id,
+			isCopied: copied === id,
+			label,
+			onPress: async ({ surface }) => {
+				await copy($, {
+					id,
+					block: e.requestId
+				}, {
+					surface,
+					text
+				});
+			},
+			showLabels,
+			useNerdFont
+		});
+		const drawLine = async ({ kind, text }, index) => kind === "note" ? /* @__PURE__ */ h(Note, {
 			elements,
 			text
 		}) : /* @__PURE__ */ h(Command, {
@@ -7875,10 +7928,8 @@ const register = (on, options) => {
 				text
 			}),
 			elements,
-			id: `command-${index}`,
-			language,
-			source: text
-		});
+			id: `command-${index}`
+		}, await drawCode(text));
 		return /* @__PURE__ */ h(Card, {
 			action: drawAction({
 				id: "copy",
@@ -7887,12 +7938,7 @@ const register = (on, options) => {
 			}),
 			elements,
 			language
-		}, lines === null ? /* @__PURE__ */ h(Source, {
-			elements,
-			language,
-			source,
-			wrap: isPlainText(language) ? "truncate-end" : "wrap"
-		}) : lines.map(drawLine));
+		}, lines === null ? await drawCode(source) : await Promise.all(lines.map(drawLine)));
 	});
 };
 export { register };
