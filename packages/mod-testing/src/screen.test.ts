@@ -24,6 +24,9 @@ describe(endsLikeRow, () => {
     { row: "❯ end 1⃣ ", text: "end 1️⃣" },
     { row: "❯ 你好", text: "你好" },
     { row: "❯ नमस्ते", text: "नमस्ते" },
+    { row: "❯ to 🇩🇪you", text: "to 🇩🇪  you" },
+    { row: "❯ Look ", text: " " },
+    { row: "  ", text: "\n" },
   ])("compares $text with the row $row", ({ ends = true, row, text }) => {
     expect(endsLikeRow(text, row)).toBe(ends);
   });

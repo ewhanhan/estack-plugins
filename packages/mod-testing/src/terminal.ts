@@ -56,9 +56,8 @@ type Found = Region & { readonly cells: Screen };
  */
 export type ClaudeTerminal = Omit<TuiTest, "submit" | "type" | "write"> & {
   /**
-   * Writes at the cursor of the prompt box, and waits until the text is there. Spaces and
-   * line breaks at the end are left out. Claude Code takes more than 800 letters at once for
-   * a paste, so write a longer text in parts.
+   * Writes at the cursor of the prompt box, and waits until the text is there. Claude Code
+   * takes more than 800 letters at once for a paste, so write a longer text in parts.
    */
   readonly draft: (text: string) => Promise<void>;
   /**
@@ -135,17 +134,9 @@ export const startClaude = async ({
     return cells.map(({ char }) => char).join("");
   };
 
-  const draft = async (text: string) => {
-    const typed = text.trimEnd();
-
-    if (typed.length > LONGEST_TEXT) {
-      throw new Error(
-        `Claude Code takes more than ${LONGEST_TEXT} letters at once for a paste. Write the text in parts, with draft.`
-      );
-    }
-
+  const write = async (text: string) => {
     const before = await readRowToCursor();
-    await terminal.type(typed);
+    await terminal.type(text);
     const latest = Date.now() + SAME_ROW_TIMEOUT;
 
     await expect
@@ -154,17 +145,36 @@ export const startClaude = async ({
           const row = await readRowToCursor();
           const isNew = row !== before || Date.now() > latest;
 
-          return isNew && endsLikeRow(typed, row);
+          return isNew && endsLikeRow(text, row);
         },
-        { ...PATIENCE, message: `the prompt box should have "${typed}"` }
+        { ...PATIENCE, message: `the prompt box should have "${text}"` }
       )
       .toBe(true);
+  };
+
+  const draft = async (text: string) => {
+    if (text.length > LONGEST_TEXT) {
+      throw new Error(
+        `Claude Code takes more than ${LONGEST_TEXT} letters at once for a paste. Write the text in parts, with draft.`
+      );
+    }
+
+    const lines = text.replaceAll(/\r\n?/gu, "\n");
+    const words = lines.trimEnd();
+
+    if (words !== "") {
+      await write(words);
+    }
+
+    if (words !== lines) {
+      await write(lines.slice(words.length));
+    }
   };
 
   const claude: ClaudeTerminal = Object.assign(terminal, {
     draft,
     submit: async (text: string) => {
-      await draft(text);
+      await draft(text.trimEnd());
       await terminal.press("Enter");
     },
     turnWheel: async (
@@ -217,9 +227,8 @@ export type Terminal = {
   /** Stores what the terminal shows last, and ends Claude Code. */
   readonly close: () => Promise<void>;
   /**
-   * Writes at the cursor of the prompt box, and waits until the text is there. Spaces and
-   * line breaks at the end are left out. Claude Code takes more than 800 letters at once for
-   * a paste, so write a longer text in parts.
+   * Writes at the cursor of the prompt box, and waits until the text is there. Claude Code
+   * takes more than 800 letters at once for a paste, so write a longer text in parts.
    */
   readonly draft: (text: string) => Promise<void>;
   /** Presses one key, such as "Up" or "Control+x". */

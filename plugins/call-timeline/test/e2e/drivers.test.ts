@@ -214,6 +214,19 @@ test("a draft is in the prompt box as soon as it's written, and isn't sent", asy
   expect(session.requests).toEqual([]);
 });
 
+test("a draft in parts has each space and line break, and none of them sends it", async ({
+  session,
+  terminal,
+}) => {
+  await terminal.draft("One ");
+  await terminal.draft("two.\r\nThree.\n");
+  await terminal.draft("\n");
+  await terminal.draft("  Four.");
+
+  expect(await terminal.readPromptBox()).toBe("One two.\nThree.\n\n  Four.");
+  expect(session.requests).toEqual([]);
+});
+
 test("a text that Claude Code would take for a paste is refused", async ({
   terminal,
 }) => {

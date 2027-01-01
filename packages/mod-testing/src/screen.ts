@@ -5,13 +5,14 @@ const LETTERS = new Intl.Segmenter();
 /** What a terminal shows, row by row, and cell by cell. A wide letter takes two cells. */
 export type Screen = readonly (readonly string[])[];
 
-const readFirstPoints = (text: string) =>
+const readWords = (text: string) =>
   Array.from(
     LETTERS.segment(text.normalize()),
     ({ segment: [first = ""] }) => first
   )
     .join("")
-    .trimEnd();
+    .trimEnd()
+    .split(/\s+/u);
 
 /**
  * Whether a text ends the way a row of the prompt box does, up to the cursor. The row may
@@ -22,12 +23,19 @@ const readFirstPoints = (text: string) =>
  * A letter can consist of several code points, such as a flag, or a thumb with a skin tone.
  * Often, a terminal has only the first of them in front of the cursor. So that is what
  * counts.
+ *
+ * Spaces can't be seen at the end of a full row, and a letter that is wider than Claude Code
+ * thinks covers those behind it. So spaces don't count, and every row ends like a text that
+ * has nothing else.
  */
 export const endsLikeRow = (text: string, row: string) => {
-  const word = readFirstPoints(row).split(/\s/u).at(-1) ?? "";
-  const written = readFirstPoints(text);
+  const word = readWords(row).at(-1) ?? "";
+  const written = readWords(text).join("");
 
-  return word !== "" && (written.endsWith(word) || word.endsWith(written));
+  return (
+    written === "" ||
+    (word !== "" && (written.endsWith(word) || word.endsWith(written)))
+  );
 };
 
 /**
