@@ -25,7 +25,7 @@ const SECOND = 1000;
 export type Step<Page> = {
   /** What it does, for the list of all steps. */
   readonly about: string;
-  readonly run: (page: Page, words: string) => Promise<void>;
+  readonly run: (page: Page, words: string) => Promise<void> | void;
   /** What comes after its name and a colon, such as `<text>`. */
   readonly words?: string;
 };
