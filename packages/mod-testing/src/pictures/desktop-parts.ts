@@ -1,16 +1,17 @@
 import type { Archive } from "./archive.ts";
 
 const PARTS = {
+  abovePrompt: {
+    mark: 'component:"AbovePrompt",instanceId:"above-prompt"',
+    pattern:
+      /(?<![\w$])(?<name>[\w$]+)=[\w$]+\(function\(\w+\)\{(?:(?!\(function\()[^])*?component:"AbovePrompt",instanceId:"above-prompt"/u,
+    what: "the place for mods above the prompt box",
+  },
   account: {
     mark: "Must call inside CurrentAccountProvider",
     pattern:
       /[\w$]\((?<name>[\w$]+)\);if\(!\w+\)throw [^;]*"Must call inside CurrentAccountProvider"/u,
     what: "the account that is signed in",
-  },
-  codeBlocks: {
-    mark: " as EngineLeaves",
-    pattern: /(?<![\w$])(?<name>[\w$]+) as EngineLeaves\b/u,
-    what: "the part that draws code",
   },
   configuration: {
     mark: ".verificationPortalUrl&&",
@@ -29,12 +30,6 @@ const PARTS = {
       /function (?<name>[\w$]+)\(\w+\)\{[^{}]*\{mode:[^{}]*fontMono:[^{}]*pageBackground:/u,
     what: "the root of the design system",
   },
-  draw: {
-    mark: 'setAttribute("data-engine-tree"',
-    pattern:
-      /function (?<name>[\w$]+)\((?:(?!function )[^])*?setAttribute\("data-engine-tree"/u,
-    what: "the function that draws a pane",
-  },
   queries: {
     mark: "use QueryClientProvider to set one",
     pattern:
@@ -46,6 +41,23 @@ const PARTS = {
     pattern:
       /(?<![\w$])(?<name>[\w$]+)=class\{[^{}]*constructor\(\w+=\{\}\)\{[^{}]*\.queryCache\|\|new /u,
     what: "the store of what it has loaded",
+  },
+  readAnswer: {
+    mark: "client_modules:",
+    pattern:
+      /function (?<name>[\w$]+)\((?:(?!function )[^])*?"tree"in \w+\?\w+\.tree:void 0/u,
+    what: "the function that reads what a mod drew",
+  },
+  site: {
+    mark: "liftsHoverCards:",
+    pattern:
+      /(?<![\w$])(?<name>[\w$]+)=[\w$]+\(function\(\w+\)\{(?:(?!\(function\()[^])*?\{sessionId:[^{}]*liftsHoverCards:/u,
+    what: "the part that shows what a mod drew",
+  },
+  store: {
+    mark: "setEndpoint:",
+    pattern: /,(?<name>[\w$]+)=[\w$]+\([\w$]+,[\w$]+\);export\{/u,
+    what: "the part that asks Claude Code what a mod draws",
   },
   translations: {
     mark: '.displayName="IntlProvider"',
@@ -101,14 +113,16 @@ export const findParts = async (archive: Archive) => {
   };
 
   return {
+    abovePrompt: find(PARTS.abovePrompt),
     account: find(PARTS.account),
-    codeBlocks: find(PARTS.codeBlocks),
     configuration: find(PARTS.configuration),
     createRoot: find(PARTS.createRoot),
     designRoot: find(PARTS.designRoot),
-    draw: find(PARTS.draw),
     queries: find(PARTS.queries),
     queryClient: find(PARTS.queryClient),
+    readAnswer: find(PARTS.readAnswer),
+    site: find(PARTS.site),
+    store: find(PARTS.store),
     translations: find(PARTS.translations),
   };
 };

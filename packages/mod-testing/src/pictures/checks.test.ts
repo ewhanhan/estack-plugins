@@ -33,7 +33,7 @@ test("an error in the console of an app makes a picture broken, a warning doesn'
   expect(errors).toEqual(["The app reported an error: Bad prop"]);
 });
 
-test("a word that is cut off makes a picture broken, spaces don't", async ({
+test("a word that is cut off makes a picture broken, but not spaces or what is hidden", async ({
   page,
 }) => {
   await page.setContent(`
@@ -41,6 +41,7 @@ test("a word that is cut off makes a picture broken, spaces don't", async ({
       <div style="overflow: hidden; width: 100px"><span>npm test${" ".repeat(60)}</span></div>
       <div style="overflow: hidden; width: 100px">npm run a-long-script</div>
       <div style="overflow: auto; width: 100px">npm run another-script</div>
+      <div style="visibility: hidden; width: 300px">npm run a-hidden-script</div>
     </div>
   `);
 

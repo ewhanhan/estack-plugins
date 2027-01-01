@@ -29,10 +29,12 @@ export type ShowOptions = Pick<Drawing, "tree" | "view"> & {
 /** Shows a drawing as one of the apps does. */
 export type Show = (browser: Browser, options: ShowOptions) => Promise<Shown>;
 
-type Room = Pick<View, "columns" | "placement" | "rows">;
+type Room = Pick<View, "columns" | "rows"> & {
+  readonly placement?: View["placement"] | undefined;
+};
 
 const describeRoom = ({ columns, placement, rows }: Room) =>
-  `${columns} columns and ${rows} rows, ${placement}`;
+  [`${columns} columns and ${rows} rows`, placement ?? []].flat().join(", ");
 
 /**
  * Checks that an app gives a mod the room that it was drawn for. If not, the picture

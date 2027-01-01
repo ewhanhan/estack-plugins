@@ -6,8 +6,8 @@ type Outside = { readonly over: number; readonly words: string };
  * itself. What ends in "…", or what the person can scroll to, isn't lost. A flex box never
  * draws the "…", even when its style asks for one. Spaces can stick out, because nobody
  * misses them, and a mod can fill a block of code with them. So of an element in a line of
- * text, only the words count. The desktop app hides its elements in a shadow root, with
- * slots in it for the code.
+ * text, only the words count. What an app hides to measure with it doesn't count either. The
+ * desktop app hides its elements in a shadow root, with slots in it for the code.
  */
 export const findOutside = (site: Element) => {
   const siteEnd = site.getBoundingClientRect().right;
@@ -50,8 +50,11 @@ export const findOutside = (site: Element) => {
       }
 
       const { right, width } = node.getBoundingClientRect();
-      const { display, overflowX, textOverflow } = getComputedStyle(node);
-      const isHidden = width <= 1;
+
+      const { display, overflowX, textOverflow, visibility } =
+        getComputedStyle(node);
+
+      const isHidden = width <= 1 || visibility === "hidden";
 
       const isText = display === "inline" && node.textContent !== "";
 

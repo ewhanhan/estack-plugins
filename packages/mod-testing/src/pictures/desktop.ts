@@ -1,6 +1,9 @@
+import { expect } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import type { RenderElement } from "claude-code";
 
-import type { Mode } from "../drawing.ts";
+import type { Mode, View } from "../drawing.ts";
+import type { Mod } from "../mod.ts";
 import { openArchive } from "./archive.ts";
 import { findParts } from "./desktop-parts.ts";
 import type { Parts } from "./desktop-parts.ts";
@@ -11,6 +14,12 @@ import type { Show } from "./room.ts";
 
 const FILES = "/Applications/Claude.app/Contents/Resources/ion-dist.asar";
 const PAGE_MARGIN = 16;
+const TIMEOUT = 10_000;
+
+const WHOLE_DRAWING = `
+  [data-engine-site], :has(> [data-engine-site]) { max-height: none !important; }
+  [data-engine-site="Pane"] { margin: 0 !important; padding: 0 !important; }
+`;
 
 /** Opens the files of the desktop app that is installed. */
 export const openFiles = async () => await openArchive(FILES);
@@ -31,20 +40,17 @@ const openDesktop = async () => {
 
 let opened: ReturnType<typeof openDesktop> | undefined;
 
-type Page = {
+type PageProps = {
   readonly mode: Mode;
   readonly styles: readonly string[];
   readonly width: number;
 };
 
-const writePage = ({ mode, styles, width }: Page) => `<!doctype html>
+const writePage = ({ mode, styles, width }: PageProps) => `<!doctype html>
 <html class="cds-root" data-font="anthropic" data-mode="${mode}" data-theme="claude" lang="en">
-  <head>${styles.join("")}</head>
+  <head>${styles.join("")}<style>${WHOLE_DRAWING}</style></head>
   <body class="epitaxy-root bg-surface-1 text-primary font-sans" style="margin: 0">
-    <div id="picture" style="padding: ${PAGE_MARGIN}px; width: ${width}px">
-      <div class="min-h-0 min-w-0 text-body text-primary"><div id="pane"></div></div>
-    </div>
-    <div id="code"></div>
+    <div id="picture" style="padding: ${PAGE_MARGIN}px; width: ${width}px"></div>
   </body>
 </html>`;
 
@@ -58,32 +64,50 @@ type ReactElement = {
   readonly type: Component;
 };
 
+type Question = { readonly props: { readonly bodyColumns: number } };
+
+type Answer = {
+  readonly client_modules: Readonly<Record<string, string>>;
+  readonly drawn_by: readonly string[];
+  readonly hooked: boolean;
+  readonly props: Question["props"];
+  readonly rewritten: boolean;
+  readonly tree: RenderElement;
+};
+
+type ClaudeCode = {
+  readonly onOnEvent: () => () => null;
+  readonly uiRender: (
+    session: string,
+    question: Question
+  ) => Promise<object | null>;
+};
+
 type App = {
+  readonly abovePrompt: Component;
   readonly account: { readonly Provider: Component };
-  readonly codeBlocks: Component;
   readonly configuration: Component;
   readonly createRoot: (host: Element | null) => {
     readonly render: (element: ReactElement) => void;
   };
   readonly designRoot: Component;
-  readonly draw: (
-    pane: Element | null,
-    tree: RenderElement,
-    options: { readonly handlers: Readonly<Record<string, never>> }
-  ) => readonly unknown[];
   readonly queries: Component;
   readonly queryClient: new () => object;
+  readonly readAnswer: (answer: Answer) => object | null;
+  readonly site: Component;
+  readonly store: { readonly setEndpoint: (claude: ClaudeCode) => void };
   readonly translations: Component;
 };
 
 type Mounted = {
+  readonly mod: Mod;
   readonly mode: Mode;
   readonly parts: Parts;
   readonly tree: RenderElement;
 };
 
 /* oxlint-disable unicorn/consistent-function-scoping -- The page gets the function alone, without what is around it. */
-const mountInPage = async ({ mode, parts, tree }: Mounted) => {
+const mountInPage = async ({ mod, mode, parts, tree }: Mounted) => {
   const found = await Promise.all(
     Object.entries(parts).map(async ([part, { name, path }]) => {
       // SAFETY: Of what the file exports, only the part is read below.
@@ -107,13 +131,48 @@ const mountInPage = async ({ mode, parts, tree }: Mounted) => {
   });
 
   const ignore = () => null;
-  const pane = document.querySelector("#pane");
-  const leaves = app.draw(pane, tree, { handlers: {} });
+  const { body, fonts } = document;
+  const { fontFamily, fontSize } = getComputedStyle(body);
+  await fonts.load(`${fontSize} ${fontFamily}`);
 
-  const codeBlocks = createElement(app.codeBlocks, { leaves, onPress: ignore });
+  app.store.setEndpoint({
+    onOnEvent: () => ignore,
+    uiRender: async (_session, { props }) => {
+      body.dataset["columns"] = String(props.bodyColumns);
+
+      const answer = app.readAnswer({
+        props,
+        tree,
+        client_modules: {},
+        drawn_by: [mod.name],
+        hooked: true,
+        rewritten: false,
+      });
+
+      if (answer === null) {
+        reportError(new Error("It can't read what the mod drew"));
+      }
+
+      return await Promise.resolve(answer);
+    },
+  });
+
+  const session = { sessionId: "picture" };
+
+  const site =
+    mod.site.component === "Pane"
+      ? createElement(app.site, {
+          ...session,
+          component: "Pane",
+          instanceId: mod.site.id,
+          isHeld: false,
+          onHeldChange: ignore,
+          propsOf: (room: Question["props"]) => room,
+        })
+      : createElement(app.abovePrompt, { ...session, isWorking: false });
 
   const withQueries = createElement(app.queries, {
-    children: codeBlocks,
+    children: site,
     client: new app.queryClient(),
   });
 
@@ -140,33 +199,46 @@ const mountInPage = async ({ mode, parts, tree }: Mounted) => {
     mode,
   });
 
-  app.createRoot(document.querySelector("#code")).render(root);
-  await document.fonts.ready;
-
-  const cell = document.createElement("span");
-  cell.style.cssText = "position: absolute; width: 1ch";
-  pane?.after(cell);
-  const { width } = cell.getBoundingClientRect();
-  cell.remove();
-
-  return Math.floor((pane?.clientWidth ?? 0) / width);
+  app.createRoot(document.querySelector("#picture")).render(root);
 };
 
 /* oxlint-enable unicorn/consistent-function-scoping */
 
+const waitForRoom = async (
+  page: Page,
+  view: View,
+  errors: readonly string[]
+) => {
+  const readColumns = async () =>
+    await page.evaluate(() => Number(document.body.dataset["columns"]));
+
+  try {
+    await expect.poll(readColumns, { timeout: TIMEOUT }).toBe(view.columns);
+  } catch {
+    checkRoom(view, { columns: await readColumns() }, errors);
+  }
+};
+
 /**
- * Shows a pane with the files of the desktop app that is installed, unchanged. It runs
- * only the part of the app that draws panes, so there is no conversation beside it. The
- * app reads how wide a pane is in columns: as many as zeros fit in it.
+ * Shows what a mod drew with the files of the desktop app that is installed, unchanged. It
+ * runs only the part of the app that shows mods, so there is no conversation beside it. This
+ * plays Claude Code, which the app asks for the drawing. The app measures the room for the
+ * mod itself.
  *
- * For a link in a text, the app wants to know who is signed in and what it is configured
- * for. It gets an account without anything in it.
+ * It measures in zeros of its own font. So the font has to be there first, as it is in the
+ * real app. For a link in a text, the app wants to know who is signed in and what it is
+ * configured for. It gets an account without anything in it.
  *
- * In the end, the window is as high as the page, so that nothing scrolls. While a page
- * scrolls, Chrome draws what sticks to its edge apart from the rest, such as the button
- * that copies code. A picture that goes beyond the window sometimes misses that.
+ * The app shows some lines of a mod at a time. Here it shows all of them. In the end, the
+ * window is as high as the page, so that nothing scrolls. While a page scrolls, Chrome draws
+ * what sticks to its edge apart from the rest, such as the button that copies code. A picture
+ * that goes beyond the window sometimes misses that. Beside a pane, the app leaves a little
+ * room for the frame of what has the focus. Nothing has it here, so that room is left out.
  */
-export const showInDesktop: Show = async (browser, { mode, tree, view }) => {
+export const showInDesktop: Show = async (
+  browser,
+  { mod, mode, tree, view }
+) => {
   opened ??= openDesktop();
   const { archive, parts, styles } = await opened;
 
@@ -179,8 +251,9 @@ export const showInDesktop: Show = async (browser, { mode, tree, view }) => {
 
   await page.goto("/");
 
-  const columns = await page.evaluate(mountInPage, { mode, parts, tree });
-  checkRoom(view, { columns }, errors);
+  await page.evaluate(mountInPage, { mod, mode, parts, tree });
+
+  await waitForRoom(page, view, errors);
   await waitUntilLoaded();
 
   await page.setViewportSize({
@@ -188,7 +261,7 @@ export const showInDesktop: Show = async (browser, { mode, tree, view }) => {
     width: view.window.width,
   });
 
-  const site = page.locator("#pane");
+  const site = page.locator("[data-engine-site]");
   errors.push(...(await site.evaluate(findOutside)));
 
   return {
