@@ -1,9 +1,8 @@
-import { readFile } from "node:fs/promises";
 import path from "node:path";
 
 import { createHome, startClaude } from "@estack/mod-testing";
+import { readLines, readTree } from "@estack/mod-testing/pictures";
 import { expect } from "@playwright/test";
-import type { RenderElement } from "claude-code";
 
 import type { View } from "../../plugin/test/views.ts";
 import { test } from "../fixtures/picture.fixture.ts";
@@ -24,39 +23,13 @@ const SIDEBAR: View = {
   window: { height: 1600, width: 292 },
 };
 
-const readTree = async (name: string) =>
-  // SAFETY: The files in that folder are drawings of the pane.
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- See above.
-  JSON.parse(
-    await readFile(path.join(import.meta.dirname, "real", name), "utf-8")
-  ) as RenderElement;
-
-const readLines = (element: Element) => {
-  const lines = new Map<number, string>();
-  const range = document.createRange();
-  const texts = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
-
-  while (texts.nextNode() !== null) {
-    const { currentNode: node } = texts;
-
-    for (const { 0: word, index } of (node.textContent ?? "").matchAll(
-      /\S+\s*/gu
-    )) {
-      range.setStart(node, index);
-      range.setEnd(node, index + 1);
-      const { top } = range.getBoundingClientRect();
-      lines.set(top, `${lines.get(top) ?? ""}${word}`);
-    }
-  }
-
-  return [...lines.values()].map((line) => line.trim());
-};
+const REAL = path.join(import.meta.dirname, "real");
 
 test.describe("as in a screenshot of the real app", () => {
   test("the desktop app draws cards of 46 pixels, right below each other", async ({
     showDrawing,
   }) => {
-    const tree = await readTree("desktop.json");
+    const tree = await readTree(path.join(REAL, "desktop.json"));
     const { site } = await showDrawing({ tree, view: DESKTOP }, "light");
     const cards = site.getByRole("button");
     const first = await cards.nth(0).boundingBox();
@@ -69,10 +42,10 @@ test.describe("as in a screenshot of the real app", () => {
   test("VS Code breaks a long command at the same words", async ({
     showDrawing,
   }) => {
-    const tree = await readTree("vscode.json");
+    const tree = await readTree(path.join(REAL, "vscode.json"));
     const { site } = await showDrawing({ tree, view: SIDEBAR }, "dark");
     const buttons = site.getByRole("button");
-    const lines = await buttons.nth(1).evaluate(readLines);
+    const lines = await readLines(buttons.nth(1));
     const reveal = await buttons.nth(2).boundingBox();
 
     expect(lines).toEqual([

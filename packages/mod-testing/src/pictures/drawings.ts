@@ -3,6 +3,7 @@ import { cp, readFile, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 
+import type { RenderElement } from "claude-code";
 import { z } from "zod";
 
 import type { Drawing } from "../drawing.ts";
@@ -104,3 +105,12 @@ export const readDrawings = async (mod: Mod) =>
   // SAFETY: `drawCases` wrote the file.
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- See above.
   JSON.parse(await readFile(findFile(mod), "utf-8")) as readonly Drawing[];
+
+/**
+ * Reads what a mod drew once from a file, such as what it drew when somebody took a
+ * screenshot of the real app.
+ */
+export const readTree = async (file: string) =>
+  // SAFETY: The caller names a file with the `tree` of a drawing.
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- See above.
+  JSON.parse(await readFile(file, "utf-8")) as RenderElement;
