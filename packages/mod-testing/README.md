@@ -55,7 +55,7 @@ Use it for what `claude plugin test` can't show: the prompt box, the screen of a
 
    `site` says where your mod draws. For a pane, it has the `id` and the `title` that your mod opens it with. For the place above the prompt box, it's `{ component: "AbovePrompt" }`. The package can't find a mod that draws in another place yet, such as in an answer.
 
-5. Write the test in `test/e2e/look.test.ts`. The scenario says what Claude does. Its `answer` gets the whole conversation each time, and returns what Claude says or does next. A call and its result are in there too, but only with their type and the ID of the call. Claude Code adds texts of its own, and in the first turn one of them comes after the prompt. So look for a prompt in all `blocks`, not in the last one:
+5. Write the test in `test/e2e/look.test.ts`. The scenario says what Claude does. Its `answer` gets the whole conversation each time, and returns what Claude says or does next. A call and its result are in there too, but only with their type and the ID of the call. Claude Code adds texts of its own, and in the first turn one of them comes after the prompt. So look for what the person said in all `blocks`, not only in the last one:
 
    ```ts
    import { createModTest } from "@estack/mod-testing";
@@ -82,28 +82,76 @@ Use it for what `claude plugin test` can't show: the prompt box, the screen of a
    });
    ```
 
-6. Build your mod, and run the test:
+6. Build your mod, and run the test. It needs no browser:
 
    ```bash
    pnpm exec vp pack && pnpm exec playwright test
    ```
+
+7. Add the command to `scripts` in the `package.json` of your mod, because `pnpm run verify` doesn't run these tests:
+
+   ```json
+   "test:e2e": "vp pack && playwright test"
+   ```
+
+## Test it behind an app
+
+`startApp` starts Claude Code as the desktop app or VS Code does. Your mod may look different there, and have other buttons. This test goes into the same file as the first one:
+
+```ts
+import { expect } from "@playwright/test";
+
+test("forgets the command when you clear the pane (desktop)", async ({
+  startApp,
+}) => {
+  const app = await startApp({
+    app: "desktop",
+    columns: 80,
+    placement: "dock",
+    rows: 40,
+  });
+
+  await app.say("Look around.");
+  await app.waitFor("ls");
+  await app.press("clear");
+
+  await expect.poll(app.read).not.toContain("ls");
+});
+```
+
+`columns` and `rows` are the room that the app gives to your mod. `placement` says where the app has put your pane. It's `null` for a mod above the prompt box.
+
+`say` waits until Claude has finished its turn. Your mod can still be at work then, for example because it asks the model. So wait for what it has to show.
+
+`press` takes the `key` that you gave to a `Button` in your mod.
+
+The app itself isn't there, only the Claude Code behind it. So such a test can't show how the app draws your mod. It can't read or click a `Client` either, because the app would run that.
 
 ## Use what a test gets
 
 | Name | What it is |
 | --- | --- |
 | `terminal` | Claude Code in a terminal without a window. It can `submit` a prompt or a command, or `draft` one without sending it, `press` a key, `click`, `clickText`, `scroll` and `resize`. `read` gives what your mod shows, `readPromptBox` the text in the prompt box, and `readScreen` the whole screen |
-| `startApp` | Starts Claude Code as the desktop app or VS Code does. It gives you the parts that your mod draws there, and can `say` something, and `press` or `choose` a part. `fills` has what your mod has put in the prompt box of the app |
-| `session` | The folders of the session in `session.home`, all that Claude Code has asked so far in `session.requests`, and all that Claude has answered in `session.answers` |
-| `scenario`, `window` | What Claude does, and the size of the terminal. Choose others with `test.use({ window: { height: 30, width: 90 } })` |
+| `startApp` | Starts Claude Code as the desktop app or VS Code does. It can `say` a prompt or a command, and `press` a button or `choose` a value by the `key` of the part. `read` gives what your mod shows, `readParts` the parts that it draws, and `fills` what it has put in the prompt box of the app. To look at one part, such as the label of a button, give the parts to `findPart` |
+| `session` | The folders of the session in `session.home`, each request that `answer` got in `session.requests`, and what it gave in `session.answers` |
+| `scenario`, `window` | What Claude does, and the size of the terminal, which has 160 columns and 44 rows. Choose others with `test.use({ window: { height: 30, width: 90 } })` |
 
 A scenario can also connect servers, set variables, and put a stand-in in the place of a program that mustn't really run, such as `gh`. [`src/session.ts`](src/session.ts) describes how. The types in [`src/index.ts`](src/index.ts) describe the rest.
 
-Every test has a session of its own, in a folder of its own, so all of them can run at once.
+Every test has a session of its own, in a folder of its own, so all of them can run at once. Your mod starts with the default of each of its settings.
 
-After each action, wait for what it has to change. `terminal.waitFor` waits until your mod shows a text. For the prompt box, use `expect.poll` of Playwright with `terminal.readPromptBox`, and for what is elsewhere, such as the answer of a command, with `terminal.readScreen`. The whole screen also has the prompts that were sent already, and they look the same as one in the prompt box. `readWhenStill` reads something until it no longer changes. Use it only where you don't know what to wait for.
+After each action, wait for what it has to change. `waitFor` of a terminal or an app waits up to 10 seconds until your mod shows a text. For all else, use `expect.poll` of Playwright:
 
-The same goes for keys. When a digit presses a button of your mod, Claude Code first waits a moment, because you could be typing a longer number. A second key in that moment sends both to the prompt box.
+- with `read`, for a text that has to go away. It gives `""` when your mod shows nothing
+- with `terminal.readPromptBox`, for the prompt box
+- with `terminal.readScreen`, for what is elsewhere, such as the answer of a command. The whole screen also has the prompts that were sent already, and they look the same as one in the prompt box
+
+`readWhenStill` reads something until it no longer changes. Use it only where you don't know what to wait for.
+
+A key can press a button of your mod, or go to the prompt box:
+
+- Above the prompt box, a digit presses a button only while the box is empty. Claude Code first waits a moment, because you could be typing a longer number. A second key in that moment sends both to the box. So wait for what the first one changes
+- In a pane, a key presses a button only after a click into the pane, and until you press `Escape`
 
 `draft` writes at the cursor and waits until the prompt box has the text, and `submit` then presses Enter. While Claude Code starts, it can lose an Enter that comes right behind a prompt. That's why `terminal` has no way to write both at once.
 
@@ -120,7 +168,7 @@ const SLOW: Scenario = {
 };
 
 const SILENT: Scenario = {
-  answer: async () => await new Promise<never>(() => {}),
+  answer: async () => await Promise.withResolvers<never>().promise,
 };
 
 const OVERLOADED: Scenario = { answer: () => ({ failure: 529 }) };
@@ -136,21 +184,27 @@ await terminal.press("Control+u");
 
 ## Test what your mod asks the model
 
-When your mod calls `$.model.complete({ from: {}, … })`, the conversation goes along, and the request goes to `answer` too. Tell it from the others by a text of its prompt, which is in the last of the `blocks`:
+When your mod calls `$.model.complete({ from: {}, … })`, the conversation goes along, and the request goes to `answer` too. Tell it from the others by a text of your mod's prompt, which is in the last of the `blocks`:
 
 ```ts
+const asksForColor = ({ blocks }: ModelRequest) =>
+  blocks.at(-1)?.text.includes("Name a color") === true;
+
 const COLORS: Scenario = {
-  answer: ({ blocks }) =>
-    blocks.at(-1)?.text.includes("Name a color") === true
-      ? { words: "Blue." }
-      : { words: "Finished." },
+  answer: (request) =>
+    asksForColor(request) ? { words: "Blue." } : { words: "Finished." },
 };
 ```
 
-`session.requests` has all requests so far. With it, a test can check what your mod asks, how often, and whether Claude Code still waits for the answer:
+With `session.requests`, a test can check what your mod asks, how often, and whether Claude Code gave up before the answer came. Your mod can show that it asks a moment before the request is there. So wait for the request before you click the button that stops it:
 
 ```ts
-await expect.poll(() => session.requests.at(-1)?.signal.aborted).toBe(true);
+const hasGivenUp = () =>
+  session.requests.findLast(asksForColor)?.signal.aborted;
+
+await expect.poll(hasGivenUp).toBe(false);
+await terminal.clickText("Stop");
+await expect.poll(hasGivenUp).toBe(true);
 ```
 
 A request without `from` has another form, which the package can't answer yet. Then the session fails, and says so.
@@ -211,11 +265,11 @@ Each test also leaves these files in its folder below `outputDir`:
 
 | File | What it has |
 | --- | --- |
-| `claude-debug.log`, `claude-1-debug.log` | The log of Claude Code |
+| `claude-debug.log`, `claude-1-debug.log` | The log of Claude Code. `latest` is a link to the last one |
 | `claude-screen.txt`, `claude-screen.png` | What the terminal showed last. tui-test can't draw every sign, such as "⚗︎". Then there's no picture, and `claude-screen-no-picture.txt` says why |
 | `claude-1-messages.log` | What the app and Claude Code said to each other. Long messages are cut off. If Claude Code ended by itself, its last words are here |
 | `claude-1-last-drawing.json` | What the mod drew last for the app, in full |
-| `api.jsonl` | Each request of Claude Code, in order. `answer` is what it got: what Claude said, the calls that it made, or a failure. It's `null` if Claude Code stopped waiting before that. `asked` is what was new in the conversation, such as the result of a call. `settings` is the rest, such as the tools. If your scenario had no answer, `mistake` says why. Long texts are cut off |
+| `api.jsonl` | Each request of Claude Code, in order. It also has those that the package answers by itself, such as the one for a title of the session. `answer` is what it got: what Claude said, the calls that it made, or a failure. It's `null` if Claude Code stopped waiting before that. `asked` is what was new in the conversation, such as the result of a call. `settings` is the rest, such as the tools. If your scenario had no answer, `mistake` says why. Long texts are cut off |
 | `home` | The home folder of the session: its transcript and saved results in `settings/projects`, and the files of the project |
 
 The number counts the apps that the test has started.
@@ -230,7 +284,7 @@ The number counts the apps that the test has started.
 | `src/serve.ts`, `src/tool-answer.ts` | Stand in for a connected server |
 | `src/terminal.ts`, `src/screen.ts` | Start Claude Code in a terminal, act as the person in front of it, and find a text on its screen |
 | `src/site.ts` | Finds your mod on that screen, by the marks that Claude Code draws around it, such as the `✕` of a pane, or the `[-]` above the prompt box. An update can change them |
-| `src/app.ts`, `src/parts.ts` | Start Claude Code as an app does, and find the parts of what a mod draws. The messages between the two aren't documented, so an update of Claude Code can change them |
+| `src/app.ts`, `src/parts.ts` | Start Claude Code as an app does, and read what a mod draws there, as a text or part by part. The messages between the two aren't documented, so an update of Claude Code can change them |
 | `src/drive.ts`, `src/play.ts` | Start a session for an agent, and for a person |
 | `src/own-calls.ts` | Adds the calls of the step `call` to a scenario |
 | `src/run-session.ts`, `recorder/` | Run such a session, and add the command `/calls`, which is a mod too |

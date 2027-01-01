@@ -232,9 +232,9 @@ export type Terminal = {
   readonly read: () => Promise<string>;
   /**
    * Reads the text in the prompt box. The gray hint in an empty box isn't part of it. A line
-   * that is too long for the window comes as more than one. Lines that the box has no room
-   * for are missing. Null when there is no prompt box, for example while Claude Code asks for
-   * permission.
+   * that is too long for the window comes as more than one. Each line break is a `\n`, and the
+   * indent of the box isn't part of the text. Lines that the box has no room for are missing.
+   * Null when there is no prompt box, for example while Claude Code asks for permission.
    */
   readonly readPromptBox: () => Promise<string | null>;
   /** Reads all that the terminal shows, also what isn't from the mod. */
