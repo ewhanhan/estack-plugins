@@ -33,7 +33,9 @@ claude --plugin-dir plugin
 
 `claude plugin test` runs a mod without Claude Code around it. To see what a mod does in a real session, in a terminal and behind an app, use [`packages/mod-testing`](packages/mod-testing/README.md). The tests of What's next are a small example, and those of the timeline a large one.
 
-The package also has the answers that most mods need in `claude plugin test`. Its README says [how to use them](packages/mod-testing/README.md#share-answers-between-tests-of-claude-plugin-test).
+The package also takes pictures of a mod in a terminal, in the desktop app and in VS Code. [Its page about pictures](packages/mod-testing/PICTURES.md) says how.
+
+And it has the answers that most mods need in `claude plugin test`. Its README says [how to use them](packages/mod-testing/README.md#share-answers-between-tests-of-claude-plugin-test).
 
 ## See whether a test catches a bug
 

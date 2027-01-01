@@ -1,7 +1,7 @@
 {
   "name": "@estack/mod-testing",
   "private": true,
-  "description": "Runs a mod in a real Claude Code session, for its tests and for whoever tries it out.",
+  "description": "Tests a mod in real Claude Code sessions, and takes pictures of it in each app.",
   "license": "MIT",
   "type": "module",
   "exports": {

@@ -34,6 +34,16 @@ Run the commands on this page in `plugins/whats-next`.
 | `test/mod.ts` | Says what `packages/mod-testing` has to know about the mod |
 | `test/drive.ts` | The driver. It lets an agent go through a session, step by step |
 
+## Look at the suggestions in every app
+
+A terminal, the desktop app and VS Code each show the suggestions in another way. This command takes a picture of each case in `plugin/test/cases.ts`, in every window in `plugin/test/views.ts`, and compares it with the one that you approved:
+
+```bash
+pnpm run test:visual
+```
+
+[The page about pictures](../../packages/mod-testing/PICTURES.md) says what that needs, how to see what your change does, what the pictures don't show, and what to do when one is broken.
+
 ## Run whole sessions
 
 `pnpm run test` puts stand-ins in the place of Claude Code. So it shows what the mod does, but not what Claude Code makes of that: whether a suggestion arrives in the prompt box, whether a request ends when you dismiss it, and what Claude gets to read. An update of Claude Code can change each of these.

@@ -28,7 +28,7 @@ First see whether all is well: `pnpm run drive turn "click:sleep 0.2" "see:No ou
 | What the pane looks like, its texts or its widths | [The pictures](#verify-how-the-pane-looks) |
 | What the mod reads from a call, a click, the keys or the scrolling | [Whole sessions](#check-what-it-shows-in-a-real-session) |
 | The space inside a card, or how wide its parts are | `pnpm run test:visual edge.test width.test real.test`, which measures it |
-| Code in `src/` that shouldn't change what the pane shows | `pnpm run test`, and [the drawings](#compare-the-drawings) |
+| Code in `src/` that shouldn't change what the pane shows | `pnpm run test`, and what the mod draws: "Check that a change draws the same" in `packages/mod-testing/PICTURES.md` of the repository |
 | Only `test/` | `pnpm run check`, and the tests that use it |
 | Nothing, but Claude Code or an app was updated | All of it |
 
@@ -41,22 +41,12 @@ A run of the pictures ends with an error as long as one waits for approval. So r
 1. **Before you edit**, run `BASELINE=before pnpm run test:visual -u all`. It stores how the pane looks now in `test/out/baselines/before`. The approved pictures stay as they are.
 2. Make the change.
 3. Run `pnpm run test`, and then `BASELINE=before pnpm run test:visual`. Both build the mod, so don't run them at the same time. What differs comes from your change, and not from an update of an app.
-4. **Look at the pictures yourself.** When many changed, or to find out what a change did, begin with `test/out/visual/changes`. It has only the parts that differ, before above now. It doesn't show what is around them, so it doesn't replace the sheets. Then read every sheet that the run lists at its end. Each is a picture in `test/out/visual/sheets` with all the widths of one case in one app. A high one is in several parts, such as `a-long-change-cards-dark-desktop-1-of-3.png`, and you have to read all of them. Look for text that is cut off, parts that overlap, columns that don't line up, and things that are missing. Look at the narrowest width first. Before you call something broken, read "What the pictures don't show" in `CONTRIBUTING.md`.
+4. **Look at the pictures yourself.** When many changed, or to find out what a change did, begin with `test/out/visual/changes`. It has only the parts that differ, before above now. It doesn't show what is around them, so it doesn't replace the sheets. Then read every sheet that the run lists at its end. Each is a picture in `test/out/visual/sheets` with all the widths of one case in one app. A high one is in several parts, such as `a-long-change-cards-dark-desktop-1-of-3.png`, and you have to read all of them. Look for text that is cut off, parts that overlap, columns that don't line up, and things that are missing. Look at the narrowest width first. Before you call something broken, read "What the pictures don't show" in `packages/mod-testing/PICTURES.md` of the repository.
 5. If a picture looks wrong, fix the code, and go back to step 3.
 6. Tell the user what changed in each app, and show them the sheets that matter. The end of the run says how much each picture changed, and where.
 7. If all of them look as the user wants, run `pnpm run test:visual` without `BASELINE`. It can list more pictures, because an app was updated since they were approved. Look at those too, and tell the user. Then run `pnpm run test:visual -u all`. Never approve a picture that you didn't look at.
 
 If nothing changed though you expected it, the cases don't show your change. Add one to `CASES` in `plugin/test/cases.ts`.
-
-## Compare the drawings
-
-When you only clean up code, the mod has to draw the same as before in every case. That is quicker to find out than with pictures, and exact:
-
-```bash
-pnpm exec vp pack && node test/helpers/pictures/draw.ts && cp test/out/visual/drawings.json test/out/before.json
-```
-
-Make the change, and do the first two again. Then `cmp test/out/before.json test/out/visual/drawings.json` has to say nothing. To see that a case covers your code, break it on purpose once: then the files have to differ.
 
 ## Check what it shows in a real session
 
@@ -117,18 +107,12 @@ Each run ends what it started, and removes its folder in `/private/tmp/call-time
 
 ## When a picture is broken
 
-- **"… sticks out by … pixels"**: a text or a part of the pane is wider than its place, so the person can't read all of it. Fix the code in `src`, not the check.
-- **"Failed to take two consecutive stable screenshots"**: something in the page moves all the time, so no picture of it can be compared. Find out what, and whether it moves in the real app too.
-- **It fails in one run, and passes in the next**: draw it many times, with `-g` and its name and `--repeat-each=20`. The run then says how often it came out in which way. Find out what differs, and repair that. Don't approve it, and don't add a retry.
+`packages/mod-testing/PICTURES.md` of the repository says what each message means and what to do, under "When a picture is broken". Two are only about the timeline:
+
 - **"The pane was drawn without what … shows when it's expanded"**: in this width, the mod left out the expanded call, or what is below its line. The message names the stored drawing.
-- **"covers the frame on the right"**: in the terminal, a text is wider than its place and runs over the frame. Fix the code in `src`.
-- **"no longer has …"** or **"no longer shows what a mod draws …"**: an update moved something in the app. Find it in the app's new code, for example with `pnpm --filter mod-testing run search desktop "structuredPatch"`, and correct the file that the message names. Don't copy the app's code into the repository, and don't draw a replacement for it.
-- **"The code of the app failed: …"**: the app's own code stopped with an error. Mostly it asks for something that `desktop.ts` or `vscode.ts` in `packages/mod-testing/src/pictures` doesn't give it.
-- **"The app reported an error: …"**: the app wrote an error to its console, and went on. Find out what it says before you trust the picture.
-- **"gives the mod … But its view says …"**: the app now gives the pane another room. If another message comes before it, repair that first. If not, correct the numbers in `plugin/test/views.ts`.
-- **"The test kit couldn't draw every case"**: the mod or a case failed. The error is below the message.
-- **"Nothing draws these approved pictures any more"**: a case or a width is gone or has another name. If that is on purpose, tell the user which pictures those are, and delete them from the folder that the message names.
 - **`test/visual/real.test.ts` fails**: ask the user for a new screenshot of the real app before you change a number there.
+
+Before you delete approved pictures that nothing draws any more, tell the user which ones those are.
 
 ## What this can't tell
 

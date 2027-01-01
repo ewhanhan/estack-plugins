@@ -2,7 +2,9 @@
 
 `@estack/mod-testing` starts the Claude Code that you have installed, with your mod in it, and does there what a person does. A stand-in for the API plays Claude, so you need no account. The tools are the real ones. Your own settings and sessions stay as they are.
 
-Use it for what `claude plugin test` can't show: the prompt box, the screen of a terminal, the messages between an app and Claude Code, what Claude Code stores, what it asks the model, and what it does when the model is slow or fails. Test everything else with `claude plugin test`, which is faster.
+To see what your mod looks like in a terminal, in the desktop app and in VS Code, [take pictures of it](PICTURES.md).
+
+Use a session for what `claude plugin test` can't show: the prompt box, the screen of a terminal, the messages between an app and Claude Code, what Claude Code stores, what it asks the model, and what it does when the model is slow or fails. Test everything else with `claude plugin test`, which is faster.
 
 ## Write the first test
 
@@ -119,7 +121,7 @@ test("forgets the command when you clear the pane (desktop)", async ({
 
 `press` takes the `key` that you gave to a `Button` in your mod.
 
-The app itself isn't there, only the Claude Code behind it. So such a test can't show how the app draws your mod. It can't read or click a `Client` either, because the app would run that. There's no clipboard, so `$.ui.copy` tells your mod `no-clipboard`.
+The app itself isn't there, only the Claude Code behind it. So such a test can't show how the app draws your mod, and there are [pictures](PICTURES.md) for that. Nor can it read or click a `Client`, because the app would run that. There's no clipboard, so `$.ui.copy` tells your mod `no-clipboard`.
 
 ## Use what a test gets
 
@@ -326,4 +328,4 @@ To use it in a new mod:
 | `src/kit.ts` | Has the code for tests of `claude plugin test`, which the build of each mod writes into `plugin/test/mod-testing.js` |
 | `src/mod.ts`, `src/drawing.ts` | Hold the types that describe a mod, and where it's drawn |
 
-Run `pnpm run types` in the root of the repository once, because `src/app.ts` needs the types of the mod API. After a change, run the session tests of every mod that uses the package. After one of `src/kit.ts`, run `pnpm run test` in the root instead.
+Run `pnpm run types` in the root of the repository once, because `src/app.ts` needs the types of the mod API. After a change, run the session tests of every mod that uses the package. After one of `src/kit.ts`, run `pnpm run test` in the root instead. After one in `src/pictures`, run `pnpm run test:visual` here, and [compare the pictures of every mod with those from before](PICTURES.md#see-what-a-change-does).

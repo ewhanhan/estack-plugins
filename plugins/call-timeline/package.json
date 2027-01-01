@@ -11,7 +11,7 @@
     "play": "vp pack && node test/helpers/session/play.ts",
     "test": "vp test run && vp run test:plugin",
     "test:e2e": "vp pack && playwright test test/e2e",
-    "test:visual": "vp pack && node test/helpers/pictures/draw.ts && playwright test --project=visual",
+    "test:visual": "vp pack && node test/draw.ts && playwright test --project=visual",
     "verify": "pnpm run check && pnpm run test"
   },
   "dependencies": {

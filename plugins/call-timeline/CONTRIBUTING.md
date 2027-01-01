@@ -65,8 +65,9 @@ Files named `terminal-` draw only in a terminal, those named `app-` only in the 
 | `test/e2e/` | Lets Claude Code make real calls, and checks what the pane then shows |
 | `test/fixtures/` | Starts the session that a test needs, and ends it |
 | `test/pages/` | Does what a person does with the timeline, in a terminal and in an app |
+| `test/draw.ts` | Stores what `plugin/test/draw.ts` draws, before the pictures are taken |
 | `test/mod.ts` | Says what the drivers of `packages/mod-testing` have to know about the timeline, such as where it is on the screen |
-| `test/helpers/` | Holds the calls and the project of the sessions, lets the mod draw its cases, and makes the pictures of the README |
+| `test/helpers/` | Holds the calls and the project of the sessions, and makes the pictures of the README |
 
 A test of a file in `src/` is beside that file. `claude plugin test` finds only the tests in `plugin/`, so those of the whole mod are there. The name of a test ends with `.test.ts`, and that of a step that other tests need first with `.setup.ts`. The linter refuses `.spec.ts`, and a folder with the name `tests`.
 
@@ -101,76 +102,21 @@ A tool that the mod doesn't know shows its input and its answer. To show more fo
 
 `pnpm run test` checks every layout with every case in `plugin/test/cases.ts`, in panes of 16 to 200 columns, or of 20 to 200 in the apps. The pane has to list every call, and nothing may be wider than the pane. That works on every computer, but it can't tell whether the pane looks good.
 
-`pnpm run test:visual` draws pictures of the same cases as the terminal, the desktop app and VS Code show them, each in several widths. It needs a Mac with the desktop app, and VS Code with the Claude Code extension. It also needs a browser, which you install once:
+`pnpm run test:visual` takes pictures of the same cases in a terminal, in the desktop app and in VS Code, each in several widths. [The page about pictures](../../packages/mod-testing/PICTURES.md) says what that needs, how to see what your change does, what the pictures don't show, and what to do when one is broken.
 
-```bash
-pnpm exec playwright install chromium
-```
+- To check another session, add it to `CASES` in `plugin/test/cases.ts`. Use values that people really have, such as a path of pnpm or a server that has run for days.
+- To draw another width, add a window to `VIEWS` in `plugin/test/views.ts`.
+- To see a case in light mode or as rows too, add `alsoIn` to it. The others are only in dark mode and as cards. The lowest terminal always shows rows, because it has no room for cards.
 
-1. Before you change anything, store how the pane looks now. `before` is a name that you choose:
+Three more tests in `test/visual` measure something in a picture:
 
-   ```bash
-   BASELINE=before pnpm run test:visual -u all
-   ```
+| File | What it measures |
+| --- | --- |
+| `edge.test.ts` | How much room VS Code leaves between a call and its edge |
+| `width.test.ts` | Whether a command and its output fill the card in the desktop app |
+| `real.test.ts` | Whether sizes and line breaks are as in screenshots of the real apps |
 
-2. Make your change, and compare the pane with that:
-
-   ```bash
-   BASELINE=before pnpm run test:visual
-   ```
-
-3. Open `test/out/visual/overview.html`. Pictures with a pink outline are new, changed or broken. A changed one shows how it was, how it is, and the difference. It also says how many pixels differ, by how much and where, because a few pixels at the edge of a letter are easy to miss. A broken one says why, for example that a text sticks out of its card. To see one case alone, choose it at the bottom of the page.
-
-   When many changed, `test/out/visual/changes.html` helps to find out what your change did. It has only the parts that differ, before and now, and a pink line shows where in them. It leaves out what is around them, so look at the whole pictures before you approve them.
-
-4. If they look as you want, approve them with `pnpm run test:visual -u all`. With `-u` alone, a picture that is nearly the same as before stays unapproved.
-
-To draw only some of them, add a part of their name, for example `pnpm run test:visual -g "a change"`.
-
-To see one changed picture closely, open the report of Playwright, which is about your last run. It has a slider between before and now, and each step of the test:
-
-```bash
-pnpm exec playwright show-report test/out/report
-```
-
-The approved pictures stay on your computer, in `test/visual/__snapshots__`. They depend on your fonts and on the versions of your apps, so an update of an app can change them too. That's why you compare with a baseline, and not with them. Each baseline has a folder in `test/out/baselines`, and the approved pictures stay as they are. `BASELINE` can also be the whole path of a folder with pictures, for example of another copy of the repository.
-
-To find out whether a picture comes out the same each time, draw it several times:
-
-```bash
-pnpm run test:visual -g "a change" --repeat-each=10
-```
-
-One that varies is in the overview once for each way in which it came out, with how often. The end of the run lists it under `Not the same each time`.
-
-To check another session, add it to `CASES` in `plugin/test/cases.ts`. Use values that people really have, such as a path of pnpm or a server that has run for days. To draw another width, add a window to `VIEWS` in `plugin/test/views.ts`.
-
-### Where the pictures come from
-
-`packages/mod-testing` of this repository has the code for all of this. `claude plugin test` runs the mod, and `test/helpers/pictures/draw.ts` stores what it draws. The kit runs every test in a folder. That's why `plugin/test/draw.ts` isn't named like a test: `test/helpers/pictures/draw.ts` makes a copy of the plugin without the other tests, and gives it the name of one there. For the terminal, the mod in `packages/mod-testing/stage` shows that in the Claude Code that you have installed, with a home folder of its own. A browser then draws what is in the cells of the terminal. For the desktop app and VS Code, a browser shows it with the code of the app that you have installed. That code is read from the app each time. Don't copy it into this repository.
-
-None of this is documented, so an update can move what these pictures need. The run then stops, and says what is missing and which file looks for it. To find out where that is now, search through the code of the app, which is `desktop`, `vscode` or `terminal`:
-
-```bash
-pnpm --filter mod-testing run search desktop "structuredPatch"
-```
-
-It shows the first ten places, with 300 characters before and after each. Add a number for more or fewer. In the program for the terminal, it finds only texts, because the code there is compiled.
-
-`test/visual/real.test.ts` compares sizes and line breaks with those in screenshots of the real apps. The drawings in `test/visual/real` are what the mod drew when those were taken, so they can have parts that it no longer draws. If the test fails after an update, open the timeline in the app, and measure the same parts there: how high a card is, how wide a button is, and where a long command breaks. If the app has changed, correct the numbers in the test. If it hasn't, `packages/mod-testing` draws it wrong.
-
-### What the pictures don't show
-
-- What happens when you click or scroll, and what real calls look like. For both, [run whole sessions](#run-whole-sessions).
-- The mobile apps.
-- Pictures in the terminal. They are missing in these pictures only.
-- How your own terminal draws a text. These pictures have the font Menlo, and colors that are easy to read. They don't join Arabic letters, and some terminals do.
-- The name of a picture in VS Code, which doesn't draw pictures. Claude Code writes the name there instead.
-- What is below the visible part of the pane. In a low terminal, an expanded call can be there.
-- Light mode and rows, except for a few cases. To see another case that way, add `alsoIn` to it in `plugin/test/cases.ts`. The lowest terminal always shows rows, because it has no room for cards.
-- The exact colors of code in VS Code. The pictures have those for a theme that it doesn't know.
-- The exact height of wrapped lines in VS Code. They are 16 pixels apart in the pictures, and 15 in the app.
-- How close the calls are to each other in VS Code. VS Code moves them closer together when they don't fit into the pane. In the pictures, the pane is higher than in the app, so another number of lines can decide that.
+The drawings in `test/visual/real` are what the mod drew when those screenshots were taken, so they can have parts that it no longer draws. If `real.test.ts` fails after an update, open the timeline in the app, and measure the same parts there: how high a card is, how wide a button is, and where a long command breaks. If the app has changed, correct the numbers in the test. If it hasn't, `packages/mod-testing` draws it wrong.
 
 ## Run whole sessions
 
@@ -204,7 +150,7 @@ pnpm run test:e2e --project=sessions -u
 
 Then run it again without `-u`. The three tests of an app share a text, and only that shows whether they agree on the new one.
 
-Each test leaves what it did in a folder of its own in `test/out/e2e/results`, also when it passes. The next run removes it. [The page of `packages/mod-testing`](../../packages/mod-testing/README.md#find-out-why-a-test-failed) says what each file has. If a text differs, `desktop-actual.txt` has what the pane showed, and `desktop-expected.txt` what it has to show. When a test fails, [the report](#look-at-the-pane-in-every-app) has all of these files but `home`, below the steps of the test.
+Each test leaves what it did in a folder of its own in `test/out/e2e/results`, also when it passes. The next run removes it. [The page of `packages/mod-testing`](../../packages/mod-testing/README.md#find-out-why-a-test-failed) says what each file has. If a text differs, `desktop-actual.txt` has what the pane showed, and `desktop-expected.txt` what it has to show. When a test fails, [the report](../../packages/mod-testing/README.md#find-out-why-a-test-failed) has all of these files but `home`, below the steps of the test.
 
 A resumed session has files with `claude-2` too. The pictures are in `test/out/e2e/pictures`, and the drawings that they were made from in `test/out/e2e/drawings`. Their names end with the ID of the call, such as `toolu_turn2_4`. The texts, the logs and the transcript have the same ID, so you can search for it everywhere.
 
