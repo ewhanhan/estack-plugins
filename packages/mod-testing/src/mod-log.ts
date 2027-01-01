@@ -1,10 +1,11 @@
-import { readdir, readFile } from "node:fs/promises";
+import { readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import { expect } from "@playwright/test";
 
 import { PATIENCE } from "./wait.ts";
 
+const LOG = "-debug.log";
 const TIME = /^\S+ /u;
 
 const FAILURE =
@@ -35,6 +36,18 @@ const listFailures = (log: string, name: string) => {
 };
 
 /**
+ * Creates the log that one start of Claude Code writes, and gives its path. It fails when the
+ * log is there already, because `waitForMod` would take the lines of an earlier start for
+ * those of this one.
+ */
+export const createLog = async (results: string) => {
+  const log = `${results}${LOG}`;
+  await writeFile(log, "", { flag: "wx" });
+
+  return log;
+};
+
+/**
  * Lists what Claude Code's logs say about parts of a mod that failed: a hook that threw or
  * took too long, a callback of a timer, a `Client`, or the whole module. Claude Code goes on
  * without such a part, and doesn't show each of these on the screen. A hook that failed
@@ -53,7 +66,7 @@ export const findFailures = async (folder: string, name: string) => {
 
   const logs = await Promise.all(
     files
-      .filter((file) => file.endsWith("-debug.log"))
+      .filter((file) => file.endsWith(LOG))
       .map(async (file) => await readFile(path.join(folder, file), "utf-8"))
   );
 

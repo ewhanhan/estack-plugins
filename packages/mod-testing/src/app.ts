@@ -8,7 +8,7 @@ import type { PromptFillMode, RenderElement, RenderPropsOf } from "claude-code";
 import { z } from "zod";
 
 import type { View } from "./drawing.ts";
-import { waitForMod } from "./mod-log.ts";
+import { createLog, waitForMod } from "./mod-log.ts";
 import type { Site } from "./mod.ts";
 import { findPart, partSchema, readText } from "./parts.ts";
 import type { Part } from "./parts.ts";
@@ -240,7 +240,10 @@ const describeSite = (
 type AppOptions = {
   /** More arguments for the command `claude`. */
   readonly args?: readonly string[];
-  /** Where to store what helps to find out why something went wrong. */
+  /**
+   * How the path of each file begins that helps to find out why something went wrong, such as
+   * `out/claude-1`. Each start needs its own.
+   */
   readonly results: string;
   readonly session: Session;
   readonly view: AppView;
@@ -308,7 +311,7 @@ export const openApp = async ({
   const { home, mod } = session;
   const { env, project } = home;
   const { app: surface } = opened;
-  const log = `${results}-debug.log`;
+  const log = await createLog(results);
 
   const claude = spawn(
     // oxlint-disable-next-line sonarjs/no-os-command-from-path -- It runs the Claude Code that the person has.

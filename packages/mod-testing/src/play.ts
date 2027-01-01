@@ -3,6 +3,7 @@ import { once } from "node:events";
 import path from "node:path";
 
 import type { Answer } from "./api.ts";
+import { createLog } from "./mod-log.ts";
 import type { Mod } from "./mod.ts";
 import { runSession } from "./run-session.ts";
 import type { Scenario } from "./session.ts";
@@ -24,6 +25,8 @@ export const play = async <Reply extends Answer>({
   const out = path.join(mod.root, "test/out/play");
 
   await runSession({ mod, out, scenario }, async ({ args, home }) => {
+    const log = await createLog(path.join(out, "claude"));
+
     const claude = spawn(
       // oxlint-disable-next-line sonarjs/no-os-command-from-path -- It is the person's own Claude Code.
       "claude",
@@ -34,7 +37,7 @@ export const play = async <Reply extends Answer>({
         "--permission-mode",
         "default",
         "--debug-file",
-        path.join(out, "claude-debug.log"),
+        log,
         ...args,
       ],
       {

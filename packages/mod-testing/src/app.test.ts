@@ -8,6 +8,7 @@ import { openApp } from "./app.ts";
 import type { AppView } from "./app.ts";
 import type { Mod } from "./mod.ts";
 import { createSession } from "./session.ts";
+import { openTerminal } from "./terminal.ts";
 import { START_TIMEOUT } from "./wait.ts";
 
 const SILENT_CLAUDE = `#!/bin/sh
@@ -84,5 +85,19 @@ describe(openApp, () => {
     await expect(
       readFile(`${results}-messages.log`, "utf-8")
     ).resolves.toContain('"subtype":"initialize"');
+  });
+
+  it("refuses results that another start has used, as a terminal does", async () => {
+    const { results, session } = await createSilentSession();
+    await writeFile(`${results}-debug.log`, "[DEBUG] The start before");
+
+    await expect(
+      // oxlint-disable-next-line landmines/no-cold-start-in-test -- It fails before it starts anything.
+      openApp({ results, session, view: DESKTOP })
+    ).rejects.toThrow("EEXIST");
+
+    await expect(
+      openTerminal({ results, session, window: { height: 40, width: 80 } })
+    ).rejects.toThrow("EEXIST");
   });
 });

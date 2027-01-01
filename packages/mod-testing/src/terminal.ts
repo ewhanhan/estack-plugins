@@ -6,7 +6,7 @@ import { expect } from "@playwright/test";
 
 import type { Mode, View } from "./drawing.ts";
 import type { Home } from "./home.ts";
-import { waitForMod } from "./mod-log.ts";
+import { createLog, waitForMod } from "./mod-log.ts";
 import { endsLikeRow, findText, isHint } from "./screen.ts";
 import type { Screen } from "./screen.ts";
 import type { Session } from "./session.ts";
@@ -256,7 +256,10 @@ export type Terminal = {
 type TerminalOptions = {
   /** More arguments for the command `claude`. */
   readonly args?: readonly string[];
-  /** Where to store what helps to find out why something went wrong. */
+  /**
+   * How the path of each file begins that helps to find out why something went wrong, such as
+   * `out/claude`. Each start needs its own.
+   */
   readonly results: string;
   readonly session: Session;
   readonly window: View["window"];
@@ -282,7 +285,7 @@ export const openTerminal = async ({
   window,
 }: TerminalOptions) => {
   const { home, mod, mode } = session;
-  const log = `${results}-debug.log`;
+  const log = await createLog(results);
 
   const claude = await startClaude({
     home,
