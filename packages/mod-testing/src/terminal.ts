@@ -7,15 +7,16 @@ import { expect } from "@playwright/test";
 import type { Mode, View } from "./drawing.ts";
 import type { Home } from "./home.ts";
 import { waitForMod } from "./mod-log.ts";
-import { endsLikeRow, findText } from "./screen.ts";
+import { endsLikeRow, findText, isHint } from "./screen.ts";
 import type { Screen } from "./screen.ts";
 import type { Session } from "./session.ts";
-import { findSite } from "./site.ts";
+import { findPromptBox, findSite } from "./site.ts";
 import type { Region } from "./site.ts";
-import { PATIENCE, START_TIMEOUT } from "./wait.ts";
+import { PATIENCE, SAME_ROW_TIMEOUT, START_TIMEOUT } from "./wait.ts";
 
 const WHEEL = { down: 65, up: 64 };
 const COLUMNS_APART = 2;
+const LONGEST_TEXT = 800;
 const MANY_STEPS = 100;
 
 const COLORS = {
@@ -49,6 +50,12 @@ type Found = Region & { readonly cells: Screen };
  * because Claude Code can lose such an Enter.
  */
 export type ClaudeTerminal = Omit<TuiTest, "submit" | "type" | "write"> & {
+  /**
+   * Writes at the cursor of the prompt box, and waits until the text is there. Spaces and
+   * line breaks at the end are left out. Claude Code takes more than 800 letters at once for
+   * a paste, so write a longer text in parts.
+   */
+  readonly draft: (text: string) => Promise<void>;
   /**
    * Writes a text or a command, and presses Enter once the prompt box has it. While Claude
    * Code starts, it keeps a text that arrives, but an Enter right behind it can be lost.
@@ -123,17 +130,36 @@ export const startClaude = async ({
     return cells.map(({ char }) => char).join("");
   };
 
+  const draft = async (text: string) => {
+    const typed = text.trimEnd();
+
+    if (typed.length > LONGEST_TEXT) {
+      throw new Error(
+        `Claude Code takes more than ${LONGEST_TEXT} letters at once for a paste. Write the text in parts, with draft.`
+      );
+    }
+
+    const before = await readRowToCursor();
+    await terminal.type(typed);
+    const latest = Date.now() + SAME_ROW_TIMEOUT;
+
+    await expect
+      .poll(
+        async () => {
+          const row = await readRowToCursor();
+          const isNew = row !== before || Date.now() > latest;
+
+          return isNew && endsLikeRow(typed, row);
+        },
+        { ...PATIENCE, message: `the prompt box has "${typed}"` }
+      )
+      .toBe(true);
+  };
+
   const claude: ClaudeTerminal = Object.assign(terminal, {
+    draft,
     submit: async (text: string) => {
-      await terminal.type(text.trimEnd());
-
-      await expect
-        .poll(async () => endsLikeRow(text, await readRowToCursor()), {
-          ...PATIENCE,
-          message: `the prompt box has "${text}"`,
-        })
-        .toBe(true);
-
+      await draft(text);
       await terminal.press("Enter");
     },
     turnWheel: async (
@@ -151,6 +177,9 @@ export const startClaude = async ({
 
 const readText = (cells: Screen) =>
   cells.map((row) => row.join("").trimEnd()).join("\n");
+
+const cut = (screen: Screen, { height, left, top, width }: Region) =>
+  screen.slice(top, top + height).map((row) => row.slice(left, left + width));
 
 const readCells = async (terminal: Pick<TuiTest, "cells" | "packedScreen">) => {
   const { cols, rows, utf8 } = await terminal.packedScreen();
@@ -182,10 +211,23 @@ export type Terminal = {
   readonly clickText: (text: string) => Promise<void>;
   /** Stores what the terminal shows last, and ends Claude Code. */
   readonly close: () => Promise<void>;
+  /**
+   * Writes at the cursor of the prompt box, and waits until the text is there. Spaces and
+   * line breaks at the end are left out. Claude Code takes more than 800 letters at once for
+   * a paste, so write a longer text in parts.
+   */
+  readonly draft: (text: string) => Promise<void>;
   /** Presses one key, such as "Up" or "Control+x". */
   readonly press: (key: string) => Promise<void>;
   /** Reads what the mod shows. Empty when it shows nothing. */
   readonly read: () => Promise<string>;
+  /**
+   * Reads the text in the prompt box. The gray hint in an empty box isn't part of it. A line
+   * that is too long for the window comes as more than one. Lines that the box has no room
+   * for are missing. Null when there is no prompt box, for example while Claude Code asks for
+   * permission.
+   */
+  readonly readPromptBox: () => Promise<string | null>;
   /** Reads all that the terminal shows, also what isn't from the mod. */
   readonly readScreen: () => Promise<string>;
   readonly resize: (window: View["window"]) => Promise<void>;
@@ -253,13 +295,8 @@ export const openTerminal = async ({
   const find = async () => {
     const screen = await readCells(claude);
     const region = findSite(screen, mod.site) ?? NOTHING;
-    const { height, left, top, width } = region;
 
-    const cells = screen
-      .slice(top, top + height)
-      .map((row) => row.slice(left, left + width));
-
-    return { ...region, cells } satisfies Found;
+    return { ...region, cells: cut(screen, region) } satisfies Found;
   };
 
   const locate = async () => {
@@ -329,6 +366,7 @@ export const openTerminal = async ({
         await claude.closeQuiet();
       }
     },
+    draft: claude.draft,
     press: async (key) => {
       await claude.keyboard.press(key);
     },
@@ -336,6 +374,19 @@ export const openTerminal = async ({
       const { cells } = await find();
 
       return readText(cells);
+    },
+    readPromptBox: async () => {
+      const screen = await readCells(claude);
+      const box = findPromptBox(screen);
+
+      if (box === null) {
+        return null;
+      }
+
+      const { height, left, top, width } = box;
+      const cells = await claude.cells(left, top, width, height);
+
+      return isHint(cells) ? "" : readText(cut(screen, box));
     },
     readScreen: async () => await claude.text(),
     resize: async ({ height, width }) => {

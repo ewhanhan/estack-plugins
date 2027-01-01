@@ -44,6 +44,7 @@ const reportTerminal = (terminal: Terminal) =>
     ...terminal,
     click: makeStep("click", terminal.click),
     clickText: makeStep("click", terminal.clickText),
+    draft: makeStep("draft", terminal.draft),
     press: makeStep("press", terminal.press),
     resize: makeStep("resize", terminal.resize),
     scroll: makeStep("scroll", terminal.scroll),

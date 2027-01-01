@@ -1,3 +1,5 @@
+import type { Cell } from "@microsoft/tui-test";
+
 const LETTERS = new Intl.Segmenter();
 
 /** What a terminal shows, row by row, and cell by cell. A wide letter takes two cells. */
@@ -13,7 +15,9 @@ const readFirstPoints = (text: string) =>
 
 /**
  * Whether a text ends the way a row of the prompt box does, up to the cursor. The row may
- * have only the last part of the text.
+ * have only the last part of the text, and the text may continue a word that was there
+ * before. The row can also end like that before the text arrives. So compare it with what
+ * it was then.
  *
  * A letter can consist of several code points, such as a flag, or a thumb with a skin tone.
  * Often, a terminal has only the first of them in front of the cursor. So that is what
@@ -21,8 +25,19 @@ const readFirstPoints = (text: string) =>
  */
 export const endsLikeRow = (text: string, row: string) => {
   const word = readFirstPoints(row).split(/\s/u).at(-1) ?? "";
+  const written = readFirstPoints(text);
 
-  return word !== "" && readFirstPoints(text).endsWith(word);
+  return word !== "" && (written.endsWith(word) || word.endsWith(written));
+};
+
+/**
+ * Whether the prompt box is empty and shows a hint, such as `Try "edit <filepath> to…"`. A
+ * hint is dim, except for its first letter, which is under the cursor.
+ */
+export const isHint = (cells: readonly Pick<Cell, "char" | "dim">[]) => {
+  const [, ...rest] = cells.filter(({ char }) => char.trim() !== "");
+
+  return rest.length > 0 && rest.every(({ dim }) => dim);
 };
 
 /**

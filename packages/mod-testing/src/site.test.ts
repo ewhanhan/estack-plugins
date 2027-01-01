@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { findSite } from "./site.ts";
+import { findPromptBox, findSite } from "./site.ts";
 
 const COLUMNS = 40;
 const EFFORT = "                    ◐ medium · /effort";
@@ -100,5 +100,53 @@ describe(findSite, () => {
       width: 20,
     });
     expect(findSite(draw("⏺ Done.", ...PROMPT_BOX), site)).toBeNull();
+  });
+});
+
+describe(findPromptBox, () => {
+  const ANSWER = ["⏺ Two lines:", `  ${"─".repeat(38)}`, `  ${"─".repeat(38)}`];
+  const NAMED = " a-long-name-that-a-session-can-have-… ─";
+
+  it.each([
+    { rows: ["❯ Look around.", "  Then stop."], what: "a draft" },
+    { rows: ["!"], what: "the shell mode" },
+    { above: NAMED, rows: ["❯"], what: "the name of the session in its line" },
+    {
+      above: "─── ↑ 27 more ──────────────────────────",
+      rows: ["  line 28", "  line 29", "  line 30"],
+      what: "only the end of a long draft",
+    },
+    {
+      above: "─── ↑ 16 more  a-long-name-that-a-ses… ─",
+      below: "─── ↓ 11 more ──────────────────────────",
+      rows: ["  line 17", "  line 18", "  line 19"],
+      what: "only the middle of a long draft",
+    },
+  ])(
+    "finds the text of a box with $what",
+    ({ above = LINE, below = LINE, rows }) => {
+      const screen = draw(
+        ...ANSWER,
+        above,
+        ...rows,
+        below,
+        "  ⏸ manual mode on"
+      );
+
+      expect(findPromptBox(screen)).toStrictEqual({
+        height: rows.length,
+        left: 2,
+        top: 4,
+        width: 38,
+      });
+    }
+  );
+
+  it("finds no box while something else has its place", () => {
+    const question = [LINE, " Do you want to proceed?", " ❯ 1. Yes"];
+
+    expect(findPromptBox(draw(...question))).toBeNull();
+    expect(findPromptBox(draw(...ANSWER, "", ...question))).toBeNull();
+    expect(findPromptBox(draw("❯ Look around.", "", ...ANSWER))).toBeNull();
   });
 });

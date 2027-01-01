@@ -156,6 +156,39 @@ test("a prompt arrives, whatever it ends with", async ({
   // oxlint-enable no-await-in-loop
 });
 
+test("a draft is in the prompt box as soon as it's written, and isn't sent", async ({
+  session,
+  terminal,
+}) => {
+  const words = ["Look", "ing", " good", "!", "!", "!", "!", "!"];
+  let draft = "";
+
+  // oxlint-disable no-await-in-loop -- A person writes one part after the other.
+  for (const part of [...words, "\nYes", "\nYes"]) {
+    draft += part;
+    await terminal.draft(part);
+
+    expect(await terminal.readPromptBox()).toBe(draft);
+  }
+  // oxlint-enable no-await-in-loop
+
+  expect(session.requests).toEqual([]);
+});
+
+test("a text that Claude Code would take for a paste is refused", async ({
+  terminal,
+}) => {
+  const longest = "a".repeat(800);
+
+  await expect(terminal.draft(`${longest}a`)).rejects.toThrow("in parts");
+
+  await terminal.draft(longest);
+
+  const draft = await terminal.readPromptBox();
+
+  expect(draft?.replaceAll("\n", "")).toBe(longest);
+});
+
 test("a screen leaves its text when there can be no picture of it", async ({
   terminal,
 }, info) => {

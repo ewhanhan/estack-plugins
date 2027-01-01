@@ -113,7 +113,7 @@ for (const { steps, title } of [
     const { code, complaint, results } = await drive(...steps);
 
     expect(code).toBe(1);
-    expect(complaint).toMatch(/click:<text> .*\n.*gone:<text> /u);
+    expect(complaint).toMatch(/click:<text> .*\n.*draft:<text> /u);
     expect(complaint).toContain("let Claude make the calls of its next turn");
     await expect(readdir(results)).rejects.toThrow("ENOENT");
   });

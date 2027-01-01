@@ -94,6 +94,13 @@ const STEPS = {
     },
     words: "<text>",
   },
+  draft: {
+    about: "write a text in the prompt box, and don't send it",
+    run: async ({ terminal }, words) => {
+      await terminal.draft(words);
+    },
+    words: "<text>",
+  },
   gone: {
     about: "wait until the screen no longer has this text, or stop",
     run: async ({ terminal }, words) => {

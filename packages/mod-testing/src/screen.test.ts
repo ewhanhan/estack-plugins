@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { endsLikeRow, findText } from "./screen.ts";
+import { endsLikeRow, findText, isHint } from "./screen.ts";
 
 describe(endsLikeRow, () => {
   it.each([
@@ -9,10 +9,13 @@ describe(endsLikeRow, () => {
     { ends: false, row: "❯ Look aro", text: "Look around." },
     { ends: false, row: "❯ Thanks", text: "Thanks 👍🏽" },
     { ends: false, row: "❯ to 🇫", text: "to 🇩🇪" },
+    { ends: false, row: "❯ Hello", text: "!" },
     { row: "❯ Look around.", text: "Look around." },
     { row: "❯ Look around. ", text: "Look around. " },
     { row: "  the last line", text: "One line,\nand the last line" },
     { row: "  half of a wo", text: "The first half of a wo" },
+    { row: "❯ Hello there!", text: "!" },
+    { row: "❯ Hello there, you", text: ", you" },
     { row: "❯ café", text: "cafe\u0301" },
     { row: "❯ to 🇩", text: "to 🇩🇪" },
     { row: "❯ Thanks 👍", text: "Thanks 👍🏽" },
@@ -23,6 +26,24 @@ describe(endsLikeRow, () => {
     { row: "❯ नमस्ते", text: "नमस्ते" },
   ])("compares $text with the row $row", ({ ends = true, row, text }) => {
     expect(endsLikeRow(text, row)).toBe(ends);
+  });
+});
+
+describe(isHint, () => {
+  const TEXT = 'Try "edit <filepath> to…"';
+
+  it.each([
+    { hint: true, isGray: true, text: TEXT, what: "a gray text" },
+    { text: TEXT, what: "the same text in another color" },
+    { text: "x", what: "a single letter" },
+    { text: "", what: "an empty box" },
+  ])("looks at $what", ({ hint = false, isGray = false, text }) => {
+    const cells = Array.from(`${text} `, (char, column) => ({
+      char,
+      dim: isGray && column > 0,
+    }));
+
+    expect(isHint(cells)).toBe(hint);
   });
 });
 
