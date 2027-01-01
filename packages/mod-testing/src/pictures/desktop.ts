@@ -27,6 +27,8 @@ const WHOLE_PANE = `
   [data-engine-site="Pane"] { margin: 0 !important; padding: 0 !important; }
 `;
 
+const NO_SCROLLBARS = "* { scrollbar-width: none !important; }";
+
 /** Opens the files of the desktop app that is installed. */
 export const openFiles = async () => await openArchive(FILES);
 
@@ -54,7 +56,7 @@ type PageProps = {
 
 const writePage = ({ mode, styles, width }: PageProps) => `<!doctype html>
 <html class="cds-root" data-font="anthropic" data-mode="${mode}" data-theme="claude" lang="en">
-  <head>${styles.join("")}<style>${WHOLE_PANE}</style></head>
+  <head>${styles.join("")}<style>${WHOLE_PANE}${NO_SCROLLBARS}</style></head>
   <body class="epitaxy-root bg-surface-1 text-primary font-sans" style="margin: 0">
     <div id="picture" style="padding: ${PAGE_MARGIN}px; width: ${width}px"></div>
   </body>
@@ -241,6 +243,8 @@ const readRoom = async (page: Page) =>
  * what sticks to its edge apart from the rest, such as the button that copies code. A picture
  * that goes beyond the window sometimes misses that. Beside a pane, the app leaves a little
  * room for the frame of what has the focus. Nothing has it here, so that room is left out.
+ * A setting of the Mac decides whether a scrollbar takes room. So they are hidden here, and
+ * the pictures are the same with each setting.
  */
 export const showInDesktop: Show = async (
   browser,

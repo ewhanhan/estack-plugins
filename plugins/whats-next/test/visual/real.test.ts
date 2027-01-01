@@ -13,7 +13,7 @@ import { MOD } from "../mod.ts";
 
 const SIDEBAR: View = {
   app: "vscode",
-  columns: 29,
+  columns: 28,
   rows: 12,
   window: { height: 900, width: 289 },
 };

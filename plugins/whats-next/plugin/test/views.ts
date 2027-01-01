@@ -43,19 +43,19 @@ export const VIEWS: readonly View[] = [
   },
   {
     app: "vscode",
-    columns: 23,
+    columns: 22,
     rows: 12,
     window: { height: 900, width: 240 },
   },
   {
     app: "vscode",
-    columns: 31,
+    columns: 30,
     rows: 12,
     window: { height: 900, width: 300 },
   },
   {
     app: "vscode",
-    columns: 92,
+    columns: 91,
     rows: 12,
     window: { height: 900, width: 800 },
   },

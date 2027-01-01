@@ -33,6 +33,15 @@ export type PictureFixtures = {
 /** A test that can show what the mod drew in the apps that are installed. */
 export const createPictureTest = (mod: Mod) =>
   base.extend<PictureFixtures>({
+    launchOptions: [
+      async ({ launchOptions }, use) => {
+        await use({
+          ...launchOptions,
+          ignoreDefaultArgs: ["--hide-scrollbars"],
+        });
+      },
+      { scope: "worker" },
+    ],
     showDrawing: async ({ browser }, use, info) => {
       const all: Shown[] = [];
 

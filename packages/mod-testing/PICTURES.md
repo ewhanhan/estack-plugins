@@ -206,7 +206,7 @@ See each check fail once, for example by changing the width of the window.
 - The exact colors of code in VS Code. The pictures have those for a theme that it doesn't know.
 - The exact height of wrapped lines in VS Code. They are 16 pixels apart in the pictures, and 15 in the app.
 - How close things are to each other in a pane in VS Code. The app moves them closer together when they don't fit. In the pictures, the pane is higher than in the app, so another number of lines can decide that.
-- The room for a scrollbar in VS Code. The app keeps 8 pixels for it beside a pane, and the pictures give them to the pane. So a mod also gets one or two columns more than in the app.
+- The scrollbars of the desktop app. Some of them take room, if the Mac is set to show them always.
 
 ## When a picture is broken
 

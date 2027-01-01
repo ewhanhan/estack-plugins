@@ -40,7 +40,6 @@ const WHOLE_PANE = `
 
 const ABOVE_PROMPT = `
   [data-clawd] { display: none !important; }
-  [data-engine-surface] { margin-right: 0 !important; }
   [data-engine-surface]:not(:has([data-engine-site])) { animation: none !important; }
 `;
 
@@ -156,6 +155,7 @@ const writePage = ({ colors, mode, styles }: PageProps) => {
 
 const findContent = (part: Element) => {
   const { height, width, x, y } = part.getBoundingClientRect();
+  const { clientWidth: room } = part.parentElement ?? part;
 
   const bottoms = [...part.children].map(
     (child) => child.getBoundingClientRect().bottom - y
@@ -163,7 +163,7 @@ const findContent = (part: Element) => {
 
   const end = Math.min(height, Math.max(...bottoms) + 8);
 
-  return { height: Math.floor(end), width, x, y };
+  return { height: Math.floor(end), width: Math.min(width, room), x, y };
 };
 
 const requestSchema = z.object({
@@ -266,8 +266,11 @@ const listAnswers = ({ name, site }: Mod) => {
  * The page measures the columns of a mod with the fonts that the extension tells it, so it gets
  * the same ones here.
  *
- * VS Code keeps 8 pixels for a scrollbar, and this browser has none. Above the prompt box,
- * they are left free here, so that the mod is as wide as in VS Code. A pane still gets them.
+ * VS Code keeps 8 pixels for a scrollbar that it draws itself, so a mod gets less room. The
+ * tests start their browser so that it shows scrollbars, because it hides them otherwise.
+ * Above the prompt box, another 8 pixels beside the frame are for all mods together. They
+ * aren't in the picture.
+ *
  * The page is at its start, where a small figure stands on the mod. It's hidden here, because
  * it isn't there once the person has talked to Claude. The top edge of the place above the
  * prompt box fades until the page finds out that nothing in it scrolls. It looks when the

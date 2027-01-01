@@ -17,10 +17,10 @@ const DESKTOP: View = {
 
 const SIDEBAR: View = {
   app: "vscode",
-  columns: 30,
+  columns: 29,
   placement: "inline",
   rows: 12,
-  window: { height: 1600, width: 292 },
+  window: { height: 1600, width: 299 },
 };
 
 const REAL = path.join(import.meta.dirname, "real");
