@@ -156,7 +156,7 @@ export const startClaude = async ({
 
           return isNew && endsLikeRow(typed, row);
         },
-        { ...PATIENCE, message: `the prompt box has "${typed}"` }
+        { ...PATIENCE, message: `the prompt box should have "${typed}"` }
       )
       .toBe(true);
   };

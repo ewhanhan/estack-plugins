@@ -84,7 +84,7 @@ export const waitForMod = async (log: string, name: string) => {
       },
       {
         ...PATIENCE,
-        message: `Claude Code has loaded "${name}", and its hook for session.start is over`,
+        message: `Claude Code should have loaded "${name}", and its hook for session.start should be over`,
       }
     )
     .toBe(true);

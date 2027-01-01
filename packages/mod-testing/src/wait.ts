@@ -20,7 +20,7 @@ export const waitForText = async (
   read: () => Promise<string>
 ) => {
   await expect
-    .poll(read, { ...PATIENCE, message: `${name} shows "${text}"` })
+    .poll(read, { ...PATIENCE, message: `${name} should show "${text}"` })
     .toContain(text);
 };
 
@@ -36,7 +36,7 @@ export const readWhenStill = async (read: () => Promise<string>) => {
 
         return last !== "" && last === before;
       },
-      { ...PATIENCE, message: "it no longer changes" }
+      { ...PATIENCE, message: "the text should be there, and stay the same" }
     )
     .toBe(true);
 
