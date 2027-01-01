@@ -58,6 +58,7 @@ const reportApp = (app: App) =>
     choose: makeStep("choose", app.choose),
     press: makeStep("press", app.press),
     say: makeStep("say", app.say),
+    waitFor: makeStep("wait for", app.waitFor),
   }) satisfies App;
 
 /** What a test, or all tests in a file, can choose with `test.use`. */

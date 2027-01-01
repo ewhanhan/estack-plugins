@@ -13,6 +13,17 @@ export const SAME_ROW_TIMEOUT = 1000;
 /** How long Claude Code may take to start, in milliseconds. */
 export const START_TIMEOUT = 15_000;
 
+/** Reads what a mod shows until a text is in it. */
+export const waitForText = async (
+  name: string,
+  text: string,
+  read: () => Promise<string>
+) => {
+  await expect
+    .poll(read, { ...PATIENCE, message: `${name} shows "${text}"` })
+    .toContain(text);
+};
+
 /** Reads something until it is there, and the same twice in a row. */
 export const readWhenStill = async (read: () => Promise<string>) => {
   let last = "";

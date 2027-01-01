@@ -43,7 +43,7 @@ export const openTimeline = async (
   const app = await startApp(view, args);
   const id = await app.say("/timeline");
 
-  const find = async (key: string) => findPart(await app.read(), key);
+  const find = async (key: string) => findPart(await app.readParts(), key);
 
   const expand = async (call: Call) => {
     const key = callKey(call.id, false);
@@ -90,7 +90,7 @@ export const openTimeline = async (
     },
     close: app.close,
     countCalls: async () => {
-      const pane = await app.read();
+      const pane = await app.readParts();
 
       return listParts(pane).filter(({ props }) =>
         (props.key ?? "").startsWith(COLLAPSED)

@@ -100,7 +100,6 @@ const DESKTOP: AppView = {
   columns: 80,
   placement: "dock",
   rows: 40,
-  window: { height: 900, width: 700 },
 };
 
 const writeMod = async (
@@ -187,6 +186,15 @@ test("a text that Claude Code would take for a paste is refused", async ({
   const draft = await terminal.readPromptBox();
 
   expect(draft?.replaceAll("\n", "")).toBe(longest);
+});
+
+test("an app shows nothing of a pane until it's open", async ({ startApp }) => {
+  const app = await startApp(DESKTOP);
+
+  expect(await app.read()).toBe("");
+
+  await app.say("/timeline");
+  await app.waitFor("No tool calls yet.");
 });
 
 test("a screen leaves its text when there can be no picture of it", async ({

@@ -12,7 +12,12 @@ import type { Screen } from "./screen.ts";
 import type { Session } from "./session.ts";
 import { findPromptBox, findSite } from "./site.ts";
 import type { Region } from "./site.ts";
-import { PATIENCE, SAME_ROW_TIMEOUT, START_TIMEOUT } from "./wait.ts";
+import {
+  PATIENCE,
+  SAME_ROW_TIMEOUT,
+  START_TIMEOUT,
+  waitForText,
+} from "./wait.ts";
 
 const WHEEL = { down: 65, up: 64 };
 const COLUMNS_APART = 2;
@@ -316,16 +321,11 @@ export const openTerminal = async ({
   const findWith = async (text: string) => {
     let found = NOTHING;
 
-    await expect
-      .poll(
-        async () => {
-          found = await find();
+    await waitForText(mod.name, text, async () => {
+      found = await find();
 
-          return readText(found.cells);
-        },
-        { ...PATIENCE, message: `${mod.name} shows "${text}"` }
-      )
-      .toContain(text);
+      return readText(found.cells);
+    });
 
     return found;
   };

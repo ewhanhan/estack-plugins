@@ -10,16 +10,18 @@ import { z } from "zod";
 import type { View } from "./drawing.ts";
 import { waitForMod } from "./mod-log.ts";
 import type { Site } from "./mod.ts";
-import { findPart, partSchema } from "./parts.ts";
+import { findPart, partSchema, readText } from "./parts.ts";
 import type { Part } from "./parts.ts";
 import type { Session } from "./session.ts";
-import { START_TIMEOUT } from "./wait.ts";
+import { START_TIMEOUT, waitForText } from "./wait.ts";
 
 /** An app that shows what a mod draws in its own way. */
 export type Surface = Exclude<View["app"], "terminal">;
 
-/** Such an app at one size. */
-export type AppView = View & { readonly app: Surface };
+type Room = Omit<View, "app" | "window">;
+
+/** Such an app, and the room that it gives to the mod. */
+export type AppView = Room & { readonly app: Surface };
 
 const ENTRY_POINTS = {
   desktop: "claude-desktop",
@@ -55,6 +57,7 @@ const messageSchema = z.discriminatedUnion("type", [
   fillSchema,
   z.object({ response: answerSchema, type: z.literal("control_response") }),
   z.object({ session_id: z.string(), type: z.literal("result") }),
+  z.object({ shown_id: z.string().nullable(), type: z.literal("system") }),
 ]);
 
 const expectedSchema = z.union([
@@ -63,6 +66,7 @@ const expectedSchema = z.union([
     request: z.looseObject({ subtype: z.literal("ui_prompt_fill") }),
     type: z.literal("control_request"),
   }),
+  z.looseObject({ subtype: z.literal("ui_panes"), type: z.literal("system") }),
 ]);
 
 const kindSchema = z.looseObject({ type: z.string() });
@@ -190,12 +194,12 @@ type Message =
       readonly type: "control_response";
     };
 
-const createViewport = ({ columns, rows }: View) =>
+const createViewport = ({ columns, rows }: Room) =>
   ({ columns, rows, isFullscreen: true, locale: "en" }) satisfies Viewport;
 
 const describeSite = (
   site: Site,
-  { columns, placement, rows }: View,
+  { columns, placement, rows }: Room,
   isWorking: boolean
 ) => {
   if (site.component === "AbovePrompt") {
@@ -251,7 +255,7 @@ export type App = {
   /** Ends Claude Code. The session stays, and can go on in another app. */
   readonly close: () => Promise<void>;
   /** Asks for what the mod draws here, or would draw at another size. */
-  readonly draw: (view?: View) => Promise<RenderElement>;
+  readonly draw: (view?: Room) => Promise<RenderElement>;
   /**
    * What the mod has put in the prompt box of the app so far, in order. After a press, the
    * text is there as soon as `press` is done. This is only what reached the app. How an app
@@ -263,13 +267,24 @@ export type App = {
    * that, so wait for the change that you expect.
    */
   readonly press: (key: string) => Promise<void>;
-  /** Asks for what the mod draws here, in a form in which `findPart` finds its parts. */
-  readonly read: () => Promise<Part>;
+  /**
+   * Reads what the mod shows here. Empty when it shows nothing. Each text begins on a line of
+   * its own, also when the app draws it beside another one. Markdown is as the mod wrote it.
+   * What a `Client` draws is missing, because only the app itself runs that.
+   */
+  readonly read: () => Promise<string>;
+  /**
+   * Asks for what the mod draws here, in a form in which `findPart` finds its parts. Claude
+   * Code draws a pane also while it's closed.
+   */
+  readonly readParts: () => Promise<Part>;
   /**
    * Sends a prompt or a command, and waits until its turn is over. It gives the ID of the
    * session.
    */
   readonly say: (words: string) => Promise<string>;
+  /** Waits until the mod shows a text. */
+  readonly waitFor: (text: string) => Promise<void>;
 };
 
 /**
@@ -277,6 +292,9 @@ export type App = {
  * program that exchanges messages with the app. The app asks it for what the mod draws,
  * tells it what the person presses, and takes what the mod puts in the prompt box. None of
  * these messages is documented. It waits until the mod is ready.
+ *
+ * Claude Code draws a pane for whoever asks, also while it's closed. But it tells the app
+ * which pane to show, and `read` goes by that.
  *
  * When Claude Code ends by itself, or sends a message in another form, everything that waits
  * for an answer fails at once, and says so. If it doesn't answer at its start, it's ended.
@@ -333,6 +351,7 @@ export const openApp = async ({
   const questions = new Map<string, PromiseWithResolvers<unknown>>();
   let turn: PromiseWithResolvers<string> | null = null;
   let lastDrawing = "";
+  let shownPane: string | null = null;
 
   const record = (sender: "app" | "claude", text: string) => {
     const shortened =
@@ -400,6 +419,8 @@ export const openApp = async ({
         turn = null;
       } else if (message?.type === "control_request") {
         fill(message);
+      } else if (message?.type === "system") {
+        shownPane = message.shown_id;
       } else if (message !== null) {
         answer(message.response);
       }
@@ -417,7 +438,7 @@ export const openApp = async ({
     return await waitFor(question.promise);
   };
 
-  const draw = async (view: View = opened) => {
+  const draw = async (view: Room = opened) => {
     const { tree } = drawnSchema.parse(
       await ask({
         surface,
@@ -431,10 +452,19 @@ export const openApp = async ({
     return tree;
   };
 
-  const read = async () => partSchema.parse(await draw());
+  const readParts = async () => partSchema.parse(await draw());
+
+  const read = async () => {
+    const part = await readParts();
+
+    const isShown =
+      mod.site.component === "AbovePrompt" || mod.site.id === shownPane;
+
+    return isShown ? readText(part, surface) : "";
+  };
 
   const press = async (key: string, how: Press) => {
-    const { press: handler = null } = findPart(await read(), key) ?? {};
+    const { press: handler = null } = findPart(await readParts(), key) ?? {};
 
     if (handler === null) {
       throw new Error(`${mod.name} has nothing to press with the key ${key}.`);
@@ -492,6 +522,7 @@ export const openApp = async ({
     draw,
     fills,
     read,
+    readParts,
     choose: async (key, value) => {
       await press(key, { subtype: "ui_select", value });
     },
@@ -509,6 +540,9 @@ export const openApp = async ({
       });
 
       return await waitFor(turn.promise);
+    },
+    waitFor: async (text) => {
+      await waitForText(mod.name, text, read);
     },
   };
 

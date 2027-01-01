@@ -28,7 +28,6 @@ const DESKTOP: AppView = {
   columns: 80,
   placement: "dock",
   rows: 40,
-  window: { height: 900, width: 700 },
 };
 
 const createSilentSession = async () => {
