@@ -22,9 +22,15 @@ const FRAME_STYLES = /defaultStyles\.textContent = `(?<styles>[^`]*)`/u;
 const TIMEOUT = 10_000;
 const FONTS = "-apple-system, BlinkMacSystemFont, sans-serif";
 
-const WHOLE_LIST = `
+const WHOLE_PANE = `
   [data-engine-surface], [data-engine-panes] { max-height: none !important; }
   [data-engine-pane] { flex: none !important; max-height: 1200px !important; }
+`;
+
+const ABOVE_PROMPT = `
+  [data-clawd] { display: none !important; }
+  [data-engine-surface] { margin-right: 0 !important; }
+  [data-engine-surface]:not(:has([data-engine-site])) { animation: none !important; }
 `;
 
 const themeSchema = z.object({
@@ -139,10 +145,10 @@ const writePage = ({ colors, mode, styles }: PageProps) => {
 </html>`;
 };
 
-const findContent = (pane: Element) => {
-  const { height, width, x, y } = pane.getBoundingClientRect();
+const findContent = (part: Element) => {
+  const { height, width, x, y } = part.getBoundingClientRect();
 
-  const bottoms = [...pane.children].map(
+  const bottoms = [...part.children].map(
     (child) => child.getBoundingClientRect().bottom - y
   );
 
@@ -160,7 +166,7 @@ const requestSchema = z.object({
 const renderSchema = z.object({
   props: z.object({
     bodyColumns: z.number(),
-    placement: z.enum(["dock", "inline"]),
+    placement: z.enum(["dock", "inline"]).optional(),
     scroll: z.object({ bodyRows: z.number() }),
   }),
 });
@@ -210,16 +216,24 @@ const listAnswers = ({ name, site }: Mod) => {
 };
 
 /**
- * Shows a pane with the page of the VS Code extension that is installed, unchanged. This
- * plays the extension, with which the page exchanges messages: it says that one pane is
- * open, and gives its drawing when the page asks for it. It answers the page's other
+ * Shows what a mod drew with the page of the VS Code extension that is installed, unchanged.
+ * This plays the extension, with which the page exchanges messages: it says where the mod
+ * draws, and gives its drawing when the page asks for it. It answers the page's other
  * questions as far as the page needs that to start.
  *
- * Before the page has the drawing, the pane says so. So the drawing is there once the pane
- * has another text.
+ * Before the page has the drawing, a pane says so. So the drawing is there once the pane has
+ * another text. Above the prompt box, there is nothing before that.
  *
- * VS Code shows some lines of a pane at a time. Here it shows more of them, so that
- * nobody has to scroll in a picture.
+ * VS Code shows some lines of a mod at a time. In a pane it shows more of them here, so that
+ * nobody has to scroll in a picture. Above the prompt box, the picture ends where the app
+ * does, because VS Code also draws the buttons flatter when a mod is too high.
+ *
+ * VS Code keeps 8 pixels for a scrollbar, and this browser has none. Above the prompt box,
+ * they are left free here, so that the mod is as wide as in VS Code. A pane still gets them.
+ * The page is at its start, where a small figure stands on the mod. It's hidden here, because
+ * it isn't there once the person has talked to Claude. The top edge of the place above the
+ * prompt box fades until the page finds out that nothing in it scrolls. It looks when the
+ * fading starts, and can miss that while it loads itself. So the fading starts with the mod.
  */
 export const showInVsCode: Show = async (
   browser,
@@ -228,15 +242,24 @@ export const showInVsCode: Show = async (
   opened ??= openVsCode();
   const { colors, folder, styles } = await opened;
 
+  const isPane = mod.site.component === "Pane";
+
   const { errors, page, waitUntilLoaded } = await createPage(browser, {
-    html: writePage({ colors: colors[mode], mode, styles }),
+    html: writePage({
+      mode,
+      colors: colors[mode],
+      styles: isPane ? styles : `${styles}${ABOVE_PROMPT}`,
+    }),
     read: async (file) =>
       await readFile(path.join(folder, file)).catch(() => null),
     mode,
     view,
   });
 
-  const site = page.locator("[data-engine-pane]");
+  const site = page.locator(
+    isPane ? "[data-engine-pane]" : "[data-engine-site]"
+  );
+
   const answers = listAnswers(mod);
   const questions = new Set<string>();
   const asked = Promise.withResolvers<z.infer<typeof renderSchema>["props"]>();
@@ -255,7 +278,7 @@ export const showInVsCode: Show = async (
 
     if (isDrawn) {
       asked.resolve(renderSchema.parse(request).props);
-      before ??= site.textContent();
+      before ??= isPane ? site.textContent() : Promise.resolve(null);
       await before;
     }
 
@@ -296,14 +319,20 @@ export const showInVsCode: Show = async (
 
   const { bodyColumns: columns, placement, scroll } = await asked.promise;
   checkRoom(view, { columns, placement, rows: scroll.bodyRows }, errors);
-  await page.addStyleTag({ content: WHOLE_LIST });
+
+  if (isPane) {
+    await page.addStyleTag({ content: WHOLE_PANE });
+  }
+
   await waitUntilLoaded();
   errors.push(...(await site.evaluate(findOutside)));
+
+  const part = isPane ? site : page.locator("[data-engine-surface]");
 
   return {
     page,
     site,
-    clip: await site.evaluate(findContent),
+    clip: await part.evaluate(findContent),
     problems: errors,
   };
 };

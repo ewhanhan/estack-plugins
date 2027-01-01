@@ -1,15 +1,44 @@
-import type { Register, RenderElement } from "claude-code";
+import type { Elements, Register, RenderElement } from "claude-code";
+
+import type { Site } from "../../src/mod.ts";
+
+type Drawing = { readonly site: Site; readonly tree: RenderElement };
 
 const PANE = "stage";
 const HANDLES = new Set(["image", "part", "press"]);
 
 const ignore = () => null;
 
+const parse = (
+  text: string,
+  { Button, Select }: Pick<Elements["terminal"], "Button" | "Select">
+) => {
+  const revive = (key: string, value: RenderElement | null) => {
+    if (HANDLES.has(key)) {
+      return null;
+    }
+
+    if (value?.type === "Button") {
+      const { children = [], props } = value;
+
+      return h(Button, { ...props, onPress: ignore }, ...children);
+    }
+
+    return value?.type === "Select"
+      ? h(Select, { ...value.props, onSelect: ignore })
+      : value;
+  };
+
+  // SAFETY: `src/pictures/terminal.ts` wrote the text.
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- See above.
+  return JSON.parse(text, revive) as Drawing;
+};
+
 /**
- * A mod for `src/pictures/terminal.ts`. Its command `/stage` opens a pane that shows a drawing
- * from a file. The buttons and the lists in it have to belong to the mod that shows
- * them, so it makes them again, and they do nothing. Beside the drawing it writes how
- * much room Claude Code gives the pane.
+ * A mod for `src/pictures/terminal.ts`. It shows a drawing from a file, above the prompt box
+ * or in a pane that its command `/stage` opens. The buttons and the lists in it have to
+ * belong to the mod that shows them, so it makes them again, and they do nothing. Beside the
+ * drawing it writes how much room Claude Code gives it.
  */
 export const register: Register = (on) => {
   on("session.start", async ($, event, next) => {
@@ -28,37 +57,43 @@ export const register: Register = (on) => {
     return { text: "" };
   });
 
-  on("ui.render", { component: "Pane", requestId: PANE }, async ($, event) => {
-    const { Button, Select } = $.ui.resolve(event);
-    const folder = (await $.env.get("STAGE_FOLDER")) ?? "";
-    const { bodyColumns: columns, placement, scroll } = event.props;
+  on(
+    "ui.render",
+    { component: "Pane", requestId: PANE, surface: "terminal" },
+    async ($, event) => {
+      const folder = (await $.env.get("STAGE_FOLDER")) ?? "";
+      const { bodyColumns: columns, placement, scroll } = event.props;
 
-    await $.fs.write(
-      `${folder}/room.json`,
-      JSON.stringify({ columns, placement, rows: scroll.bodyRows })
-    );
+      await $.fs.write(
+        `${folder}/room.json`,
+        JSON.stringify({ columns, placement, rows: scroll.bodyRows })
+      );
 
-    // oxlint-disable-next-line unicorn/consistent-function-scoping -- The table of elements is only known here.
-    const revive = (key: string, value: RenderElement | null) => {
-      if (HANDLES.has(key)) {
-        return null;
+      const text = await $.fs.read(`${folder}/drawing.json`);
+
+      return parse(text, $.ui.resolve(event)).tree;
+    }
+  );
+
+  on(
+    "ui.render",
+    { component: "AbovePrompt", surface: "terminal" },
+    async ($, event, next) => {
+      const folder = (await $.env.get("STAGE_FOLDER")) ?? "";
+      const text = await $.fs.read(`${folder}/drawing.json`);
+      const { site, tree } = parse(text, $.ui.resolve(event));
+
+      if (site.component === "Pane") {
+        return await next(event);
       }
 
-      if (value?.type === "Button") {
-        const { children = [], props } = value;
+      const { bodyColumns: columns, maxRows: rows } = event.props;
+      await $.fs.write(
+        `${folder}/room.json`,
+        JSON.stringify({ columns, rows })
+      );
 
-        return h(Button, { ...props, onPress: ignore }, ...children);
-      }
-
-      return value?.type === "Select"
-        ? h(Select, { ...value.props, onSelect: ignore })
-        : value;
-    };
-
-    const drawing = await $.fs.read(`${folder}/drawing.json`);
-
-    // SAFETY: `src/pictures/terminal.ts` writes a drawing there.
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- See above.
-    return JSON.parse(drawing, revive) as RenderElement;
-  });
+      return tree;
+    }
+  );
 };

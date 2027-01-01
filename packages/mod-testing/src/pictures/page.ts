@@ -27,8 +27,9 @@ type PageOptions = {
 };
 
 /**
- * Makes a page for an app, with the files of the one that is installed. It collects what
- * goes wrong in the page, because a page goes on after an error.
+ * Makes a page for an app, with the files of the one that is installed. It asks for less
+ * motion, so that nothing moves in a picture. It collects what goes wrong in the page, because
+ * a page goes on after an error.
  *
  * An app loads the colors of code only when it draws some, and shows no sign when they are
  * there. So `waitUntilLoaded` waits until it has asked for no file for half a second.
@@ -43,6 +44,7 @@ export const createPage = async (
     baseURL: "http://localhost",
     colorScheme: mode,
     deviceScaleFactor: PIXEL_DENSITY,
+    reducedMotion: "reduce",
     viewport: view.window,
   });
 

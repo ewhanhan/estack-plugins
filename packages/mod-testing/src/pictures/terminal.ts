@@ -14,11 +14,12 @@ import { checkRoom } from "./room.ts";
 import type { Show } from "./room.ts";
 
 const STAGE = path.join(import.meta.dirname, "../../stage");
+const STILL = { prefersReducedMotion: true };
 const TIMEOUT = 15_000;
 
 const roomSchema = z.object({
   columns: z.number(),
-  placement: z.enum(["dock", "inline"]),
+  placement: z.enum(["dock", "inline"]).optional(),
   rows: z.number(),
 });
 
@@ -53,9 +54,9 @@ const showInPage = async (
 };
 
 /**
- * Shows a pane as Claude Code does in a terminal. The mod in `stage` opens it there, in
- * place of the one that drew it. Emoji are missing in the picture, though the terminal has
- * them.
+ * Shows what a mod drew as Claude Code does in a terminal. The mod in `stage` shows it there, in
+ * place of the one that drew it. Claude Code has the setting for less motion, so that nothing
+ * moves in a picture. Emoji are missing in the picture, though the terminal has them.
  */
 export const showInTerminal: Show = async (
   browser,
@@ -63,9 +64,14 @@ export const showInTerminal: Show = async (
 ) => {
   const { window } = view;
   await mkdir(folder, { recursive: true });
-  await writeFile(path.join(folder, "drawing.json"), JSON.stringify(tree));
+
+  await writeFile(
+    path.join(folder, "drawing.json"),
+    JSON.stringify({ site, tree })
+  );
 
   const terminal = await startClaude({
+    args: ["--settings", JSON.stringify(STILL)],
     env: {
       STAGE_FOLDER: folder,
       STAGE_TITLE: site.component === "Pane" ? site.title : "",
@@ -77,7 +83,9 @@ export const showInTerminal: Show = async (
   });
 
   try {
-    await terminal.submit("/stage");
+    if (site.component === "Pane") {
+      await terminal.submit("/stage");
+    }
 
     await expect
       .poll(async () => findPicture(await readCells(terminal), site), {

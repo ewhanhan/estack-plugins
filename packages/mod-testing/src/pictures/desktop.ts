@@ -16,8 +16,8 @@ const FILES = "/Applications/Claude.app/Contents/Resources/ion-dist.asar";
 const PAGE_MARGIN = 16;
 const TIMEOUT = 10_000;
 
-const WHOLE_DRAWING = `
-  [data-engine-site], :has(> [data-engine-site]) { max-height: none !important; }
+const WHOLE_PANE = `
+  [data-engine-site="Pane"], :has(> [data-engine-site="Pane"]) { max-height: none !important; }
   [data-engine-site="Pane"] { margin: 0 !important; padding: 0 !important; }
 `;
 
@@ -48,7 +48,7 @@ type PageProps = {
 
 const writePage = ({ mode, styles, width }: PageProps) => `<!doctype html>
 <html class="cds-root" data-font="anthropic" data-mode="${mode}" data-theme="claude" lang="en">
-  <head>${styles.join("")}<style>${WHOLE_DRAWING}</style></head>
+  <head>${styles.join("")}<style>${WHOLE_PANE}</style></head>
   <body class="epitaxy-root bg-surface-1 text-primary font-sans" style="margin: 0">
     <div id="picture" style="padding: ${PAGE_MARGIN}px; width: ${width}px"></div>
   </body>
