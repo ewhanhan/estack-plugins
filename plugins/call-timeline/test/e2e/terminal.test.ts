@@ -39,6 +39,7 @@ test.describe("in a terminal that is high enough for all calls", () => {
   for (const caller of ["claude", "subagent"] as const) {
     test(`a click expands a call of ${caller}, and another one collapses it`, async ({
       calls: { subagent, turns },
+      terminal,
       timeline,
     }) => {
       const calls = [...turns.flat(), ...subagent];
@@ -61,7 +62,7 @@ test.describe("in a terminal that is high enough for all calls", () => {
         .toEqual({ ended: calls.length, running: [] });
 
       const cards = await timeline.readCards();
-      const collapsed = await timeline.readText();
+      const collapsed = await terminal.read();
 
       expect(cards[calls.indexOf(findSlowCall(calls))]?.title).toMatch(
         DURATION
@@ -75,7 +76,7 @@ test.describe("in a terminal that is high enough for all calls", () => {
 
           await waitUntil(
             async () => {
-              const text = await timeline.readText();
+              const text = await terminal.read();
 
               return text !== collapsed;
             },
@@ -88,7 +89,7 @@ test.describe("in a terminal that is high enough for all calls", () => {
 
           await waitUntil(
             async () => {
-              const text = await timeline.readText();
+              const text = await terminal.read();
 
               return text === collapsed;
             },

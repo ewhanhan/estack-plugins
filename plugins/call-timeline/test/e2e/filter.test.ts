@@ -30,12 +30,12 @@ test("the filter leaves only failed calls, in a terminal of every size", async (
       await terminal.resize(window);
 
       await waitUntil(async () => {
-        const lines = await terminal.read();
-        const [edge] = lines;
+        const pane = await terminal.read();
+        const [edge] = pane.split("\n");
 
         return (
           edge?.length === columns + FRAME_COLUMNS[placement] &&
-          lines.some((line) => line.includes(LAST))
+          pane.includes(LAST)
         );
       }, `a terminal of ${window.width} columns has the last one in sight`);
     }

@@ -19,7 +19,6 @@ export type Timeline = {
   /** Opens the timeline before Claude has made any calls. */
   readonly open: () => Promise<void>;
   readonly readCards: () => Promise<readonly Card[]>;
-  readonly readText: () => Promise<string>;
   /** Lets Claude make the calls of its next turn, and waits until it has. */
   readonly takeTurn: () => Promise<void>;
 };
@@ -47,13 +46,9 @@ export const createTimeline = (
     },
     readCards: async () => {
       await readWhenStill(terminal.readScreen);
+      const pane = await terminal.read();
 
-      return findCards(await terminal.read());
-    },
-    readText: async () => {
-      const lines = await terminal.read();
-
-      return lines.join("\n");
+      return findCards(pane.split("\n"));
     },
     takeTurn: async () => {
       turns += 1;

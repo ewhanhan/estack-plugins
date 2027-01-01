@@ -25,7 +25,7 @@ test("the keys go from call to call, and the timeline stays at an older one", as
 
   const readMore = async () => {
     const { above = 0, below = 0 } =
-      MORE.exec(await timeline.readText())?.groups ?? {};
+      MORE.exec(await terminal.read())?.groups ?? {};
 
     return { above: Number(above), below: Number(below) };
   };

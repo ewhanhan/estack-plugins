@@ -149,7 +149,8 @@ export const startClaude = async ({
   return claude;
 };
 
-const readLines = (cells: Screen) => cells.map((row) => row.join("").trimEnd());
+const readText = (cells: Screen) =>
+  cells.map((row) => row.join("").trimEnd()).join("\n");
 
 const readCells = async (terminal: Pick<TuiTest, "cells" | "packedScreen">) => {
   const { cols, rows, utf8 } = await terminal.packedScreen();
@@ -183,8 +184,8 @@ export type Terminal = {
   readonly close: () => Promise<void>;
   /** Presses one key, such as "Up" or "Control+x". */
   readonly press: (key: string) => Promise<void>;
-  /** Reads the lines that the mod shows. There are none when it shows nothing. */
-  readonly read: () => Promise<readonly string[]>;
+  /** Reads what the mod shows. Empty when it shows nothing. */
+  readonly read: () => Promise<string>;
   /** Reads all that the terminal shows, also what isn't from the mod. */
   readonly readScreen: () => Promise<string>;
   readonly resize: (window: View["window"]) => Promise<void>;
@@ -279,7 +280,7 @@ export const openTerminal = async ({
         async () => {
           found = await find();
 
-          return readLines(found.cells).join("\n");
+          return readText(found.cells);
         },
         { ...PATIENCE, message: `${mod.name} shows "${text}"` }
       )
@@ -334,7 +335,7 @@ export const openTerminal = async ({
     read: async () => {
       const { cells } = await find();
 
-      return readLines(cells);
+      return readText(cells);
     },
     readScreen: async () => await claude.text(),
     resize: async ({ height, width }) => {
