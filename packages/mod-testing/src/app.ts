@@ -509,7 +509,7 @@ export const openApp = async ({
 
       await ask({
         surface,
-        answers: ["ui_copy", "ui_prompt_fill"],
+        answers: ["ui_prompt_fill"],
         client_id: CLIENT,
         subtype: "ui_attach",
         viewport: createViewport(opened),

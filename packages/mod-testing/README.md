@@ -125,7 +125,7 @@ test("forgets the command when you clear the pane (desktop)", async ({
 
 `press` takes the `key` that you gave to a `Button` in your mod.
 
-The app itself isn't there, only the Claude Code behind it. So such a test can't show how the app draws your mod. It can't read or click a `Client` either, because the app would run that.
+The app itself isn't there, only the Claude Code behind it. So such a test can't show how the app draws your mod. It can't read or click a `Client` either, because the app would run that. There's no clipboard, so `$.ui.copy` tells your mod `no-clipboard`.
 
 ## Use what a test gets
 
