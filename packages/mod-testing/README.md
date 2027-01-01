@@ -229,7 +229,7 @@ The number counts the apps that the test has started.
 | `src/api.ts` | Stands in for the API, and logs what Claude Code asks |
 | `src/serve.ts`, `src/tool-answer.ts` | Stand in for a connected server |
 | `src/terminal.ts`, `src/screen.ts` | Start Claude Code in a terminal, act as the person in front of it, and find a text on its screen |
-| `src/site.ts` | Finds your mod on that screen, by the marks that Claude Code draws around it: the frame of a pane, or its own `[-]` above the prompt box. An update can change them |
+| `src/site.ts` | Finds your mod on that screen, by the marks that Claude Code draws around it, such as the `✕` of a pane, or the `[-]` above the prompt box. An update can change them |
 | `src/app.ts`, `src/parts.ts` | Start Claude Code as an app does, and find the parts of what a mod draws. The messages between the two aren't documented, so an update of Claude Code can change them |
 | `src/drive.ts`, `src/play.ts` | Start a session for an agent, and for a person |
 | `src/own-calls.ts` | Adds the calls of the step `call` to a scenario |

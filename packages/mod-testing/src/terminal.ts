@@ -219,7 +219,11 @@ export type Terminal = {
   readonly draft: (text: string) => Promise<void>;
   /** Presses one key, such as "Up" or "Control+x". */
   readonly press: (key: string) => Promise<void>;
-  /** Reads what the mod shows. Empty when it shows nothing. */
+  /**
+   * Reads what the mod shows, without what Claude Code draws around it. Empty when it shows
+   * nothing. A terminal doesn't say whose pane is open. So while you test a mod in a pane,
+   * open no other one.
+   */
   readonly read: () => Promise<string>;
   /**
    * Reads the text in the prompt box. The gray hint in an empty box isn't part of it. A line
@@ -373,7 +377,7 @@ export const openTerminal = async ({
     read: async () => {
       const { cells } = await find();
 
-      return readText(cells);
+      return readText(cells).trimEnd();
     },
     readPromptBox: async () => {
       const screen = await readCells(claude);

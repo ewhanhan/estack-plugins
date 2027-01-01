@@ -7,6 +7,7 @@ import { waitUntil } from "../helpers/wait-until.ts";
 const LAST = "✗ Edit";
 const FAILED = ["✗ Bash", "✗ Read", LAST];
 const FRAME_COLUMNS = { dock: 0, inline: 4 };
+const TOP_EDGE = /╭[─✕]+╮$/mu;
 
 test("the filter leaves only failed calls, in a terminal of every size", async ({
   terminal,
@@ -30,8 +31,8 @@ test("the filter leaves only failed calls, in a terminal of every size", async (
       await terminal.resize(window);
 
       await waitUntil(async () => {
+        const [edge] = TOP_EDGE.exec(await terminal.readScreen()) ?? [];
         const pane = await terminal.read();
-        const [edge] = pane.split("\n");
 
         return (
           edge?.length === columns + FRAME_COLUMNS[placement] &&

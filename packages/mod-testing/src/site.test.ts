@@ -6,6 +6,7 @@ const COLUMNS = 40;
 const EFFORT = "                    ◐ medium · /effort";
 const LINE = "─".repeat(COLUMNS);
 const PROMPT_BOX = [LINE, "❯", LINE, "  ⏸ manual mode on · ? for shortcuts …"];
+const PANE = { component: "Pane", id: "list", title: "List" } as const;
 const WAITING = " ✻ Suggesting…         0: ✕ Dismiss [-]";
 
 const draw = (...rows: readonly string[]) =>
@@ -81,25 +82,83 @@ describe(findSite, () => {
     expect(findSite(noBox, { component: "AbovePrompt" })).toBeNull();
   });
 
-  it("finds a pane by its frame", () => {
-    const site = { component: "Pane", id: "list", title: "List" } as const;
+  it.each([
+    {
+      height: 4,
+      rows: [
+        "⏺ Done.           │                   ✕",
+        "│ a │ b │         │Nothing yet.",
+        "                  │[ Clear ]",
+        "                  │",
+        "◐ medium · /effort│",
+        ...PROMPT_BOX,
+      ],
+      what: "nothing else",
+    },
+    {
+      height: 3,
+      rows: [
+        "│ a │ b │         │ List   Another    ✕",
+        "⏺ Done.           │╭──────────────────╮",
+        "                  ││ Nothing yet.     │",
+        "                  │╰──────────────────╯",
+        ...PROMPT_BOX,
+      ],
+      what: "a frame of its own, and with tabs",
+    },
+    {
+      height: 2,
+      rows: [
+        "⏺ Running ls      │                   ✕",
+        "──────────────────│Nothing yet.",
+        " ❯ 1. Yes         │[ Clear ]",
+      ],
+      what: "a question of Claude Code up to the last row",
+    },
+  ])("finds a pane beside the conversation with $what", ({ height, rows }) => {
+    expect(findSite(draw(...rows), PANE)).toStrictEqual({
+      height,
+      left: 19,
+      top: 1,
+      width: 21,
+    });
+  });
 
+  it("finds a pane above the prompt box in the frame of Claude Code", () => {
     const screen = draw(
-      "                  │                    ✕",
-      "⏺ Done.           │╭──────────────────╮",
-      "                  ││ Nothing yet.     │",
-      "                  │╰──────────────────╯",
-      "◐ medium · /effort│",
+      "╭────────────────────────────────────✕─╮",
+      "│ A frame that is part of an answer    │",
+      "╰──────────────────────────────────────╯",
+      "╭────────────────────────────────────✕─╮",
+      "│ ╭─────────╮                          │",
+      "│ ╰─────────╯                          │",
+      "╰──────────────────────────────────────╯",
+      EFFORT,
       ...PROMPT_BOX
     );
 
-    expect(findSite(screen, site)).toStrictEqual({
-      height: 3,
-      left: 19,
-      top: 1,
-      width: 20,
+    expect(findSite(screen, PANE)).toStrictEqual({
+      height: 2,
+      left: 2,
+      top: 4,
+      width: 36,
     });
-    expect(findSite(draw("⏺ Done.", ...PROMPT_BOX), site)).toBeNull();
+  });
+
+  it("finds no pane without its close mark at the end of a row", () => {
+    const box = draw(
+      "╭──────────────────────────────────────╮",
+      "│ A box in an answer                   │",
+      "╰──────────────────────────────────────╯",
+      ...PROMPT_BOX
+    );
+
+    const table = draw("│ a │ b │", "│ 1 │ 2 │", ...PROMPT_BOX);
+    const results = draw("  │ ✕ a fails", "  │ ✕ b fails", ...PROMPT_BOX);
+
+    expect(findSite(box, PANE)).toBeNull();
+    expect(findSite(table, PANE)).toBeNull();
+    expect(findSite(results, PANE)).toBeNull();
   });
 });
 

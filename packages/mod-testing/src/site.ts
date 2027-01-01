@@ -1,10 +1,14 @@
 import type { Site } from "./mod.ts";
 import type { Screen } from "./screen.ts";
 
+const CLOSE = "✕";
+const CORNER = "✕─╮";
 const EDGE = 5;
+const FRAME = 2;
 const LINE = "─";
 const MARK = "[-]";
 const MORE = "↑";
+const SIDE = "│";
 const SIGN = 2;
 
 /** A part of what a terminal shows. */
@@ -15,19 +19,32 @@ export type Region = {
   readonly width: number;
 };
 
-const findPane = (screen: Screen) => {
-  const top = screen.findIndex((row) => row.includes("╭"));
-  const edge = screen[top] ?? [];
-  const left = edge.indexOf("╭");
-  const bottom = screen.findLastIndex((row) => row[left] === "╰");
+const findBesideConversation = (screen: Screen) => {
+  const [marks = [], ...rows] = screen;
+  const side = marks.lastIndexOf(SIDE);
+
+  return side === -1 || marks.at(-2) !== CLOSE
+    ? null
+    : ({
+        height: [...rows, []].findIndex((row) => row[side] !== SIDE),
+        left: side + 1,
+        top: 1,
+        width: marks.length - side - 1,
+      } satisfies Region);
+};
+
+const findInFrame = (screen: Screen) => {
+  const top = screen.findLastIndex((row) => row.join("").endsWith(CORNER));
+  const { length: columns } = screen[top] ?? [];
+  const rows = screen.slice(top + 1);
 
   return top === -1
     ? null
     : ({
-        left,
-        top,
-        height: bottom - top + 1,
-        width: edge.lastIndexOf("╮") - left + 1,
+        height: rows.findIndex(([first]) => first === "╰"),
+        left: FRAME,
+        top: top + 1,
+        width: columns - 2 * FRAME,
       } satisfies Region);
 };
 
@@ -54,13 +71,20 @@ const findAbovePrompt = (screen: Screen) => {
  * Finds what a mod has drawn in a terminal. Null when it shows nothing there.
  *
  * It goes by what Claude Code draws around a mod. That's the same for every mod, but an
- * update of Claude Code can change it. A pane has a frame. Above the prompt box, no mod can
- * draw in the last five columns. There, its first row has the mark `[-]`, and the line on
- * top of the prompt box goes to the edge. The row right above that line belongs to Claude
- * Code too.
+ * update of Claude Code can change it.
+ *
+ * A pane has the mark `✕`. Beside the conversation, the mark is at the end of the first row,
+ * and the pane is below it, to the right of a line. In a small window, the pane is above the
+ * prompt box. Then it has a frame, with the mark in it. Nothing there says whose pane it is.
+ *
+ * Another mod above the prompt box can't draw in the last five columns. There, its first row
+ * has the mark `[-]`, and the line on top of the prompt box goes to the edge. The row right
+ * above that line belongs to Claude Code too.
  */
 export const findSite = (screen: Screen, site: Site) =>
-  site.component === "Pane" ? findPane(screen) : findAbovePrompt(screen);
+  site.component === "Pane"
+    ? (findBesideConversation(screen) ?? findInFrame(screen))
+    : findAbovePrompt(screen);
 
 /**
  * Finds the text in the prompt box of a terminal. Null when there is no prompt box.
