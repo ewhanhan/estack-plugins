@@ -172,6 +172,11 @@ const closeOnceOpen = async (
 const test = createModTest({ mod: MOD, scenario: LISTEN });
 const testNotes = createModTest({ mod: MOD, scenario: READ_NOTES });
 
+const testHint = createModTest({
+  mod: MOD,
+  scenario: { ...FINISH, env: { CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION: "1" } },
+});
+
 const testProgram = createModTest({ mod: MOD, scenario: RUN_CAL }).extend({
   scenario: async ({ scenario }, use, info) => {
     const cal = info.outputPath("it's cal.ts");
@@ -257,6 +262,15 @@ test("a draft in parts has each space and line break, and none of them sends it"
   expect(await terminal.readPromptBox()).toBe("One two.\nThree.\n\n  Four.");
   expect(session.requests).toEqual([]);
 });
+
+testHint(
+  "the gray hint in an empty prompt box isn't a draft",
+  async ({ terminal }) => {
+    await expect.poll(terminal.readScreen).toContain('Try "');
+
+    expect(await terminal.readPromptBox()).toBe("");
+  }
+);
 
 test("a text that Claude Code would take for a paste is refused", async ({
   terminal,
