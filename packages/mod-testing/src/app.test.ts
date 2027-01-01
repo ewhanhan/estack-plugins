@@ -18,7 +18,6 @@ exec sleep 60
 const EXECUTABLE = 0o755;
 
 const MOD: Mod = {
-  findInTerminal: () => null,
   name: "silent",
   root: "/silent",
   site: { component: "Pane", id: "silent", title: "Silent" },

@@ -7,9 +7,11 @@ import { expect } from "@playwright/test";
 import type { Mode, View } from "./drawing.ts";
 import type { Home } from "./home.ts";
 import { waitForMod } from "./mod-log.ts";
-import type { Region, Screen } from "./mod.ts";
 import { endsLikeRow, findText } from "./screen.ts";
+import type { Screen } from "./screen.ts";
 import type { Session } from "./session.ts";
+import { findSite } from "./site.ts";
+import type { Region } from "./site.ts";
 import { PATIENCE, START_TIMEOUT } from "./wait.ts";
 
 const WHEEL = { down: 65, up: 64 };
@@ -249,7 +251,7 @@ export const openTerminal = async ({
 
   const find = async () => {
     const screen = await readCells(claude);
-    const region = mod.findInTerminal(screen) ?? NOTHING;
+    const region = findSite(screen, mod.site) ?? NOTHING;
     const { height, left, top, width } = region;
 
     const cells = screen

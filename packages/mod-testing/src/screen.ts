@@ -1,6 +1,7 @@
-import type { Screen } from "./mod.ts";
-
 const LETTERS = new Intl.Segmenter();
+
+/** What a terminal shows, row by row, and cell by cell. A wide letter takes two cells. */
+export type Screen = readonly (readonly string[])[];
 
 const readFirstPoints = (text: string) =>
   Array.from(

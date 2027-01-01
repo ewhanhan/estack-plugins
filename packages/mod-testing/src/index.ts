@@ -20,7 +20,7 @@ export { createModTest } from "./mod-test.ts";
 
 export type { ModFixtures, ModOptions } from "./mod-test.ts";
 
-export type { Mod, Region, Screen, Site } from "./mod.ts";
+export type { Mod, Site } from "./mod.ts";
 
 export { findPart, listParts, partSchema } from "./parts.ts";
 
