@@ -10,10 +10,10 @@ import { createHome } from "../home.ts";
 import { findFrameGaps, findPicture } from "../site.ts";
 import type { Region } from "../site.ts";
 import { readCells, startClaude } from "../terminal.ts";
+import { findStage } from "./clients.ts";
 import { checkRoom } from "./room.ts";
 import type { Show } from "./room.ts";
 
-const STAGE = path.join(import.meta.dirname, "../../stage");
 const STILL = { prefersReducedMotion: true };
 const TIMEOUT = 15_000;
 
@@ -60,8 +60,9 @@ const showInPage = async (
  */
 export const showInTerminal: Show = async (
   browser,
-  { folder, mod: { name, site }, mode, tree, view }
+  { folder, mod, mode, tree, view }
 ) => {
+  const { name, site } = mod;
   const { window } = view;
   await mkdir(folder, { recursive: true });
 
@@ -77,7 +78,7 @@ export const showInTerminal: Show = async (
       STAGE_TITLE: site.component === "Pane" ? site.title : "",
     },
     home: await createHome({ folder, mode }),
-    plugin: STAGE,
+    plugin: findStage(mod, tree),
     mode,
     window,
   });

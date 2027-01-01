@@ -17,6 +17,7 @@ const propsSchema = z.object({
   key: z.string().optional(),
   label: z.string().optional(),
   language: z.string().optional(),
+  module: z.string().optional(),
   options: z.array(optionSchema).default([]),
   placeholder: z.string().optional(),
   rows: z.number().optional(),

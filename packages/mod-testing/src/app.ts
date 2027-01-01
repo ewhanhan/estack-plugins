@@ -80,6 +80,14 @@ const drawnSchema = z.object({
 
 const pressedSchema = z.object({ handled: z.boolean() });
 
+const clientsSchema = z.looseObject({ hash: z.string() });
+
+/**
+ * The code of each `Client` of a mod, as Claude Code gives it to the desktop app. Only the app
+ * knows what the rest of it means.
+ */
+export type Clients = z.infer<typeof clientsSchema>;
+
 const LONGEST_MESSAGE = 5000;
 
 const parseLine = (line: string) => {
@@ -159,6 +167,7 @@ type DescribedSite =
 type Request =
   | Pressed
   | { readonly subtype: "initialize" }
+  | { readonly plugin: string; readonly subtype: "ui_client_module" }
   | {
       readonly answers: readonly string[];
       readonly client_id: string;
@@ -276,6 +285,8 @@ export type App = {
    * What a `Client` draws is missing, because only the app itself runs that.
    */
   readonly read: () => Promise<string>;
+  /** Asks for the code of each `Client` of the mod. It fails when the mod has none. */
+  readonly readClients: () => Promise<Clients>;
   /**
    * Asks for what the mod draws here, in a form in which `findPart` finds its parts. Claude
    * Code draws a pane also while it's closed.
@@ -539,6 +550,10 @@ export const openApp = async ({
     press: async (key) => {
       await press(key, { subtype: "ui_press" });
     },
+    readClients: async () =>
+      clientsSchema.parse(
+        await ask({ plugin: mod.name, subtype: "ui_client_module" })
+      ),
     say: async (words) => {
       if (turn !== null) {
         throw new Error(

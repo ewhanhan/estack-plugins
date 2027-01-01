@@ -7,6 +7,7 @@ import type { Mode, View } from "../drawing.ts";
 
 const PIXEL_DENSITY = 2;
 const PATIENCE = { intervals: [500], timeout: 20_000 };
+const FROM_CHROME = "Unrecognized Content-Security-Policy directive";
 
 const TYPES = new Map([
   [".css", "text/css"],
@@ -29,7 +30,8 @@ type PageOptions = {
 /**
  * Makes a page for an app, with the files of the one that is installed. It asks for less
  * motion, so that nothing moves in a picture. It collects what goes wrong in the page, because
- * a page goes on after an error.
+ * a page goes on after an error. What doesn't count is a rule for the safety of a frame that
+ * this Chrome doesn't know yet.
  *
  * An app loads the colors of code only when it draws some, and shows no sign when they are
  * there. So `waitUntilLoaded` waits until it has asked for no file for half a second.
@@ -57,8 +59,9 @@ export const createPage = async (
   });
 
   page.on("console", (message) => {
-    if (message.type() === "error") {
-      const [firstLine] = message.text().split("\n");
+    const [firstLine = ""] = message.text().split("\n");
+
+    if (message.type() === "error" && !firstLine.startsWith(FROM_CHROME)) {
       errors.push(`The app reported an error: ${firstLine}`);
     }
   });

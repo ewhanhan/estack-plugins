@@ -2,9 +2,11 @@ import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import type { RenderElement } from "claude-code";
 
+import type { Clients } from "../app.ts";
 import type { Mode, View } from "../drawing.ts";
 import type { Mod } from "../mod.ts";
 import { openArchive } from "./archive.ts";
+import { readClients } from "./clients.ts";
 import { findParts } from "./desktop-parts.ts";
 import type { Parts } from "./desktop-parts.ts";
 import { findOutside } from "./outside.ts";
@@ -77,6 +79,7 @@ type Answer = {
 
 type ClaudeCode = {
   readonly onOnEvent: () => () => null;
+  readonly uiClientModule: () => Promise<Clients | null>;
   readonly uiRender: (
     session: string,
     question: Question
@@ -100,6 +103,7 @@ type App = {
 };
 
 type Mounted = {
+  readonly clients: Clients | null;
   readonly mod: Mod;
   readonly mode: Mode;
   readonly parts: Parts;
@@ -107,7 +111,7 @@ type Mounted = {
 };
 
 /* oxlint-disable unicorn/consistent-function-scoping -- The page gets the function alone, without what is around it. */
-const mountInPage = async ({ mod, mode, parts, tree }: Mounted) => {
+const mountInPage = async ({ clients, mod, mode, parts, tree }: Mounted) => {
   const found = await Promise.all(
     Object.entries(parts).map(async ([part, { name, path }]) => {
       // SAFETY: Of what the file exports, only the part is read below.
@@ -137,13 +141,14 @@ const mountInPage = async ({ mod, mode, parts, tree }: Mounted) => {
 
   app.store.setEndpoint({
     onOnEvent: () => ignore,
+    uiClientModule: async () => await Promise.resolve(clients),
     uiRender: async (_session, { props }) => {
       body.dataset["columns"] = String(props.bodyColumns);
 
       const answer = app.readAnswer({
         props,
         tree,
-        client_modules: {},
+        client_modules: clients === null ? {} : { [mod.name]: clients.hash },
         drawn_by: [mod.name],
         hooked: true,
         rewritten: false,
@@ -251,7 +256,13 @@ export const showInDesktop: Show = async (
 
   await page.goto("/");
 
-  await page.evaluate(mountInPage, { mod, mode, parts, tree });
+  await page.evaluate(mountInPage, {
+    clients: await readClients(mod, tree),
+    mod,
+    mode,
+    parts,
+    tree,
+  });
 
   await waitForRoom(page, view, errors);
   await waitUntilLoaded();

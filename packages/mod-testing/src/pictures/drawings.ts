@@ -7,6 +7,7 @@ import { z } from "zod";
 
 import type { Drawing } from "../drawing.ts";
 import type { Mod } from "../mod.ts";
+import { storeClients } from "./clients.ts";
 
 const MARK = "DRAWING ";
 const HANDLE = /"handle":\d+/gu;
@@ -71,6 +72,8 @@ const runTests = async (folder: string) => {
  * with `DRAWING`. They aren't a test, so their file isn't called like one, and
  * `claude plugin test .` leaves it out. This runs it in a copy of the plugin, where it has
  * such a name and is alone. A handle gets another number each time, so all of them become 0.
+ *
+ * The code of a `Client` isn't in a drawing, so this stores what the apps need to run it.
  */
 export const drawCases = async (mod: Mod) => {
   const { code, stderr, stdout } = await runTests(await copyCases(mod));
@@ -87,6 +90,13 @@ export const drawCases = async (mod: Mod) => {
   }
 
   await writeFile(findFile(mod), `[${drawings.join(",\n")}]`);
+
+  const stored = await readDrawings(mod);
+
+  await storeClients(
+    mod,
+    stored.map(({ tree }) => tree)
+  );
 };
 
 /** Reads what the mod drew in all its cases when `drawCases` ran last. */

@@ -1,6 +1,7 @@
 import type { Elements, Register, RenderElement } from "claude-code";
 
 import type { Site } from "../../src/mod.ts";
+import { CLIENTS } from "./clients.tsx";
 
 type Drawing = { readonly site: Site; readonly tree: RenderElement };
 
@@ -11,7 +12,11 @@ const ignore = () => null;
 
 const parse = (
   text: string,
-  { Button, Select }: Pick<Elements["terminal"], "Button" | "Select">
+  {
+    Button,
+    Client,
+    Select,
+  }: Pick<Elements["terminal"], "Button" | "Client" | "Select">
 ) => {
   const revive = (key: string, value: RenderElement | null) => {
     if (HANDLES.has(key)) {
@@ -22,6 +27,12 @@ const parse = (
       const { children = [], props } = value;
 
       return h(Button, { ...props, onPress: ignore }, ...children);
+    }
+
+    if (value?.type === "Client") {
+      const { module, ...props } = value.props;
+
+      return CLIENTS[module]?.(Client, props);
     }
 
     return value?.type === "Select"
@@ -36,9 +47,9 @@ const parse = (
 
 /**
  * A mod for `src/pictures/terminal.ts`. It shows a drawing from a file, above the prompt box
- * or in a pane that its command `/stage` opens. The buttons and the lists in it have to
- * belong to the mod that shows them, so it makes them again, and they do nothing. Beside the
- * drawing it writes how much room Claude Code gives it.
+ * or in a pane that its command `/stage` opens. The buttons, the lists and the `Client`s in
+ * it have to belong to the mod that shows them, so it makes them again, and the buttons and
+ * the lists do nothing. Beside the drawing it writes how much room Claude Code gives it.
  */
 export const register: Register = (on) => {
   on("session.start", async ($, event, next) => {
