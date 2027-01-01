@@ -87,6 +87,15 @@ const WITH_FAILURES = `
     });
   };`;
 
+const WITH_QUESTION = `
+  export const register = (on) => {
+    on("session.start", async ($, event, next) => {
+      await $.ui.ask("How careful?", ["Bold", "Careful"]);
+
+      return await next(event);
+    });
+  };`;
+
 const NOT_LOADED = [
   {
     error: "the module",
@@ -153,6 +162,18 @@ const testProgram = createModTest({ mod: MOD, scenario: RUN_CAL }).extend({
     const cal = info.outputPath("it's cal.ts");
     await writeFile(cal, PRINT);
     await use({ ...scenario, programs: { cal } });
+  },
+});
+
+const testQuestion = createModTest({ mod: MOD, scenario: LISTEN }).extend({
+  // oxlint-disable-next-line no-empty-pattern -- Playwright asks for the braces, also when a fixture needs no other one.
+  session: async ({}, use, info) => {
+    const session = await createSampleSession(info, {
+      "hooks/register.js": WITH_QUESTION,
+    });
+
+    await use(session);
+    await session.close(info.outputPath());
   },
 });
 
@@ -250,6 +271,25 @@ testProgram(
     await expect(
       readFile(path.join(session.home.project, "said.txt"), "utf-8")
     ).resolves.toBe("0 none xterm [ 'two words', '$HOME' ]\n");
+  }
+);
+
+testQuestion(
+  "a test can answer what a mod asks at its start",
+  async ({ terminal }) => {
+    await expect.poll(terminal.readScreen).toContain("How careful?");
+
+    await expect
+      .poll(async () => {
+        await terminal.press("Enter");
+
+        return await terminal.readPromptBox();
+      })
+      .toBe("");
+
+    await terminal.submit("Look around.");
+
+    await expect.poll(terminal.readScreen).toContain("Finished.");
   }
 );
 

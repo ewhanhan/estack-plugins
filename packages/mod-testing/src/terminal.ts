@@ -292,10 +292,29 @@ export const openTerminal = async ({
     plugin: path.join(mod.root, "plugin"),
   });
 
+  const save = async (name: string) => {
+    const file = `${results}-${name}`;
+    await writeFile(`${file}.txt`, await claude.text());
+
+    try {
+      await claude.screenshot(`${file}.png`);
+    } catch (error) {
+      await writeFile(`${file}-no-picture.txt`, String(error));
+    }
+  };
+
+  const close = async () => {
+    try {
+      await save("screen");
+    } finally {
+      await claude.closeQuiet();
+    }
+  };
+
   try {
     await waitForMod(log, mod.name);
   } catch (error) {
-    await claude.closeQuiet();
+    await close();
     throw error;
   }
 
@@ -336,18 +355,8 @@ export const openTerminal = async ({
     await claude.mouse.click(lastColumn, row);
   };
 
-  const save = async (name: string) => {
-    const file = `${results}-${name}`;
-    await writeFile(`${file}.txt`, await claude.text());
-
-    try {
-      await claude.screenshot(`${file}.png`);
-    } catch (error) {
-      await writeFile(`${file}-no-picture.txt`, String(error));
-    }
-  };
-
   const terminal: Terminal = {
+    close,
     save,
     click: async ({ column, row }) => {
       const { left, top } = await locate();
@@ -362,13 +371,6 @@ export const openTerminal = async ({
       }
 
       await clickCell({ column: left + place.column, row: top + place.row });
-    },
-    close: async () => {
-      try {
-        await save("screen");
-      } finally {
-        await claude.closeQuiet();
-      }
     },
     draft: claude.draft,
     press: async (key) => {

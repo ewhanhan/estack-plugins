@@ -148,10 +148,11 @@ After each action, wait for what it has to change. `waitFor` of a terminal or an
 
 `readWhenStill` reads something until it no longer changes. Use it only where you don't know what to wait for.
 
-A key can press a button of your mod, or go to the prompt box:
+A key can press a button of your mod, answer a question, or go to the prompt box:
 
 - Above the prompt box, a digit presses a button only while the box is empty. Claude Code first waits a moment, because you could be typing a longer number. A second key in that moment sends both to the box. So wait for what the first one changes
 - In a pane, a key presses a button only after a click into the pane, and until you press `Escape`
+- While Claude Code asks something, such as for permission, the key answers that. In the first moment of a question, Claude Code ignores it. So press it again until the question is gone
 
 `draft` writes at the cursor and waits until the prompt box has the text, and `submit` then presses Enter. While Claude Code starts, it can lose an Enter that comes right behind a prompt. That's why `terminal` has no way to write both at once.
 

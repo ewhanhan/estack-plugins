@@ -169,6 +169,15 @@ describe(waitForMod, () => {
     expect(steps).toStrictEqual(["over", "ready"]);
   });
 
+  it("goes on when the hook of the mod for the start asks the person", async () => {
+    const log = await startLog(
+      `${LOADED},session.start`,
+      "[DEBUG] $.tool.call (whats-next): AskUserQuestion (questions)"
+    );
+
+    await expect(waitForMod(log, "whats-next")).resolves.toBeUndefined();
+  });
+
   it.each([
     "[DEBUG] Plugin loading errors: Path not found: /whats-next/plugin/hooks/register.js (hooks)",
     "[ERROR] hooks module whats-next@inline failed to load: Error: no",

@@ -62,8 +62,8 @@ export const findFailures = async (folder: string, name: string) => {
 
 /**
  * Waits until a mod is ready: Claude Code has loaded it, and its hook for `session.start` is
- * over. In a terminal, the prompt box is there a moment before that. When Claude Code ends
- * in this moment, the hook fails, though nothing is wrong with it.
+ * over, or asks the person something. In a terminal, the prompt box is there a moment before
+ * that. When Claude Code ends in this moment, the hook fails, though nothing is wrong with it.
  *
  * It fails when Claude Code can't load the mod, for example because nobody has built it.
  */
@@ -71,7 +71,11 @@ export const waitForMod = async (log: string, name: string) => {
   const loaded = `hooks module ${name}@inline loaded`;
 
   const isReady = new RegExp(
-    String.raw`${loaded} (?!.*\bsession\.start\b)|(?<![\w-])${name}@inline.* session\.start settled`,
+    [
+      String.raw`${loaded} (?!.*\bsession\.start\b)`,
+      String.raw`(?<![\w-])${name}@inline.* session\.start settled`,
+      String.raw`\$\.tool\.call \(${name}\): AskUserQuestion`,
+    ].join("|"),
     "u"
   );
 
