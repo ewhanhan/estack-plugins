@@ -9,7 +9,7 @@ const LOG = "-debug.log";
 const TIME = /^\S+ /u;
 
 const FAILURE =
-  /hook (?:failed:|skipped)|callback threw|instance unmounted|(?:did not|failed to) load/u;
+  /hook (?:failed:|skipped)|callback threw|instance unmounted|(?:did not|failed to) load|promise a surface module did not return/u;
 
 const NOT_LOADED = "Plugin loading errors:";
 const REJECTED = "a promise a plugin did not await rejected";
@@ -49,9 +49,9 @@ export const createLog = async (results: string) => {
 
 /**
  * Lists what Claude Code's logs say about parts of a mod that failed: a hook that threw or
- * took too long, a callback of a timer, a `Client`, or the whole module. Claude Code goes on
- * without such a part, and doesn't show each of these on the screen. A hook that failed
- * doesn't count when its `.catch` has answered.
+ * took too long, a callback of a timer, a promise, a `Client`, or the whole module. Claude
+ * Code goes on without such a part, and doesn't show each of these on the screen. A hook that
+ * failed doesn't count when its `.catch` has answered.
  *
  * A mod can log words like these itself, with `$.ui.log` or `console`. They alone don't count.
  * Claude Code logs the error of a hook as if the mod had, but it always has another line about

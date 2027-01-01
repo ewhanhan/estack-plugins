@@ -66,7 +66,7 @@ const PRINT = `
   console.log(CLAUDE_CODE_NO_FLICKER, COLORTERM, TERM, process.argv.slice(2));`;
 
 const FAILED =
-  /^(?=.*hook failed: sample)(?=.*the hook)(?=.*the timer)(?=.*the promise)(?=.*the drawing)/su;
+  /^(?=.*hook failed: sample)(?=.*the hook)(?=.*the timer)(?=.*the promise)(?=.*the drawing)(?=.*the loading)/su;
 
 const WITH_FAILURES = `
   const fail = async (part) => {
@@ -300,6 +300,7 @@ test("a session fails when parts of the mod fail, and says why", async ({
 
   const session = await createSampleSession(info, {
     "hooks/part.js": `export const Part = () => {
+      void Promise.reject(new Error("the loading"));
       throw new Error("the drawing");
     };`,
     "hooks/register.js": WITH_FAILURES,

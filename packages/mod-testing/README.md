@@ -260,7 +260,7 @@ pnpm exec playwright show-report test/out/report
 
 A test begins when your mod is ready. If Claude Code can't load it, for example because you haven't built it, the test fails at once and says why.
 
-When a part of your mod fails, such as a hook that throws, Claude Code goes on without it, and your test could still pass. The screen shows most of these failures, but not the one of a timer or of a promise that nothing waits for. The log has those too. So a session fails at its end when its log has such a line, and the error lists it. A `Client` is the exception: an app runs it itself, and `startApp` doesn't do that. Test it with `terminal`.
+When a part of your mod fails, such as a hook that throws, Claude Code goes on without it, and your test could still pass. The screen shows most of these failures, but not all, such as the one of a timer or of a promise that nothing waits for. The log has those too. So a session fails at its end when its log has such a line, and the error lists it. A `Client` is the exception: an app runs it itself, and `startApp` doesn't do that. Test it with `terminal`.
 
 Each test also leaves these files in its folder below `outputDir`:
 

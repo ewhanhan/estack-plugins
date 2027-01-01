@@ -66,6 +66,10 @@ describe(findFailures, () => {
       part: "a promise that nothing waits for",
     },
     {
+      line: "[DEBUG] whats-next: Client: a promise a surface module did not return was rejected: no; the session goes on",
+      part: "such a promise in a Client",
+    },
+    {
       line: "[DEBUG] Plugin loading errors: Path not found: /whats-next/plugin/hooks/register.js (hooks)",
       part: "a mod that isn't built",
     },
