@@ -45,7 +45,7 @@ testStart(
   }
 );
 
-test("a turn isn't finished when Claude Code asks for something else", async ({
+test("a turn isn't finished when Claude Code asks for a title", async ({
   calls,
   session,
 }) => {
@@ -56,7 +56,7 @@ test("a turn isn't finished when Claude Code asks for something else", async ({
       messages: [{ content: NEXT_TURN, role: "user" }],
       model: "claude",
       stream: true,
-      tools: [],
+      system: [{ text: "You are naming a coding session.", type: "text" }],
     }),
     method: "POST",
   });

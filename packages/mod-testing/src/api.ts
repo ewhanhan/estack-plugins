@@ -11,6 +11,7 @@ const EVENTS = { "content-type": "text/event-stream" };
 const JSON_DATA = { "content-type": "application/json" };
 const USAGE = { input_tokens: 10, output_tokens: 10 };
 const LONG_TEXT = 200;
+const TITLE = "You are naming a coding session";
 const WANTED = "The scenario asked for this failure.";
 
 const FAILURES = {
@@ -277,8 +278,8 @@ export const keepRecord = <Reply extends Answer>(
  * is no mistake.
  *
  * In between, Claude Code asks for a title of the session. Such a request quotes the
- * person, but has no tools. It belongs to no turn, so `answer` doesn't get to see it. It is
- * only in the log.
+ * person, but belongs to no turn. So `answer` doesn't get to see it, and it's only in the
+ * log.
  *
  * The log has a line for each request, in the order in which they came. Every request
  * repeats the whole conversation, so `asked` has only what is new in it. `settings` is all
@@ -319,10 +320,9 @@ export const startApi = async <Reply extends Answer>({
       const { settings } = known;
       entry.known = known;
 
-      const reply =
-        settings.tools.length === 0
-          ? ASIDE
-          : await ask({ project, settings, signal, blocks: readBlocks(asked) });
+      const reply = JSON.stringify(settings).includes(TITLE)
+        ? ASIDE
+        : await ask({ project, settings, signal, blocks: readBlocks(asked) });
 
       entry.outcome = { answer: reply };
 

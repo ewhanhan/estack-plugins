@@ -112,20 +112,22 @@ describe(startApi, () => {
     expect(requests[0]?.signal.aborted).toBeFalsy();
   });
 
-  it("answers a request without tools by itself", async () => {
-    const { ask, readLog, requests } = await start(() => {
-      throw new Error("Nobody planned this.");
-    });
+  it("answers only the request for a title by itself", async () => {
+    const { answers, ask, readLog, requests } = await start(() => ({
+      words: "Blue.",
+    }));
 
-    const body = JSON.stringify({
-      messages: [],
-      model: "claude",
-      stream: true,
-    });
+    const question = { messages: [], model: "claude", stream: true };
+    const system = [{ text: "You are naming a coding session.", type: "text" }];
+    await ask("/v1/messages", JSON.stringify({ ...question, system }));
 
-    await expect(ask("/v1/messages", body)).resolves.toBe(200);
     expect(requests).toStrictEqual([]);
-    expect(readLog()).toHaveLength(1);
+
+    await ask("/v1/messages", JSON.stringify(question));
+
+    expect(requests).toHaveLength(1);
+    expect(answers).toStrictEqual([{ words: "Blue." }]);
+    expect(readLog()).toHaveLength(2);
   });
 
   it("waits for an answer that comes later", async () => {

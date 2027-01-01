@@ -208,7 +208,7 @@ await terminal.clickText("Stop");
 await expect.poll(hasGivenUp).toBe(true);
 ```
 
-A request without `from` has another form, which the package can't answer yet. Then the session fails, and says so.
+`$.model.complete` without `from` asks in another form, which the package can't answer yet. Then the session fails, and says so.
 
 ## Add what people do with your mod
 
