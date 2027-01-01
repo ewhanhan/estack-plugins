@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { getsCard } from "./card-rules.ts";
 
-const block = { isClosed: true, language: "ts", source: "a" };
+const block = { language: "ts", source: "a" };
 const viewport = { columns: 48, isFullscreen: true, rows: 40 };
 
 describe(getsCard, () => {
@@ -30,7 +30,6 @@ describe(getsCard, () => {
   });
 
   it.each([
-    ["an open block", { ...block, isClosed: false, source: "" }],
     ["an empty block", { ...block, source: "\n" }],
     [
       "plain text that is too wide",

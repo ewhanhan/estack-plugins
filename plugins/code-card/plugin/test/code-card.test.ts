@@ -46,8 +46,8 @@ const addDiagramMod = (on: On) => {
 
 const draw = async (
   $: Engine,
-  props: { language: string; source: string },
-  columns = 80
+  props: { isClosed?: boolean; language: string; source: string },
+  { columns = 80 } = {}
 ) =>
   await $.ui.mount({
     requestId: "block",
@@ -95,10 +95,21 @@ describe("a block", () => {
     expect(asked.at(-1)).toEqual({ language: "text", source: MERMAID });
   });
 
+  test("that is still open is left to Claude Code", async ($, on) => {
+    createWorld(on);
+    const ui = await draw($, { isClosed: false, language: "ts", source: "a" });
+
+    expect(await ui.find({ key: "card" })).toBeUndefined();
+  });
+
   test("that gets no card is left to Claude Code", async ($, on) => {
     createWorld(on);
 
-    const ui = await draw($, { language: "", source: DIAGRAM }, 30);
+    const ui = await draw(
+      $,
+      { language: "", source: DIAGRAM },
+      { columns: 30 }
+    );
 
     expect(await ui.find({ key: "copy" })).toBeUndefined();
     expect(await ui.find({ key: "card" })).toBeUndefined();

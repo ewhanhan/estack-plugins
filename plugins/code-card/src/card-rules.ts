@@ -25,19 +25,17 @@ const isPlainText = (language: string) => PLAIN_TEXT.has(language);
 /**
  * Whether to draw a block as a card.
  *
- * Claude Code asks for a block when it opens, and again when it closes. Until it
- * closes there is no code to copy. Outside fullscreen, Claude Code takes no
- * clicks, so the buttons would do nothing.
+ * Outside fullscreen, Claude Code takes no clicks, so the buttons would do nothing.
  *
  * A line that is too long wraps in the card. That is fine for code, but it takes
  * a diagram apart, and plain text is often a diagram. Without a card there is more
  * room. So plain text that doesn't fit gets no card.
  */
 export const getsCard = (
-  { isClosed, language, source }: RenderPropsOf["CodeBlock"],
+  { language, source }: Pick<RenderPropsOf["CodeBlock"], "language" | "source">,
   viewport: RenderViewport | undefined
 ) => {
-  if (!isClosed || source.trim() === "" || viewport?.isFullscreen === false) {
+  if (source.trim() === "" || viewport?.isFullscreen === false) {
     return false;
   }
 

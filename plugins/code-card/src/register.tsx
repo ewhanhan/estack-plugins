@@ -25,6 +25,9 @@ type Action = {
  * It goes into the card, so that the code keeps its colors. Where it would start with the
  * name of the language, which the card has in its edge, the code is drawn as plain text.
  *
+ * Claude Code asks for a block when it opens, and again when it closes. Until it
+ * closes there is no code to copy.
+ *
  * When Claude Code loads the mod again, the timer that takes "copied" away stops,
  * but the state stays. So the start of a session clears it.
  */
@@ -41,7 +44,12 @@ export const register: Register = (on, options) => {
     return await next(e);
   });
 
-  on("ui.render", { component: "CodeBlock" }, async ($, e, next) => {
+  const closedBlock = {
+    component: "CodeBlock",
+    props: { isClosed: true },
+  } as const;
+
+  on("ui.render", closedBlock, async ($, e, next) => {
     if (!getsCard(e.props, e.viewport)) {
       return await next(e);
     }
