@@ -1,4 +1,4 @@
 {
-  "extends": "../../tooling/tsconfig/node.json",
-  "include": ["src", "types", "vite.config.ts"]
+  "extends": "../../tooling/tsconfig/browser.json",
+  "include": ["src", "types", "playwright.config.ts", "vite.config.ts"]
 }

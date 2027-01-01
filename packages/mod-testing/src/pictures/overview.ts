@@ -3,7 +3,6 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { stripVTControlCharacters } from "node:util";
 
-import type { Mod } from "@estack/mod-testing";
 import { chromium } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 import type {
@@ -13,12 +12,9 @@ import type {
   TestCase,
 } from "@playwright/test/reporter";
 
-import {
-  CHANGE,
-  NEARLY_THE_SAME,
-  PICTURE,
-} from "../helpers/pictures/compare.ts";
+import type { Mod } from "../mod.ts";
 import { writeChanges } from "./changes.ts";
+import { CHANGE, NEARLY_THE_SAME, PICTURE } from "./compare.ts";
 
 const TERMINAL_SCALE = 0.75;
 const APP_SCALE = 0.5;

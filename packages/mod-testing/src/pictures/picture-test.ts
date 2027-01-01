@@ -1,16 +1,16 @@
 import { mkdir, readdir } from "node:fs/promises";
 import path from "node:path";
 
-import type { Mod } from "@estack/mod-testing";
-import type { Drawing, Mode } from "@estack/mod-testing/drawing";
 import { test as base, expect } from "@playwright/test";
 
-import { showInDesktop } from "../apps/desktop.ts";
-import type { Shown } from "../apps/room.ts";
-import { showInTerminal } from "../apps/terminal.ts";
-import { showInVsCode } from "../apps/vscode.ts";
+import type { Drawing, Mode } from "../drawing.ts";
+import type { Mod } from "../mod.ts";
 import { comparePicture, PICTURE } from "./compare.ts";
+import { showInDesktop } from "./desktop.ts";
 import { readDrawings } from "./drawings.ts";
+import type { Shown } from "./room.ts";
+import { showInTerminal } from "./terminal.ts";
+import { showInVsCode } from "./vscode.ts";
 
 const SHOW = {
   desktop: showInDesktop,

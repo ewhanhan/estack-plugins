@@ -66,8 +66,7 @@ Files named `terminal-` draw only in a terminal, those named `app-` only in the 
 | `test/fixtures/` | Starts the session that a test needs, and ends it |
 | `test/pages/` | Does what a person does with the timeline, in a terminal and in an app |
 | `test/mod.ts` | Says what the drivers of `packages/mod-testing` have to know about the timeline, such as where it is on the screen |
-| `test/helpers/` | Holds the calls and the project of the sessions, runs the apps for the pictures, and makes the drawings and the pictures of the README |
-| `test/reporters/` | Shows all the pictures on one page |
+| `test/helpers/` | Holds the calls and the project of the sessions, lets the mod draw its cases, and makes the pictures of the README |
 
 A test of a file in `src/` is beside that file. `claude plugin test` finds only the tests in `plugin/`, so those of the whole mod are there. The name of a test ends with `.test.ts`, and that of a step that other tests need first with `.setup.ts`. The linter refuses `.spec.ts`, and a folder with the name `tests`.
 
@@ -148,17 +147,17 @@ To check another session, add it to `CASES` in `plugin/test/cases.ts`. Use value
 
 ### Where the pictures come from
 
-`claude plugin test` runs the mod, and `test/helpers/pictures/draw.ts` stores what it draws. The kit runs every test in a folder. That's why `plugin/test/draw.ts` isn't named like a test: `test/helpers/pictures/draw.ts` makes a copy of the plugin without the other tests, and gives it the name of one there. For the terminal, the mod in `test/helpers/apps/stage` shows that in the Claude Code that you have installed, with a home folder of its own. For the desktop app and VS Code, a browser shows it with the code of the app that you have installed. That code is read from the app each time. Don't copy it into this repository.
+`packages/mod-testing` of this repository has the code for all of this. `claude plugin test` runs the mod, and `test/helpers/pictures/draw.ts` stores what it draws. The kit runs every test in a folder. That's why `plugin/test/draw.ts` isn't named like a test: `test/helpers/pictures/draw.ts` makes a copy of the plugin without the other tests, and gives it the name of one there. For the terminal, the mod in `packages/mod-testing/stage` shows that in the Claude Code that you have installed, with a home folder of its own. For the desktop app and VS Code, a browser shows it with the code of the app that you have installed. That code is read from the app each time. Don't copy it into this repository.
 
 None of this is documented, so an update can move what these pictures need. The run then stops, and says what is missing and which file looks for it. To find out where that is now, search through the code of the app, which is `desktop`, `vscode` or `terminal`:
 
 ```bash
-pnpm run search desktop "structuredPatch"
+pnpm --filter mod-testing run search desktop "structuredPatch"
 ```
 
 It shows the first ten places, with 300 characters before and after each. Add a number for more or fewer. In the program for the terminal, it finds only texts, because the code there is compiled.
 
-`test/visual/real.test.ts` compares sizes and line breaks with those in screenshots of the real apps. The drawings in `test/visual/real` are what the mod drew when those were taken, so they can have parts that it no longer draws. If the test fails after an update, open the timeline in the app, and measure the same parts there: how high a card is, how wide a button is, and where a long command breaks. If the app has changed, correct the numbers in the test. If it hasn't, `test/helpers/apps` draws it wrong.
+`test/visual/real.test.ts` compares sizes and line breaks with those in screenshots of the real apps. The drawings in `test/visual/real` are what the mod drew when those were taken, so they can have parts that it no longer draws. If the test fails after an update, open the timeline in the app, and measure the same parts there: how high a card is, how wide a button is, and where a long command breaks. If the app has changed, correct the numbers in the test. If it hasn't, `packages/mod-testing` draws it wrong.
 
 ### What the pictures don't show
 

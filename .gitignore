@@ -1,5 +1,6 @@
 node_modules/
 .DS_Store
+packages/mod-testing/out/
 packages/mod-testing/types/
 plugins/*/plugin/.claude-plugin/types/
 plugins/*/plugin/hooks/*.js

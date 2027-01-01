@@ -6,10 +6,13 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./drawing": "./src/drawing.ts"
+    "./drawing": "./src/drawing.ts",
+    "./pictures": "./src/pictures/index.ts"
   },
   "scripts": {
-    "check": "vp check"
+    "check": "vp check",
+    "search": "node src/pictures/search.ts",
+    "test:visual": "playwright test"
   },
   "dependencies": {
     "@microsoft/tui-test": "catalog:",

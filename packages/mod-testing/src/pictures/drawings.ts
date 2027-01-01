@@ -3,9 +3,10 @@ import { cp, readFile, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 
-import type { Mod } from "@estack/mod-testing";
-import type { Drawing } from "@estack/mod-testing/drawing";
 import { z } from "zod";
+
+import type { Drawing } from "../drawing.ts";
+import type { Mod } from "../mod.ts";
 
 const MARK = "DRAWING ";
 const HANDLE = /"handle":\d+/gu;

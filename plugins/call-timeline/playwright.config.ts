@@ -46,7 +46,7 @@ export default defineConfig({
   reporter: [
     ["line"],
     ["html", { open: "never", outputFolder: "test/out/report" }],
-    ["./test/reporters/overview.ts", { mod: MOD }],
+    ["../../packages/mod-testing/src/pictures/overview.ts", { mod: MOD }],
   ],
   snapshotPathTemplate: "{testDir}/__snapshots__/{arg}{ext}",
   testMatch: "*.test.ts",

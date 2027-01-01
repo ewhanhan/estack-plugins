@@ -3,8 +3,7 @@ import { readFile, readdir, realpath } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 
-import type { View } from "@estack/mod-testing/drawing";
-
+import type { View } from "../drawing.ts";
 import { openFiles } from "./desktop.ts";
 import { findExtension } from "./vscode.ts";
 
@@ -77,7 +76,7 @@ const [app = "", words = "", around = String(AROUND)] = process.argv.slice(2);
 
 if (!isApp(app) || words === "") {
   throw new Error(
-    `Say in which app to search, and for what: pnpm run search ${Object.keys(READERS).join("|")} "some words"`
+    `Say in which app to search, and for what: pnpm --filter mod-testing run search ${Object.keys(READERS).join("|")} "some words"`
   );
 }
 

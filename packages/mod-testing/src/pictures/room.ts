@@ -1,6 +1,7 @@
-import type { Mod } from "@estack/mod-testing";
-import type { Drawing, Mode, View } from "@estack/mod-testing/drawing";
 import type { Browser, Locator, Page } from "@playwright/test";
+
+import type { Drawing, Mode, View } from "../drawing.ts";
+import type { Mod } from "../mod.ts";
 
 /** A drawing as an app shows it, in a page that is ready for a picture. */
 export type Shown = {

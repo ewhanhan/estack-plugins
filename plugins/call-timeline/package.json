@@ -9,7 +9,6 @@
     "drive": "vp pack && node test/helpers/session/drive.ts",
     "images": "vp pack && node test/helpers/readme/draw.ts",
     "play": "vp pack && node test/helpers/session/play.ts",
-    "search": "node test/helpers/apps/search.ts",
     "test": "vp test run && vp run test:plugin",
     "test:e2e": "vp pack && playwright test test/e2e",
     "test:visual": "vp pack && node test/helpers/pictures/draw.ts && playwright test --project=visual",

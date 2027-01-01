@@ -96,7 +96,7 @@ export const findParts = async (archive: Archive) => {
     }
 
     throw new Error(
-      `This version of the desktop app no longer has ${what} where test/helpers/apps/desktop-parts.ts looks for it.`
+      `This version of the desktop app no longer has ${what} where packages/mod-testing/src/pictures/desktop-parts.ts looks for it.`
     );
   };
 

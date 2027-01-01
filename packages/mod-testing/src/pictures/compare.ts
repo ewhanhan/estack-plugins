@@ -3,8 +3,8 @@ import { readFile } from "node:fs/promises";
 import { expect } from "@playwright/test";
 import type { TestInfo } from "@playwright/test";
 
-import type { Shown } from "../apps/room.ts";
 import { measureChange } from "./measure-change.ts";
+import type { Shown } from "./room.ts";
 
 const TYPE = { contentType: "image/png" };
 

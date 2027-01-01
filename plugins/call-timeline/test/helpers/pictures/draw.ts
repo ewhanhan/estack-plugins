@@ -1,4 +1,5 @@
+import { drawCases } from "@estack/mod-testing/pictures";
+
 import { MOD } from "../../mod.ts";
-import { drawCases } from "./drawings.ts";
 
 await drawCases(MOD);

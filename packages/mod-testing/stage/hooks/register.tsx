@@ -6,7 +6,7 @@ const HANDLES = new Set(["image", "part", "press"]);
 const ignore = () => null;
 
 /**
- * A mod for `test/helpers/apps/terminal.ts`. Its command `/stage` opens a pane that shows a drawing
+ * A mod for `src/pictures/terminal.ts`. Its command `/stage` opens a pane that shows a drawing
  * from a file. The buttons and the lists in it have to belong to the mod that shows
  * them, so it makes them again, and they do nothing. Beside the drawing it writes how
  * much room Claude Code gives the pane.
@@ -57,7 +57,7 @@ export const register: Register = (on) => {
 
     const drawing = await $.fs.read(`${folder}/drawing.json`);
 
-    // SAFETY: `test/helpers/apps/terminal.ts` writes a drawing there.
+    // SAFETY: `src/pictures/terminal.ts` writes a drawing there.
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- See above.
     return JSON.parse(drawing, revive) as RenderElement;
   });

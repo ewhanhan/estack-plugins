@@ -1,6 +1,6 @@
-import type { Mode } from "@estack/mod-testing/drawing";
 import type { RenderElement } from "claude-code";
 
+import type { Mode } from "../drawing.ts";
 import { openArchive } from "./archive.ts";
 import { findParts } from "./desktop-parts.ts";
 import type { Parts } from "./desktop-parts.ts";
@@ -22,7 +22,7 @@ const openDesktop = async () => {
 
   if (styles === null) {
     throw new Error(
-      "This version of the desktop app no longer has its style sheets where test/helpers/apps/desktop.ts looks for them."
+      "This version of the desktop app no longer has its style sheets where packages/mod-testing/src/pictures/desktop.ts looks for them."
     );
   }
 

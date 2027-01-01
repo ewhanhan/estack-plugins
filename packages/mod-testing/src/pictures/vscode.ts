@@ -2,11 +2,11 @@ import { readFile, readdir } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
 
-import type { Mod } from "@estack/mod-testing";
-import type { Mode } from "@estack/mod-testing/drawing";
 import { expect } from "@playwright/test";
 import { z } from "zod";
 
+import type { Mode } from "../drawing.ts";
+import type { Mod } from "../mod.ts";
 import { findOutside } from "./outside.ts";
 import { createPage } from "./page.ts";
 import { checkRoom } from "./room.ts";
@@ -92,7 +92,7 @@ const readStyles = async () => {
 
   if (styles === undefined) {
     throw new Error(
-      `This version of VS Code no longer has the styles of a page where test/helpers/apps/vscode.ts looks for them: ${FRAME}`
+      `This version of VS Code no longer has the styles of a page where packages/mod-testing/src/pictures/vscode.ts looks for them: ${FRAME}`
     );
   }
 
@@ -288,7 +288,7 @@ export const showInVsCode: Show = async (
     throw new Error(
       [
         ...errors,
-        `This version of the VS Code extension no longer shows what a mod draws, with the answers in test/helpers/apps/vscode.ts. Its page asked for: ${[...questions].join(", ")}.`,
+        `This version of the VS Code extension no longer shows what a mod draws, with the answers in packages/mod-testing/src/pictures/vscode.ts. Its page asked for: ${[...questions].join(", ")}.`,
       ].join("\n"),
       { cause: error }
     );

@@ -1,7 +1,7 @@
+import { readDrawings } from "@estack/mod-testing/pictures";
 import { expect } from "@playwright/test";
 
 import { test } from "../fixtures/picture.fixture.ts";
-import { readDrawings } from "../helpers/pictures/drawings.ts";
 import { MOD } from "../mod.ts";
 
 const CASE = "a failure, cards";

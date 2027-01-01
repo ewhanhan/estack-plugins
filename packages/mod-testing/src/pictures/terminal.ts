@@ -1,15 +1,16 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 
-import { createHome, startClaude } from "@estack/mod-testing";
-import type { View } from "@estack/mod-testing/drawing";
 import type { Browser } from "@playwright/test";
 import { z } from "zod";
 
+import type { View } from "../drawing.ts";
+import { createHome } from "../home.ts";
+import { startClaude } from "../terminal.ts";
 import { checkRoom } from "./room.ts";
 import type { Show } from "./room.ts";
 
-const STAGE = path.join(import.meta.dirname, "stage");
+const STAGE = path.join(import.meta.dirname, "../../stage");
 const TIMEOUT = 15_000;
 
 const roomSchema = z.object({

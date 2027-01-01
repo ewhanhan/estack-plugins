@@ -1,10 +1,10 @@
-import type { View } from "@estack/mod-testing/drawing";
 import { expect, test } from "@playwright/test";
 
-import { findOutside } from "../helpers/apps/outside.ts";
-import { createPage } from "../helpers/apps/page.ts";
-import { measureChange } from "../helpers/pictures/measure-change.ts";
-import { findChanges } from "../reporters/changes.ts";
+import type { View } from "../drawing.ts";
+import { findChanges } from "./changes.ts";
+import { measureChange } from "./measure-change.ts";
+import { findOutside } from "./outside.ts";
+import { createPage } from "./page.ts";
 
 const VIEW: View = {
   app: "desktop",

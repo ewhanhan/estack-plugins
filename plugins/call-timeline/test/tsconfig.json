@@ -1,5 +1,5 @@
 {
   "extends": "../../../tooling/tsconfig/browser.json",
   "include": ["**/*.ts", "../plugin/types", "../plugin/.claude-plugin/types"],
-  "exclude": ["helpers/apps/stage", "out"]
+  "exclude": ["out"]
 }

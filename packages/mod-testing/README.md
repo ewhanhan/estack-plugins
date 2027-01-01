@@ -291,6 +291,9 @@ The number counts the apps that the test has started.
 | `src/run-session.ts`, `recorder/` | Run such a session, and add the command `/calls`, which is a mod too |
 | `src/mod-log.ts` | Reads in the log of Claude Code when a mod is ready, and which parts of it failed. An update can change the words there. Then no session starts, or the tests that begin with "a session fails" fail, in `plugins/call-timeline/test/e2e/drivers.test.ts` |
 | `src/wait.ts` | Says how often and how long to look for a change |
+| `src/pictures/` | Shows what a mod drew in the desktop app, in VS Code and in a terminal, and compares it with approved pictures. `desktop.ts` and `vscode.ts` use the code of the installed apps, which isn't documented, so an update can change it. `search.ts` searches through that code |
+| `src/pictures/checks.test.ts` | Checks those tools. It needs the browser of Playwright, so run it with `pnpm run test:visual` |
+| `stage/` | The mod that shows a stored drawing in a terminal, for its picture |
 | `src/mod.ts`, `src/drawing.ts` | Hold the types that describe a mod, and where it's drawn. Tests for `claude plugin test` can import the types of `@estack/mod-testing/drawing`, but no code |
 
 Run `pnpm run types` in the root of the repository once, because `src/app.ts` needs the types of the mod API. After a change, run the session tests of every mod that uses the package.
