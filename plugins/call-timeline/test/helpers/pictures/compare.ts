@@ -4,7 +4,7 @@ import { expect } from "@playwright/test";
 import type { TestInfo } from "@playwright/test";
 
 import type { Drawn } from "../apps/room.ts";
-import { findChange } from "./measure-change.ts";
+import { measureChange } from "./measure-change.ts";
 
 const TYPE = { contentType: "image/png" };
 
@@ -53,7 +53,7 @@ export const comparePicture = async (
   const change =
     before === null || now.equals(before)
       ? null
-      : await findChange(page, before, now);
+      : await measureChange(page, before, now);
 
   if (before === null || change === null) {
     return;

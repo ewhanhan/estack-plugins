@@ -85,7 +85,11 @@ const readSize = (picture: Buffer) =>
  * frame around all of them, because a few pixels are easy to miss. There is none when the
  * pictures don't have the same size.
  */
-export const findChange = async (page: Page, before: Buffer, now: Buffer) => {
+export const measureChange = async (
+  page: Page,
+  before: Buffer,
+  now: Buffer
+) => {
   if (readSize(before) !== readSize(now)) {
     return {
       marked: null,

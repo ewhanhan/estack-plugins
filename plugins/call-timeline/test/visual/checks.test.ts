@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 import type { View } from "../../plugin/test/views.ts";
 import { findOutside } from "../helpers/apps/outside.ts";
 import { createPage } from "../helpers/apps/page.ts";
-import { findChange } from "../helpers/pictures/measure-change.ts";
+import { measureChange } from "../helpers/pictures/measure-change.ts";
 import { findChanges } from "../reporters/changes.ts";
 
 const VIEW: View = {
@@ -67,13 +67,13 @@ test("a change is found and measured, but not another way to pack the same pictu
   const lighter = await draw("rgb(100 101 100)", 100);
   const higher = await draw("rgb(100 100 100)", 120);
 
-  await expect(findChange(page, before, packed)).resolves.toBeNull();
+  await expect(measureChange(page, before, packed)).resolves.toBeNull();
 
-  await expect(findChange(page, before, lighter)).resolves.toMatchObject({
+  await expect(measureChange(page, before, lighter)).resolves.toMatchObject({
     words: "6 pixels differ, by at most 1 of 255, between 30,20 and 32,21.",
   });
 
-  await expect(findChange(page, before, higher)).resolves.toMatchObject({
+  await expect(measureChange(page, before, higher)).resolves.toMatchObject({
     words: "It was 200 × 100 pixels, and is 200 × 120 now.",
   });
 });
