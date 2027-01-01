@@ -57,6 +57,7 @@ Then remove the copy with `git worktree remove --force ../with-bug`.
 | `vite.config.ts` | Holds the rules of the linter and the formatter. A rule for one mod goes under `overrides` |
 | `tooling/pack.ts` | Says how a mod is built |
 | `tooling/tasks.ts` | Holds the commands that every mod has |
+| `tooling/release-tree.sh` | Puts together what a release of a mod publishes |
 | `tooling/tsconfig/node.json` | Has the TypeScript settings for code that runs in Node. The other two extend it |
 | `tooling/tsconfig/mod.json` | Has those for the code of a mod |
 | `tooling/tsconfig/browser.json` | Has those for tests that also run code in a browser |
@@ -89,3 +90,10 @@ Each mod has its own version, so you release one at a time.
    The tag has the name and the version of the mod, such as `whats-next--v0.5.0`.
 
 GitHub Actions then builds the mod, tests it, and puts it on its own branch, such as `release/whats-next`. People install from that branch, because `main` doesn't contain the built files.
+
+To see what a release would change for people before you tag it, commit your work, build the mod, and compare it with that branch:
+
+```bash
+git fetch origin release/whats-next
+git diff --stat FETCH_HEAD "$(tooling/release-tree.sh whats-next)"
+```

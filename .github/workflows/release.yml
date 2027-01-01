@@ -57,11 +57,7 @@ jobs:
           GIT_COMMITTER_NAME: github-actions[bot]
           GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
         run: |
-          cd "plugins/$PLUGIN"
-          cp LICENSE README.md plugin/
-          git rm -r --cached --quiet --ignore-unmatch plugin/test plugin/tsconfig.json
-          git add --force plugin/LICENSE plugin/README.md plugin/hooks/*.js
-          tree=$(git write-tree --prefix="plugins/$PLUGIN/plugin/")
+          tree=$(tooling/release-tree.sh "$PLUGIN")
           parent=()
           if git fetch --depth=1 origin "release/$PLUGIN"; then
             version=${GITHUB_REF_NAME#*--v}
