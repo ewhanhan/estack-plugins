@@ -10,10 +10,13 @@ import {
 import type { Answer, AppView, Scenario } from "@estack/mod-testing";
 import { expect } from "@playwright/test";
 import type { TestInfo } from "@playwright/test";
+import { z } from "zod";
 
 import { MOD } from "../mod.ts";
 
 type Heard = Answer & { readonly heard: readonly string[] };
+
+const propsSchema = z.record(z.string(), z.unknown());
 
 const LISTEN: Scenario<Heard> = {
   answer: ({ blocks }) => ({
@@ -21,6 +24,8 @@ const LISTEN: Scenario<Heard> = {
     words: "Finished.",
   }),
 };
+
+const FINISH: Scenario = { answer: () => ({ words: "Finished." }) };
 
 const READ_NOTES: Scenario = {
   answer: ({ blocks }) =>
@@ -96,6 +101,15 @@ const WITH_QUESTION = `
     });
   };`;
 
+const WITH_PROPS = `
+  export const register = (on) => {
+    on("ui.render", { component: "AbovePrompt" }, ($, event) => {
+      const { Text } = $.ui.resolve(event);
+
+      return h(Text, {}, JSON.stringify(event.props));
+    });
+  };`;
+
 const NOT_LOADED = [
   {
     error: "the module",
@@ -119,7 +133,8 @@ const DESKTOP: AppView = {
 
 const createSampleSession = async (
   info: TestInfo,
-  code: Readonly<Record<string, string>>
+  code: Readonly<Record<string, string>>,
+  scenario: Scenario = FINISH
 ) => {
   const root = info.outputPath("mod");
 
@@ -142,8 +157,8 @@ const createSampleSession = async (
   );
 
   return await createSession({
-    mod: { ...MOD, root, name: "sample" },
-    scenario: LISTEN,
+    mod: { root, name: "sample", site: { component: "AbovePrompt" } },
+    scenario,
   });
 };
 
@@ -165,15 +180,31 @@ const testProgram = createModTest({ mod: MOD, scenario: RUN_CAL }).extend({
   },
 });
 
-const testQuestion = createModTest({ mod: MOD, scenario: LISTEN }).extend({
-  // oxlint-disable-next-line no-empty-pattern -- Playwright asks for the braces, also when a fixture needs no other one.
-  session: async ({}, use, info) => {
-    const session = await createSampleSession(info, {
-      "hooks/register.js": WITH_QUESTION,
-    });
+const createSampleTest = (code: string) =>
+  createModTest({ mod: MOD, scenario: FINISH }).extend({
+    session: async ({ scenario }, use, info) => {
+      const session = await createSampleSession(
+        info,
+        { "hooks/register.js": code },
+        scenario
+      );
 
-    await use(session);
-    await session.close(info.outputPath());
+      await use(session);
+      await session.close(info.outputPath());
+    },
+  });
+
+const testQuestion = createSampleTest(WITH_QUESTION);
+
+const testProps = createSampleTest(WITH_PROPS).extend<{
+  readonly answer: PromiseWithResolvers<Answer>;
+}>({
+  // oxlint-disable-next-line no-empty-pattern -- Playwright asks for the braces, also when a fixture needs no other one.
+  answer: async ({}, use) => {
+    await use(Promise.withResolvers());
+  },
+  scenario: async ({ answer }, use) => {
+    await use({ answer: async () => await answer.promise });
   },
 });
 
@@ -249,6 +280,40 @@ test("an app shows nothing of a pane until it's open", async ({ startApp }) => {
   await app.say("/timeline");
   await app.waitFor("No tool calls yet.");
 });
+
+testProps(
+  "an app tells a mod its room, whether Claude works, and all else that a terminal does",
+  async ({ answer, startApp, terminal }) => {
+    const { columns, rows } = DESKTOP;
+    const app = await startApp({ columns, rows, app: "desktop" });
+
+    const readProps = async () =>
+      propsSchema.parse(JSON.parse(await app.read()));
+
+    const idle = { bodyColumns: columns, isWorking: false, maxRows: rows };
+
+    expect(await readProps()).toMatchObject(idle);
+
+    const turn = app.say("Look around.");
+
+    await expect.poll(readProps).toMatchObject({ ...idle, isWorking: true });
+
+    answer.resolve({ words: "Finished." });
+    await turn;
+
+    expect(await readProps()).toMatchObject(idle);
+
+    const shown = await terminal.read();
+
+    const inTerminal = propsSchema.parse(
+      JSON.parse(shown.replaceAll("\n", ""))
+    );
+
+    expect(Object.keys(await readProps())).toEqual(
+      expect.arrayContaining(Object.keys(inTerminal))
+    );
+  }
+);
 
 test("a screen leaves its text when there can be no picture of it", async ({
   terminal,
