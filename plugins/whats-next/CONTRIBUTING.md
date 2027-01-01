@@ -20,6 +20,7 @@ Run the commands on this page in `plugins/whats-next`.
 | `src/row-parts.ts` | Holds what they are drawn from: the states of the row and the buttons, and for the terminal the icons and the card frame |
 | `src/icon.svg` | The plugin's icon, which `plugin/.claude-plugin/icon.png` is drawn from |
 | `plugin/` | What people install. The build adds `hooks/register.js`, `hooks/click-layer.js` and `hooks/spinner.js` |
+| `plugin/test/world.ts` | Stands in for Claude Code, its clock and the model in the tests of `claude plugin test` |
 | `evals/` | Measures how good the suggestions are |
 | `playwright.config.ts` | Says how the tests in `test/` run |
 | `test/e2e/` | Checks the mod in real sessions |
