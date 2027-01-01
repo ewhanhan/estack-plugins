@@ -3,7 +3,7 @@ import { cp, lstat, mkdir, realpath, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import { startApi } from "./api.ts";
-import type { Answer, Request } from "./api.ts";
+import type { Answer, ModelRequest } from "./api.ts";
 import type { Mode } from "./drawing.ts";
 import { createHome } from "./home.ts";
 import type { Home } from "./home.ts";
@@ -35,7 +35,7 @@ export type Scenario<Reply extends Answer = Answer> = {
    * return a promise, for an answer that comes late or never. After a failure, Claude Code
    * may try again. Then `answer` is asked again too.
    */
-  readonly answer: (request: Request) => Promise<Reply> | Reply;
+  readonly answer: (request: ModelRequest) => Promise<Reply> | Reply;
   /** More variables for Claude Code, such as one that turns on a tool. */
   readonly env?: Readonly<Record<string, string>>;
   /** The files of the project, by their path in it. */
@@ -76,7 +76,7 @@ export type Session<Reply extends Answer = Answer> = {
   readonly mod: Mod;
   readonly mode: Mode;
   /** What Claude Code has asked so far, in order. Each of them went to `answer` of the scenario. */
-  readonly requests: readonly Request[];
+  readonly requests: readonly ModelRequest[];
 };
 
 type SessionOptions<Reply extends Answer> = {

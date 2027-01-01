@@ -2,7 +2,7 @@ import { setTimeout as wait } from "node:timers/promises";
 
 import { describe, expect, it } from "vite-plus/test";
 
-import type { Request } from "./api.ts";
+import type { ModelRequest } from "./api.ts";
 import { addOwnCalls } from "./own-calls.ts";
 
 const LIST = { input: { command: "ls" }, tool: "Bash" };
@@ -23,7 +23,7 @@ const finish = (id: string) =>
   ] as const;
 
 const start = () => {
-  const seen: Request[] = [];
+  const seen: ModelRequest[] = [];
 
   const own = addOwnCalls({
     answer: (request) => {
@@ -36,7 +36,7 @@ const start = () => {
   return {
     ...own,
     seen,
-    ask: async (blocks: Request["blocks"]) =>
+    ask: async (blocks: ModelRequest["blocks"]) =>
       await own.scenario.answer({ ...REST, blocks }),
   };
 };

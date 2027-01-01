@@ -8,7 +8,7 @@ import { describe, expect, it, onTestFinished } from "vite-plus/test";
 import { z } from "zod";
 
 import { startApi } from "./api.ts";
-import type { Answer, Request } from "./api.ts";
+import type { Answer, ModelRequest } from "./api.ts";
 
 const ASKED = JSON.stringify({
   max_tokens: 100,
@@ -49,9 +49,9 @@ const NEW = {
 const someSignal: unknown = expect.any(AbortSignal);
 
 const start = async (
-  answer: (request: Request) => Answer | Promise<Answer>
+  answer: (request: ModelRequest) => Answer | Promise<Answer>
 ) => {
-  const arrival = Promise.withResolvers<Request>();
+  const arrival = Promise.withResolvers<ModelRequest>();
 
   const api = await startApi({
     answer: async (request) => {
@@ -86,7 +86,7 @@ const start = async (
 
 describe(startApi, () => {
   it("says which call a result belongs to, and what else was asked", async () => {
-    const seen: Request[] = [];
+    const seen: ModelRequest[] = [];
 
     const { ask, requests } = await start((request) => {
       seen.push(request);
@@ -141,7 +141,7 @@ describe(startApi, () => {
 
   it.each([
     {
-      answer: async ({ signal }: Request) => {
+      answer: async ({ signal }: ModelRequest) => {
         await once(signal, "abort");
 
         return { words: "Too late." };
@@ -149,7 +149,7 @@ describe(startApi, () => {
       late: "an answer",
     },
     {
-      answer: async ({ signal }: Request) =>
+      answer: async ({ signal }: ModelRequest) =>
         await wait(60_000, { words: "Too late." }, { signal }),
       late: "an error",
     },

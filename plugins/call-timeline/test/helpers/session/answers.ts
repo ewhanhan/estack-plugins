@@ -1,4 +1,4 @@
-import type { Answer, Request } from "@estack/mod-testing";
+import type { Answer, ModelRequest } from "@estack/mod-testing";
 
 import { NEXT_TURN, SUBAGENT_PROMPT } from "./calls.ts";
 import type { Calls } from "./calls.ts";
@@ -14,7 +14,7 @@ export type Planned = Answer & { readonly turn: number | typeof SUBAGENT };
  * makes the calls of it, one after the other, and the subagent makes all of its own. It
  * finds the next call by the results that the conversation already has.
  */
-export const answerWith = (calls: Calls, blocks: Request["blocks"]) => {
+export const answerWith = (calls: Calls, blocks: ModelRequest["blocks"]) => {
   const count = (words: string) =>
     blocks.reduce((sum, { text }) => sum + text.split(words).length - 1, 0);
 

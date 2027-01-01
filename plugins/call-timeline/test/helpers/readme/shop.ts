@@ -1,6 +1,6 @@
 import path from "node:path";
 
-import type { Answer, Request, Scenario } from "@estack/mod-testing";
+import type { Answer, ModelRequest, Scenario } from "@estack/mod-testing";
 
 const CART = "src/cart/total.js";
 const CART_TEST = "test/total.test.js";
@@ -55,7 +55,7 @@ const runTests = (id: string) => ({
   tool: "Bash",
 });
 
-const answer = ({ blocks, project }: Request) => {
+const answer = ({ blocks, project }: ModelRequest) => {
   const read = (id: string, name: string) => ({
     id,
     input: { file_path: path.join(project, name) },

@@ -56,7 +56,7 @@ const requestSchema = z
 type Asked = Readonly<z.infer<typeof requestSchema>>;
 
 /** What Claude Code asks of Claude. */
-export type Request = {
+export type ModelRequest = {
   /**
    * The whole conversation so far: what everybody said, the calls, and their results. A
    * call and its result have the ID of the call. Their text is empty.
@@ -199,7 +199,7 @@ const describeAsked = ({ messages, tools, ...settings }: Asked) => {
 type Entry = {
   known: {
     readonly asked?: Asked["messages"] | Json;
-    readonly settings?: Request["settings"];
+    readonly settings?: ModelRequest["settings"];
   };
   outcome:
     | { readonly answer: Answer | null }
@@ -241,7 +241,7 @@ const sendFailure = (
 };
 
 type ApiOptions<Reply extends Answer> = {
-  readonly answer: (request: Request) => Promise<Reply> | Reply;
+  readonly answer: (request: ModelRequest) => Promise<Reply> | Reply;
   readonly project: string;
 };
 
@@ -254,12 +254,12 @@ export const keepRecord = <Reply extends Answer>(
   answer: ApiOptions<Reply>["answer"]
 ) => {
   const answers: Reply[] = [];
-  const requests: Request[] = [];
+  const requests: ModelRequest[] = [];
 
   return {
     answers,
     requests,
-    answer: async (request: Request) => {
+    answer: async (request: ModelRequest) => {
       requests.push(request);
       const reply = await answer(request);
       request.signal.throwIfAborted();
