@@ -6,6 +6,30 @@ import type { View } from "@estack/mod-testing/drawing";
  */
 export const VIEWS: readonly View[] = [
   {
+    app: "terminal",
+    columns: 55,
+    rows: 15,
+    window: { height: 40, width: 60 },
+  },
+  {
+    app: "terminal",
+    columns: 75,
+    rows: 7,
+    window: { height: 24, width: 80 },
+  },
+  {
+    app: "terminal",
+    columns: 115,
+    rows: 15,
+    window: { height: 40, width: 120 },
+  },
+  {
+    app: "terminal",
+    columns: 195,
+    rows: 20,
+    window: { height: 50, width: 200 },
+  },
+  {
     app: "desktop",
     columns: 46,
     rows: 12,
