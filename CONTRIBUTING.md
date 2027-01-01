@@ -31,7 +31,7 @@ claude --plugin-dir plugin
 
 ## Test a mod in a real session
 
-`claude plugin test` runs a mod without Claude Code around it. To see what a mod does in a real session, in a terminal and behind an app, use [`packages/mod-testing`](packages/mod-testing/README.md). The tests of the timeline show how.
+`claude plugin test` runs a mod without Claude Code around it. To see what a mod does in a real session, in a terminal and behind an app, use [`packages/mod-testing`](packages/mod-testing/README.md). The tests of What's next are a small example, and those of the timeline a large one.
 
 ## See whether a test catches a bug
 

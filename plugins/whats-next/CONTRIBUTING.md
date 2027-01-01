@@ -21,6 +21,29 @@ Run the commands on this page in `plugins/whats-next`.
 | `src/icon.svg` | The plugin's icon, which `plugin/.claude-plugin/icon.png` is drawn from |
 | `plugin/` | What people install. The build adds `hooks/register.js`, `hooks/click-layer.js` and `hooks/spinner.js` |
 | `evals/` | Measures how good the suggestions are |
+| `playwright.config.ts` | Says how the tests in `test/` run |
+| `test/e2e/` | Checks the mod in real sessions |
+| `test/claude.ts` | Plays Claude in those sessions. A test can change what it suggests while the session runs |
+| `test/session.fixture.ts` | Starts the session that a test needs |
+| `test/mod.ts` | Says what `packages/mod-testing` has to know about the mod |
+
+## Run whole sessions
+
+`pnpm run test` puts stand-ins in the place of Claude Code. So it shows what the mod does, but not what Claude Code makes of that: whether a suggestion arrives in the prompt box, whether a request ends when you dismiss it, and what Claude gets to read. An update of Claude Code can change each of these.
+
+`pnpm run test:e2e` shows it. It starts the Claude Code that you have installed, with the mod in it. A stand-in for the API plays Claude, so you need no account and it costs nothing. Your own settings and sessions stay as they are.
+
+```bash
+pnpm run test:e2e
+```
+
+Run it after you update Claude Code, and after you change when the mod asks for suggestions, what it asks for, or what a key or a click does. It takes about half a minute, because one test waits until the mod gives up after 20 seconds. For a quicker check, add words from the name of a test:
+
+```bash
+pnpm run test:e2e -g "a click"
+```
+
+Each test leaves what it did in a folder of its own in `test/out/results`. [The page of `packages/mod-testing`](../../packages/mod-testing/README.md#find-out-why-a-test-failed) says what each file has.
 
 ## Check the quality of the suggestions
 

@@ -1,4 +1,9 @@
 {
   "extends": "../../tooling/tsconfig/node.json",
-  "include": ["vite.config.ts", "evals/*.ts", "plugin/.claude-plugin/types"]
+  "include": [
+    "playwright.config.ts",
+    "vite.config.ts",
+    "evals/*.ts",
+    "plugin/.claude-plugin/types"
+  ]
 }
