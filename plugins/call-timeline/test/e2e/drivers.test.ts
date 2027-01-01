@@ -9,6 +9,7 @@ import {
 } from "@estack/mod-testing";
 import type { Answer, AppView, Scenario } from "@estack/mod-testing";
 import { expect } from "@playwright/test";
+import type { TestInfo } from "@playwright/test";
 
 import { MOD } from "../mod.ts";
 
@@ -45,7 +46,7 @@ const RUN_CAL: Scenario = {
             },
           ],
         },
-  env: { COLORTERM: "none" },
+  env: { CLAUDE_CODE_NO_FLICKER: "0", COLORTERM: "none", TERM: "xterm" },
 };
 
 const PROMPTS = [
@@ -59,8 +60,13 @@ const PROMPTS = [
   "👍",
 ];
 
+const PRINT = `
+  const { CLAUDE_CODE_NO_FLICKER, COLORTERM, TERM } = process.env;
+
+  console.log(CLAUDE_CODE_NO_FLICKER, COLORTERM, TERM, process.argv.slice(2));`;
+
 const FAILED =
-  /^(?=.*the hook)(?=.*the timer)(?=.*the promise)(?=.*the drawing)/su;
+  /^(?=.*hook failed: sample)(?=.*the hook)(?=.*the timer)(?=.*the promise)(?=.*the drawing)/su;
 
 const WITH_FAILURES = `
   const fail = async (part) => {
@@ -102,14 +108,16 @@ const DESKTOP: AppView = {
   rows: 40,
 };
 
-const writeMod = async (
-  root: string,
+const createSampleSession = async (
+  info: TestInfo,
   code: Readonly<Record<string, string>>
 ) => {
+  const root = info.outputPath("mod");
+
   const files = {
     ".claude-plugin/plugin.json": JSON.stringify({
-      name: "broken",
-      description: "Fails",
+      name: "sample",
+      description: "A mod for one test",
       version: "0.0.0",
     }),
     "hooks/hooks.json": JSON.stringify({ modules: ["./register.js"] }),
@@ -123,6 +131,18 @@ const writeMod = async (
       await writeFile(file, content);
     })
   );
+
+  return await createSession({
+    mod: { ...MOD, root, name: "sample" },
+    scenario: LISTEN,
+  });
+};
+
+const closeOnceOpen = async (
+  place: Promise<{ close: () => Promise<void> }>
+) => {
+  const { close } = await place;
+  await close();
 };
 
 const test = createModTest({ mod: MOD, scenario: LISTEN });
@@ -131,8 +151,7 @@ const testNotes = createModTest({ mod: MOD, scenario: READ_NOTES });
 const testProgram = createModTest({ mod: MOD, scenario: RUN_CAL }).extend({
   scenario: async ({ scenario }, use, info) => {
     const cal = info.outputPath("it's cal.ts");
-    const code = `console.log(process.env["COLORTERM"], process.argv.slice(2));`;
-    await writeFile(cal, code);
+    await writeFile(cal, PRINT);
     await use({ ...scenario, programs: { cal } });
   },
 });
@@ -230,59 +249,53 @@ testProgram(
 
     await expect(
       readFile(path.join(session.home.project, "said.txt"), "utf-8")
-    ).resolves.toBe("none [ 'two words', '$HOME' ]\n");
+    ).resolves.toBe("0 none xterm [ 'two words', '$HOME' ]\n");
   }
 );
 
 test("a session fails when parts of the mod fail, and says why", async ({
   window,
 }, info) => {
-  const root = info.outputPath("mod");
   const results = info.outputPath("claude");
 
-  await writeMod(root, {
+  const session = await createSampleSession(info, {
     "hooks/part.js": `export const Part = () => {
       throw new Error("the drawing");
     };`,
     "hooks/register.js": WITH_FAILURES,
   });
 
-  const session = await createSession({
-    mod: { ...MOD, root, name: "broken" },
-    scenario: LISTEN,
-  });
+  try {
+    const terminal = await openTerminal({ results, session, window });
 
-  const terminal = await openTerminal({ results, session, window });
+    await expect
+      .configure({ soft: true })
+      .poll(async () => await readFile(`${results}-debug.log`, "utf-8"))
+      .toMatch(FAILED);
 
-  await expect
-    .configure({ soft: true })
-    .poll(async () => await readFile(`${results}-debug.log`, "utf-8"))
-    .toMatch(FAILED);
-
-  await terminal.close();
-
-  await expect(session.close(info.outputPath())).rejects.toThrow(FAILED);
+    await terminal.close();
+  } finally {
+    await expect.soft(session.close(info.outputPath())).rejects.toThrow(FAILED);
+  }
 });
 
 for (const { error, files, title } of NOT_LOADED) {
   test(`a session fails at its start when the mod ${title}, and says why`, async ({
     window,
   }, info) => {
-    const root = info.outputPath("mod");
     const results = info.outputPath("claude");
-    await writeMod(root, files);
-
-    const session = await createSession({
-      mod: { ...MOD, root, name: "broken" },
-      scenario: LISTEN,
-    });
+    const session = await createSampleSession(info, files);
 
     await expect
-      .soft(openTerminal({ results, session, window }))
+      .soft(closeOnceOpen(openTerminal({ results, session, window })))
       .rejects.toThrow(error);
 
     await expect
-      .soft(openApp({ session, results: `${results}-1`, view: DESKTOP }))
+      .soft(
+        closeOnceOpen(
+          openApp({ session, results: `${results}-1`, view: DESKTOP })
+        )
+      )
       .rejects.toThrow(error);
 
     await expect(session.close(info.outputPath())).rejects.toThrow(error);
