@@ -8,6 +8,14 @@ type Drawing = { readonly site: Site; readonly tree: RenderElement };
 const PANE = "stage";
 const HANDLES = new Set(["image", "part", "press"]);
 
+let asked = 0;
+
+const nameRoom = () => {
+  asked += 1;
+
+  return `room-${String(asked).padStart(4, "0")}.json`;
+};
+
 const ignore = () => null;
 
 const parse = (
@@ -49,7 +57,11 @@ const parse = (
  * A mod for `src/pictures/terminal.ts`. It shows a drawing from a file, above the prompt box
  * or in a pane that its command `/stage` opens. The buttons, the lists and the `Client`s in
  * it have to belong to the mod that shows them, so it makes them again, and the buttons and
- * the lists do nothing. Beside the drawing it writes how much room Claude Code gives it.
+ * the lists do nothing.
+ *
+ * Beside the drawing it writes how much room Claude Code gives it, in a new file each time.
+ * Claude Code can ask it to draw again before it has answered. So in a single file, the older
+ * room could be written last.
  */
 export const register: Register = (on) => {
   on("session.start", async ($, event, next) => {
@@ -72,11 +84,12 @@ export const register: Register = (on) => {
     "ui.render",
     { component: "Pane", requestId: PANE, surface: "terminal" },
     async ($, event) => {
+      const file = nameRoom();
       const folder = (await $.env.get("STAGE_FOLDER")) ?? "";
       const { bodyColumns: columns, placement, scroll } = event.props;
 
       await $.fs.write(
-        `${folder}/room.json`,
+        `${folder}/${file}`,
         JSON.stringify({ columns, placement, rows: scroll.bodyRows })
       );
 
@@ -90,6 +103,7 @@ export const register: Register = (on) => {
     "ui.render",
     { component: "AbovePrompt", surface: "terminal" },
     async ($, event, next) => {
+      const file = nameRoom();
       const folder = (await $.env.get("STAGE_FOLDER")) ?? "";
       const text = await $.fs.read(`${folder}/drawing.json`);
       const { site, tree } = parse(text, $.ui.resolve(event));
@@ -99,10 +113,7 @@ export const register: Register = (on) => {
       }
 
       const { bodyColumns: columns, maxRows: rows } = event.props;
-      await $.fs.write(
-        `${folder}/room.json`,
-        JSON.stringify({ columns, rows })
-      );
+      await $.fs.write(`${folder}/${file}`, JSON.stringify({ columns, rows }));
 
       return tree;
     }

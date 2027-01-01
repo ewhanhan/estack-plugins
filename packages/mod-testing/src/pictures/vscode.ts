@@ -225,7 +225,8 @@ const listAnswers = ({ name, site }: Mod) => {
  * another text. Above the prompt box, there is nothing before that.
  *
  * VS Code shows some lines of a mod at a time. In a pane it shows more of them here, so that
- * nobody has to scroll in a picture. Above the prompt box, the picture ends where the app
+ * nobody has to scroll in a picture. The page then asks again, for a pane as high as that. So
+ * the room is the one in its first question. Above the prompt box, the picture ends where the app
  * does, because VS Code also draws the buttons flatter when a mod is too high.
  *
  * VS Code keeps 8 pixels for a scrollbar, and this browser has none. Above the prompt box,

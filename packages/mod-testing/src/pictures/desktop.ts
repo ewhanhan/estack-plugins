@@ -1,9 +1,9 @@
-import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import type { RenderElement } from "claude-code";
+import { z } from "zod";
 
 import type { Clients } from "../app.ts";
-import type { Mode, View } from "../drawing.ts";
+import type { Mode } from "../drawing.ts";
 import type { Mod } from "../mod.ts";
 import { openArchive } from "./archive.ts";
 import { readClients } from "./clients.ts";
@@ -11,12 +11,16 @@ import { findParts } from "./desktop-parts.ts";
 import type { Parts } from "./desktop-parts.ts";
 import { findOutside } from "./outside.ts";
 import { createPage } from "./page.ts";
-import { checkRoom } from "./room.ts";
+import { waitForRoom } from "./room.ts";
 import type { Show } from "./room.ts";
 
 const FILES = "/Applications/Claude.app/Contents/Resources/ion-dist.asar";
 const PAGE_MARGIN = 16;
-const TIMEOUT = 10_000;
+
+const roomSchema = z.object({
+  columns: z.number().default(0),
+  rows: z.number().exactOptional(),
+});
 
 const WHOLE_PANE = `
   [data-engine-site="Pane"], :has(> [data-engine-site="Pane"]) { max-height: none !important; }
@@ -66,7 +70,12 @@ type ReactElement = {
   readonly type: Component;
 };
 
-type Question = { readonly props: { readonly bodyColumns: number } };
+type Question = {
+  readonly props: {
+    readonly bodyColumns: number;
+    readonly maxRows?: number;
+  };
+};
 
 type Answer = {
   readonly client_modules: Readonly<Record<string, string>>;
@@ -143,7 +152,8 @@ const mountInPage = async ({ clients, mod, mode, parts, tree }: Mounted) => {
     onOnEvent: () => ignore,
     uiClientModule: async () => await Promise.resolve(clients),
     uiRender: async (_session, { props }) => {
-      body.dataset["columns"] = String(props.bodyColumns);
+      const { bodyColumns: columns, maxRows: rows } = props;
+      body.dataset["room"] = JSON.stringify({ columns, rows });
 
       const answer = app.readAnswer({
         props,
@@ -209,26 +219,18 @@ const mountInPage = async ({ clients, mod, mode, parts, tree }: Mounted) => {
 
 /* oxlint-enable unicorn/consistent-function-scoping */
 
-const waitForRoom = async (
-  page: Page,
-  view: View,
-  errors: readonly string[]
-) => {
-  const readColumns = async () =>
-    await page.evaluate(() => Number(document.body.dataset["columns"]));
-
-  try {
-    await expect.poll(readColumns, { timeout: TIMEOUT }).toBe(view.columns);
-  } catch {
-    checkRoom(view, { columns: await readColumns() }, errors);
-  }
-};
+const readRoom = async (page: Page) =>
+  roomSchema.parse(
+    JSON.parse(
+      (await page.evaluate(() => document.body.dataset["room"])) ?? "{}"
+    )
+  );
 
 /**
  * Shows what a mod drew with the files of the desktop app that is installed, unchanged. It
  * runs only the part of the app that shows mods, so there is no conversation beside it. This
  * plays Claude Code, which the app asks for the drawing. The app measures the room for the
- * mod itself.
+ * mod itself. For a pane, it doesn't say how high that is.
  *
  * It measures in zeros of its own font. So the font has to be there first, as it is in the
  * real app. For a link in a text, the app wants to know who is signed in and what it is
@@ -264,7 +266,7 @@ export const showInDesktop: Show = async (
     tree,
   });
 
-  await waitForRoom(page, view, errors);
+  await waitForRoom(view, async () => await readRoom(page), errors);
   await waitUntilLoaded();
 
   await page.setViewportSize({

@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import { expect } from "@playwright/test";
@@ -9,7 +9,7 @@ import { findFrameGaps, findPicture } from "../site.ts";
 import { readCells, startClaude } from "../terminal.ts";
 import { findStage } from "./clients.ts";
 import { PIXEL_DENSITY } from "./page.ts";
-import { checkRoom } from "./room.ts";
+import { waitForRoom } from "./room.ts";
 import type { Show } from "./room.ts";
 import { writeTerminalPage } from "./terminal-page.ts";
 
@@ -22,6 +22,14 @@ const roomSchema = z.object({
   placement: z.enum(["dock", "inline"]).optional(),
   rows: z.number(),
 });
+
+const readRoom = async (folder: string) => {
+  const files = await readdir(folder);
+  const rooms = files.filter((file) => file.startsWith("room-")).toSorted();
+  const newest = path.join(folder, rooms.at(-1) ?? "");
+
+  return roomSchema.parse(JSON.parse(await readFile(newest, "utf-8")));
+};
 
 /**
  * Shows what a mod drew as Claude Code does in a terminal. The mod in `stage` shows it there, in
@@ -65,14 +73,8 @@ export const showInTerminal: Show = async (
       })
       .not.toBeNull();
 
+    await waitForRoom(view, async () => await readRoom(folder));
     await terminal.waitIdle();
-
-    checkRoom(
-      view,
-      roomSchema.parse(
-        JSON.parse(await readFile(path.join(folder, "room.json"), "utf-8"))
-      )
-    );
 
     const screen = await readCells(terminal);
     const region = findPicture(screen, site);

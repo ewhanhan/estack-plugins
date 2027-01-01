@@ -1,7 +1,10 @@
+import { expect } from "@playwright/test";
 import type { Browser, Locator, Page } from "@playwright/test";
 
 import type { Drawing, Mode, View } from "../drawing.ts";
 import type { Mod } from "../mod.ts";
+
+const TIMEOUT = 10_000;
 
 /** A drawing as an app shows it, in a page that is ready for a picture. */
 export type Shown = {
@@ -57,4 +60,19 @@ export const checkRoom = (
       ].join("\n")
     );
   }
+};
+
+/**
+ * Waits until an app gives a mod the room that it was drawn for. The desktop app and the
+ * terminal first tell a mod that it has more room, and a moment later how much it really has.
+ * If that isn't what the view says, this fails like `checkRoom`.
+ */
+export const waitForRoom = async (
+  view: View,
+  readRoom: () => Promise<Partial<Room>>,
+  errors: readonly string[] = []
+) => {
+  await expect(async () => {
+    checkRoom(view, await readRoom(), errors);
+  }).toPass({ timeout: TIMEOUT });
 };
