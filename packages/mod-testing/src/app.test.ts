@@ -87,6 +87,16 @@ describe(openApp, () => {
     ).resolves.toContain('"subtype":"initialize"');
   });
 
+  it("asks where the app has put a pane", async () => {
+    const { results, session } = await createSilentSession();
+    const view: AppView = { app: "desktop", columns: 80, rows: 40 };
+
+    await expect(
+      // oxlint-disable-next-line landmines/no-cold-start-in-test -- It fails before it starts anything.
+      openApp({ results, session, view })
+    ).rejects.toThrow("placement");
+  });
+
   it("refuses results that another start has used, as a terminal does", async () => {
     const { results, session } = await createSilentSession();
     await writeFile(`${results}-debug.log`, "[DEBUG] The start before");

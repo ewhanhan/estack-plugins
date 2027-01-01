@@ -310,7 +310,14 @@ export const openApp = async ({
 }: AppOptions) => {
   const { home, mod } = session;
   const { env, project } = home;
-  const { app: surface } = opened;
+  const { app: surface, placement } = opened;
+
+  if (mod.site.component === "Pane" && placement === undefined) {
+    throw new Error(
+      `${mod.name} draws in a pane. Say with placement where the app has put it.`
+    );
+  }
+
   const log = await createLog(results);
 
   const claude = spawn(
@@ -446,7 +453,7 @@ export const openApp = async ({
       await ask({
         surface,
         client_id: CLIENT,
-        ...describeSite(mod.site, view, turn !== null),
+        ...describeSite(mod.site, { ...opened, ...view }, turn !== null),
         subtype: "ui_render",
         viewport: createViewport(view),
       })

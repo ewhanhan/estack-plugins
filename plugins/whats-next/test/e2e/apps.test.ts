@@ -10,7 +10,6 @@ for (const surface of ["desktop", "vscode"] as const) {
     const app = await startApp({
       app: surface,
       columns: 100,
-      placement: null,
       rows: 20,
     });
 

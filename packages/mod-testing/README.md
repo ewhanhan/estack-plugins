@@ -119,7 +119,7 @@ test("forgets the command when you clear the pane (desktop)", async ({
 });
 ```
 
-`columns` and `rows` are the room that the app gives to your mod. `placement` says where the app has put your pane. It's `null` for a mod above the prompt box.
+`columns` and `rows` are the room that the app gives to your mod. `placement` says where the app has put your pane, `dock` or `inline`. Leave it out for a mod above the prompt box.
 
 `say` waits until Claude has finished its turn. Your mod can still be at work then, for example because it asks the model. So wait for what it has to show.
 
