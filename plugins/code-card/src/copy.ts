@@ -1,21 +1,30 @@
-import { atom, update } from "claude-code";
+import { atom, memberOf, update } from "claude-code";
 import type { EngineInterface, Timer, UiCopyArgs } from "claude-code";
+
+type Button = {
+  readonly block: string;
+  readonly id: string;
+};
 
 const COPIED_MS = 1500;
 
-let timer: Timer | undefined;
+const timers = new Map<string, Timer>();
 
-/** The button that says "copied" now. */
-export const copiedButton = atom({ key: "copied", plugin: "code-card" }, null);
-
-export const clearCopied = async ($: EngineInterface) => {
-  await update($, copiedButton, () => null);
-};
+/**
+ * The button of each block that says "copied" now.
+ *
+ * When Claude Code loads the mod again, the timers stop, but the state stays. Each
+ * load has a shape of its own, so it takes none of what an earlier one has left.
+ */
+export const copiedButton = atom({ key: "copied", plugin: "code-card" }, null, {
+  // oxlint-disable-next-line anti-slop/no-shape-in-symbol-names -- Claude Code's own name for it.
+  shape: crypto.randomUUID(),
+});
 
 /** Copies a text, and has the button say so for a moment. */
 export const copy = async (
   $: EngineInterface,
-  button: string,
+  { block, id }: Button,
   args: UiCopyArgs
 ) => {
   const result = await $.ui.copy(args);
@@ -26,9 +35,14 @@ export const copy = async (
     return;
   }
 
-  timer?.cancel();
-  timer = $.clock.after(COPIED_MS, () => {
-    void clearCopied($);
-  });
-  await update($, copiedButton, () => button);
+  const copied = memberOf(copiedButton, { requestId: block });
+  timers.get(block)?.cancel();
+
+  timers.set(
+    block,
+    $.clock.after(COPIED_MS, () => {
+      void update($, copied, () => null);
+    })
+  );
+  await update($, copied, () => id);
 };

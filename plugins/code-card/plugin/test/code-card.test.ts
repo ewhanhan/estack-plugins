@@ -1,4 +1,4 @@
-import type { On, UiCopyResult } from "claude-code";
+import type { On, StateWrite, UiCopyResult } from "claude-code";
 import { describe, expect, mock, test } from "claude-code/testing";
 import type { Engine } from "claude-code/testing";
 
@@ -47,10 +47,10 @@ const addDiagramMod = (on: On) => {
 const draw = async (
   $: Engine,
   props: { isClosed?: boolean; language: string; source: string },
-  { columns = 80 } = {}
+  { columns = 80, requestId = "block" } = {}
 ) =>
   await $.ui.mount({
-    requestId: "block",
+    requestId,
     component: "CodeBlock",
     plugin: "code-card",
     props: { isClosed: true, ...props },
@@ -265,18 +265,39 @@ describe("after a press", () => {
     expect(await ui.find({ key: "copy-1" })).toBeDefined();
   });
 
-  test("the button comes back when the mod is loaded again", async ($, on) => {
-    createWorld(on);
+  test("each block says so for itself", async ($, on) => {
+    const { clock } = createWorld(on);
+    const first = await draw($, { language: "ts", source: "a" });
+
+    const second = await draw(
+      $,
+      { language: "ts", source: "b" },
+      { requestId: "other" }
+    );
+
+    await first.press({ key: "copy" });
+    await clock.advance(500);
+    await second.press({ key: "copy" });
+    await clock.advance(1000);
+
+    expect(await first.find({ key: "copy" })).toBeDefined();
+    expect(await second.find({ key: "copy" })).toBeUndefined();
+
+    await clock.advance(500);
+
+    expect(await second.find({ key: "copy" })).toBeDefined();
+  });
+
+  test("no other block is drawn again", async ($, on) => {
+    const { clock } = createWorld(on);
+    const asked = listOwnDrawings(on);
     const ui = await draw($, { language: "ts", source: "a" });
+    await draw($, { language: "ts", source: "b" }, { requestId: "other" });
 
     await ui.press({ key: "copy" });
-    await $.session.start({
-      cwd: "/work",
-      isInteractive: true,
-      surface: "terminal",
-    });
+    await clock.advance(1500);
 
-    expect(await ui.find({ key: "copy" })).toBeDefined();
+    expect(asked.map(({ source }) => source)).toEqual(["a", "b", "a", "a"]);
   });
 
   test("says why when nothing was copied", async ($, on) => {
@@ -290,6 +311,37 @@ describe("after a press", () => {
     await ui.press({ key: "copy" });
 
     expect(toasts).toEqual(["Couldn't copy: no-clipboard"]);
+    expect(await ui.find({ key: "copy" })).toBeDefined();
+  });
+});
+
+describe("when the mod is loaded again, which each test does", () => {
+  const COPIED_STATE = { key: "copied", plugin: "code-card" } as const;
+  const writes: StateWrite[] = [];
+
+  test("a button that says so leaves that behind", async ($, on) => {
+    createWorld(on);
+    on("state.set", COPIED_STATE, async (_$, e, next) => {
+      writes.push(e);
+
+      return await next(e);
+    });
+    const ui = await draw($, { language: "ts", source: "a" });
+
+    await ui.press({ key: "copy" });
+
+    expect(await ui.find({ key: "copy" })).toBeUndefined();
+    expect(writes).toHaveLength(1);
+  });
+
+  test("the button is back", async ($, on) => {
+    createWorld(on);
+    on("state.get", COPIED_STATE, () => ({
+      value: { value: writes[0]?.value, version: 1 },
+    }));
+    const ui = await draw($, { language: "ts", source: "a" });
+
+    expect(writes).toHaveLength(1);
     expect(await ui.find({ key: "copy" })).toBeDefined();
   });
 });

@@ -1,10 +1,10 @@
-import { read } from "claude-code";
+import { memberOf, read } from "claude-code";
 import type { Register } from "claude-code";
 
 import { getsCard } from "./card-rules.ts";
 import { Card, Command, Note } from "./code-card.tsx";
 import { CopyButton } from "./copy-button.tsx";
-import { clearCopied, copiedButton, copy } from "./copy.ts";
+import { copiedButton, copy } from "./copy.ts";
 import { isHighlighted } from "./languages.ts";
 import { readSettings } from "./settings.ts";
 import { splitCommands } from "./split-commands.ts";
@@ -27,9 +27,6 @@ type Action = {
  *
  * Claude Code asks for a block when it opens, and again when it closes. Until it
  * closes there is no code to copy.
- *
- * When Claude Code loads the mod again, the timer that takes "copied" away stops,
- * but the state stays. So the start of a session clears it.
  */
 export const register: Register = (on, options) => {
   const { enabled: isEnabled, showLabels, useNerdFont } = readSettings(options);
@@ -37,12 +34,6 @@ export const register: Register = (on, options) => {
   if (!isEnabled) {
     return;
   }
-
-  on("session.start", async ($, e, next) => {
-    await clearCopied($);
-
-    return await next(e);
-  });
 
   const closedBlock = {
     component: "CodeBlock",
@@ -62,26 +53,22 @@ export const register: Register = (on, options) => {
 
     const { language, source } = e.props;
     const elements = $.ui.resolve(e);
-    const copied = await read($, copiedButton);
+    const copied = await read($, memberOf(copiedButton, e));
     const lines = splitCommands(language, source);
 
-    const drawAction = ({ id, label, text }: Action) => {
-      const button = `${e.requestId}:${id}`;
-
-      return (
-        <CopyButton
-          elements={elements}
-          id={id}
-          isCopied={copied === button}
-          label={label}
-          onPress={async ({ surface }) => {
-            await copy($, button, { surface, text });
-          }}
-          showLabels={showLabels}
-          useNerdFont={useNerdFont}
-        />
-      );
-    };
+    const drawAction = ({ id, label, text }: Action) => (
+      <CopyButton
+        elements={elements}
+        id={id}
+        isCopied={copied === id}
+        label={label}
+        onPress={async ({ surface }) => {
+          await copy($, { id, block: e.requestId }, { surface, text });
+        }}
+        showLabels={showLabels}
+        useNerdFont={useNerdFont}
+      />
+    );
 
     const drawLine = async ({ kind, text }: Line, index: number) =>
       kind === "note" ? (
