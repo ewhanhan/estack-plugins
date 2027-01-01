@@ -23,6 +23,19 @@ const createWorld = (on: On, result: UiCopyResult = COPIED) => {
   return { clock, copies, toasts };
 };
 
+const listOwnDrawings = (on: On) => {
+  const asked: { language: string; source: string }[] = [];
+
+  on("ui.render", { component: "CodeBlock" }, async (_$, e, next) => {
+    const { language, source } = e.props;
+    asked.push({ language, source });
+
+    return await next(e);
+  });
+
+  return asked;
+};
+
 const addDiagramMod = (on: On) => {
   on(
     "ui.render",
@@ -37,10 +50,10 @@ const draw = async (
   columns = 80
 ) =>
   await $.ui.mount({
+    requestId: "block",
     component: "CodeBlock",
     plugin: "code-card",
     props: { isClosed: true, ...props },
-    requestId: "block",
     surface: "terminal",
     viewport: { columns, isFullscreen: true, rows: 40 },
   });
@@ -62,20 +75,29 @@ describe("a block", () => {
     });
   }
 
-  test("has a space in each empty line, which Code wouldn't draw", async ($, on) => {
-    const { copies } = createWorld(on);
-    const source = "first();\n\nsecond();";
-    const ui = await draw($, { language: "ts", source });
-    const code = await ui.find({ type: "Code" });
+  test("is in the card as Claude Code draws it, with its colors", async ($, on) => {
+    createWorld(on);
+    const asked = listOwnDrawings(on);
+    const source = "-first();\n\n+second();";
+    const ui = await draw($, { language: "diff", source });
 
-    await ui.press({ key: "copy" });
+    expect(await ui.find({ key: "card" })).toBeDefined();
+    expect(JSON.stringify(await ui.drawn())).toContain('"type":"engine"');
+    expect(asked).toEqual([{ source, language: "diff" }]);
+  });
 
-    expect(code?.props).toMatchObject({ source: "first();\n \nsecond();" });
-    expect(copies).toEqual([source]);
+  test("in a language without colors is drawn as text, which has no line with its name", async ($, on) => {
+    createWorld(on);
+    const asked = listOwnDrawings(on);
+    const ui = await draw($, { language: "mermaid", source: MERMAID });
+
+    expect(await ui.find({ text: " mermaid " })).toBeDefined();
+    expect(asked.at(-1)).toEqual({ language: "text", source: MERMAID });
   });
 
   test("that gets no card is left to Claude Code", async ($, on) => {
     createWorld(on);
+
     const ui = await draw($, { language: "", source: DIAGRAM }, 30);
 
     expect(await ui.find({ key: "copy" })).toBeUndefined();
@@ -124,6 +146,20 @@ describe("a block with several commands", () => {
     await ui.press({ key: "copy" });
 
     expect(copies).toEqual(["git fetch", "git push", COMMANDS]);
+  });
+
+  test("has each command as Claude Code draws it", async ($, on) => {
+    createWorld(on);
+    const asked = listOwnDrawings(on);
+    const ui = await draw($, { language: "bash", source: COMMANDS });
+    const drawn = JSON.stringify(await ui.drawn());
+
+    expect(drawn.match(/"type":"engine"/gu)).toHaveLength(2);
+    expect(asked.map(({ source }) => source)).toEqual([
+      COMMANDS,
+      "git fetch",
+      "git push",
+    ]);
   });
 });
 

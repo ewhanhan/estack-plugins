@@ -17,6 +17,14 @@ describe(getsCard, () => {
       "wide characters that fit",
       { ...block, language: "", source: "字".repeat(20) },
     ],
+    [
+      "tabs that fit",
+      {
+        ...block,
+        language: "",
+        source: `1234567\t12345678\t${"a".repeat(16)}`,
+      },
+    ],
   ])("gives %s a card", (_name, props) => {
     expect(getsCard(props, viewport)).toBeTruthy();
   });
@@ -31,6 +39,14 @@ describe(getsCard, () => {
     [
       "wide characters that don't fit",
       { ...block, language: "", source: `${"字".repeat(20)}a` },
+    ],
+    [
+      "tabs that don't fit",
+      {
+        ...block,
+        language: "",
+        source: `1234567\t12345678\t${"a".repeat(17)}`,
+      },
     ],
   ])("gives %s no card", (_name, props) => {
     expect(getsCard(props, viewport)).toBeFalsy();

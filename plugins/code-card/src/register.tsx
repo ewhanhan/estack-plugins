@@ -1,10 +1,11 @@
 import { read } from "claude-code";
 import type { Register } from "claude-code";
 
-import { getsCard, isPlainText } from "./card-rules.ts";
-import { Card, Command, Note, Source } from "./code-card.tsx";
+import { getsCard } from "./card-rules.ts";
+import { Card, Command, Note } from "./code-card.tsx";
 import { CopyButton } from "./copy-button.tsx";
 import { clearCopied, copiedButton, copy } from "./copy.ts";
+import { isHighlighted } from "./languages.ts";
 import { readSettings } from "./settings.ts";
 import { splitCommands } from "./split-commands.ts";
 import type { Line } from "./split-commands.ts";
@@ -21,6 +22,8 @@ type Action = {
  *
  * Another mod may draw a block as something else, such as a diagram in place of its
  * source. That drawing stays as it is. One of the type `engine` is Claude Code's own.
+ * It goes into the card, so that the code keeps its colors. Where it would start with the
+ * name of the language, which the card has in its edge, the code is drawn as plain text.
  *
  * When Claude Code loads the mod again, the timer that takes "copied" away stops,
  * but the state stays. So the start of a session clears it.
@@ -72,7 +75,7 @@ export const register: Register = (on, options) => {
       );
     };
 
-    const drawLine = ({ kind, text }: Line, index: number) =>
+    const drawLine = async ({ kind, text }: Line, index: number) =>
       kind === "note" ? (
         <Note elements={elements} text={text} />
       ) : (
@@ -80,10 +83,15 @@ export const register: Register = (on, options) => {
           action={drawAction({ id: `copy-${index}`, label: "copy", text })}
           elements={elements}
           id={`command-${index}`}
-          language={language}
-          source={text}
-        />
+        >
+          {await next({ ...e, props: { ...e.props, source: text } })}
+        </Command>
       );
+
+    const drawBlock = async () =>
+      language === "" || isHighlighted(language)
+        ? drawn
+        : await next({ ...e, props: { ...e.props, language: "text" } });
 
     return (
       <Card
@@ -95,16 +103,9 @@ export const register: Register = (on, options) => {
         elements={elements}
         language={language}
       >
-        {lines === null ? (
-          <Source
-            elements={elements}
-            language={language}
-            source={source}
-            wrap={isPlainText(language) ? "truncate-end" : "wrap"}
-          />
-        ) : (
-          lines.map(drawLine)
-        )}
+        {lines === null
+          ? await drawBlock()
+          : await Promise.all(lines.map(drawLine))}
       </Card>
     );
   });

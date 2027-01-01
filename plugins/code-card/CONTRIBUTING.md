@@ -9,6 +9,7 @@ Run the commands on this page in `plugins/code-card`.
 | `src/register.tsx` | Draws each block as a card |
 | `src/copy.ts` | Copies, and keeps which button says "copied" |
 | `src/card-rules.ts` | Decides which blocks get a card |
+| `src/languages.ts` | Lists the languages that Claude Code draws in colors |
 | `src/split-commands.ts` | Splits a shell block into its commands |
 | `src/code-card.tsx` | Holds the parts of a card, and how they look |
 | `src/copy-button.tsx` | Holds the copy button, and how it looks |
