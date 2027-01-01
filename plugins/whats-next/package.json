@@ -10,6 +10,7 @@
     "eval": "node evals/run.ts",
     "test": "vp test run && vp run test:plugin",
     "test:e2e": "vp pack && playwright test --project=sessions",
+    "test:visual": "vp pack && node test/draw.ts && playwright test --project=visual",
     "verify": "pnpm run check && pnpm run test"
   },
   "dependencies": {

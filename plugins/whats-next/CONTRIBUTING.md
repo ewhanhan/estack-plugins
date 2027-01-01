@@ -20,10 +20,15 @@ Run the commands on this page in `plugins/whats-next`.
 | `src/row-parts.ts` | Holds what they are drawn from: the states of the row and the buttons, and for the terminal the icons and the card frame |
 | `src/icon.svg` | The plugin's icon, which `plugin/.claude-plugin/icon.png` is drawn from |
 | `plugin/` | What people install. The build adds `hooks/register.js`, `hooks/click-layer.js` and `hooks/spinner.js` |
-| `plugin/test/world.ts` | Stands in for Claude Code, its clock and the model in the tests of `claude plugin test` |
+| `plugin/test/world.ts` | Stands in for Claude Code, its clock and the model in the tests of `claude plugin test`, and for the pictures |
+| `plugin/test/cases.ts` | Holds what the pictures show: each state of the suggestions, and very long ones |
+| `plugin/test/views.ts` | Holds the windows that the pictures are taken in |
+| `plugin/test/draw.ts` | Draws those cases in those windows |
 | `evals/` | Measures how good the suggestions are |
 | `playwright.config.ts` | Says how the tests in `test/` run |
 | `test/e2e/` | Checks the mod in real sessions |
+| `test/visual/` | Checks what the mod looks like, picture by picture |
+| `test/draw.ts` | Stores what `plugin/test/draw.ts` draws, before the pictures are taken |
 | `test/claude.ts` | Plays Claude in those sessions. A test or the driver can change what it suggests while the session runs |
 | `test/session.fixture.ts` | Starts the session that a test needs |
 | `test/mod.ts` | Says what `packages/mod-testing` has to know about the mod |
