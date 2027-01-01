@@ -3,17 +3,18 @@ import path from "node:path";
 
 import { createSession, startClaude } from "@estack/mod-testing";
 import type { Mode } from "@estack/mod-testing";
+import { writeTerminalPage } from "@estack/mod-testing/pictures";
 import { chromium } from "@playwright/test";
 import type { Browser } from "@playwright/test";
 
 import { MOD } from "../../mod.ts";
-import { writePage } from "./page.ts";
 import { PROMPTS, SHOP } from "./shop.ts";
 
 const PICTURES = path.join(import.meta.dirname, "../../../.github/images");
 const OUT = path.join(MOD.root, "test/out/images");
 const WINDOW = { height: 40, width: 160 };
 const SHOWN_ROWS = 35;
+const MARGIN = "body { padding: 12px; width: max-content }";
 const TIMEOUT = 15_000;
 
 const draw = async (browser: Browser, mode: Mode) => {
@@ -41,9 +42,10 @@ const draw = async (browser: Browser, mode: Mode) => {
 
     const cells = await terminal.cells(0, 0, WINDOW.width, SHOWN_ROWS);
     const page = await browser.newPage({ deviceScaleFactor: 2 });
-    await page.setContent(writePage({ cells, mode, columns: WINDOW.width }));
+    await page.setContent(writeTerminalPage(cells, mode));
+    await page.addStyleTag({ content: MARGIN });
 
-    await page.locator("main").screenshot({
+    await page.locator("body").screenshot({
       path: path.join(PICTURES, `timeline-${mode}.png`),
     });
 

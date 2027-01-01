@@ -5,7 +5,8 @@ import type { Browser } from "@playwright/test";
 
 import type { Mode, View } from "../drawing.ts";
 
-const PIXEL_DENSITY = 2;
+/** How many pixels of a picture are as wide as one of a page, as on most Macs. */
+export const PIXEL_DENSITY = 2;
 const PATIENCE = { intervals: [500], timeout: 20_000 };
 const FROM_CHROME = "Unrecognized Content-Security-Policy directive";
 

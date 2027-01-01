@@ -147,7 +147,7 @@ To check another session, add it to `CASES` in `plugin/test/cases.ts`. Use value
 
 ### Where the pictures come from
 
-`packages/mod-testing` of this repository has the code for all of this. `claude plugin test` runs the mod, and `test/helpers/pictures/draw.ts` stores what it draws. The kit runs every test in a folder. That's why `plugin/test/draw.ts` isn't named like a test: `test/helpers/pictures/draw.ts` makes a copy of the plugin without the other tests, and gives it the name of one there. For the terminal, the mod in `packages/mod-testing/stage` shows that in the Claude Code that you have installed, with a home folder of its own. For the desktop app and VS Code, a browser shows it with the code of the app that you have installed. That code is read from the app each time. Don't copy it into this repository.
+`packages/mod-testing` of this repository has the code for all of this. `claude plugin test` runs the mod, and `test/helpers/pictures/draw.ts` stores what it draws. The kit runs every test in a folder. That's why `plugin/test/draw.ts` isn't named like a test: `test/helpers/pictures/draw.ts` makes a copy of the plugin without the other tests, and gives it the name of one there. For the terminal, the mod in `packages/mod-testing/stage` shows that in the Claude Code that you have installed, with a home folder of its own. A browser then draws what is in the cells of the terminal. For the desktop app and VS Code, a browser shows it with the code of the app that you have installed. That code is read from the app each time. Don't copy it into this repository.
 
 None of this is documented, so an update can move what these pictures need. The run then stops, and says what is missing and which file looks for it. To find out where that is now, search through the code of the app, which is `desktop`, `vscode` or `terminal`:
 
@@ -163,7 +163,8 @@ It shows the first ten places, with 300 characters before and after each. Add a 
 
 - What happens when you click or scroll, and what real calls look like. For both, [run whole sessions](#run-whole-sessions).
 - The mobile apps.
-- Emoji and pictures in the terminal. They are missing in these pictures only.
+- Pictures in the terminal. They are missing in these pictures only.
+- How your own terminal draws a text. These pictures have the font Menlo, and colors that are easy to read. They don't join Arabic letters, and some terminals do.
 - The name of a picture in VS Code, which doesn't draw pictures. Claude Code writes the name there instead.
 - What is below the visible part of the pane. In a low terminal, an expanded call can be there.
 - Light mode and rows, except for a few cases. To see another case that way, add `alsoIn` to it in `plugin/test/cases.ts`. The lowest terminal always shows rows, because it has no room for cards.

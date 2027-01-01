@@ -12,6 +12,7 @@ import type { Screen } from "./screen.ts";
 import type { Session } from "./session.ts";
 import { findPromptBox, findSite } from "./site.ts";
 import type { Region } from "./site.ts";
+import { COLORS } from "./terminal-colors.ts";
 import {
   PATIENCE,
   SAME_ROW_TIMEOUT,
@@ -23,11 +24,6 @@ const WHEEL = { down: 65, up: 64 };
 const COLUMNS_APART = 2;
 const LONGEST_TEXT = 800;
 const MANY_STEPS = 100;
-
-const COLORS = {
-  dark: { background: "#1e1e1e", foreground: "#d4d4d4" },
-  light: { background: "#ffffff", foreground: "#1f1f1f" },
-} as const;
 
 const NOTHING: Found = { cells: [], height: 0, left: 0, top: 0, width: 0 };
 

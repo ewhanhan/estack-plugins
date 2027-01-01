@@ -2,20 +2,20 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import { expect } from "@playwright/test";
-import type { Browser } from "@playwright/test";
 import { z } from "zod";
 
-import type { View } from "../drawing.ts";
 import { createHome } from "../home.ts";
 import { findFrameGaps, findPicture } from "../site.ts";
-import type { Region } from "../site.ts";
 import { readCells, startClaude } from "../terminal.ts";
 import { findStage } from "./clients.ts";
+import { PIXEL_DENSITY } from "./page.ts";
 import { checkRoom } from "./room.ts";
 import type { Show } from "./room.ts";
+import { writeTerminalPage } from "./terminal-page.ts";
 
 const STILL = { prefersReducedMotion: true };
 const TIMEOUT = 15_000;
+const NOTHING = { height: 0, width: 0, x: 0, y: 0 };
 
 const roomSchema = z.object({
   columns: z.number(),
@@ -23,40 +23,10 @@ const roomSchema = z.object({
   rows: z.number(),
 });
 
-const showInPage = async (
-  browser: Browser,
-  screenshot: Buffer,
-  { height, left, top, width }: Region,
-  { height: rows, width: columns }: View["window"]
-) => {
-  const page = await browser.newPage();
-  await page.setContent(
-    `<style>* { margin: 0 }</style><img src="data:image/png;base64,${screenshot.toString("base64")}">`
-  );
-  const site = page.locator("img");
-  const image = await site.boundingBox();
-
-  const cell = {
-    height: (image?.height ?? 0) / rows,
-    width: (image?.width ?? 0) / columns,
-  };
-
-  return {
-    page,
-    site,
-    clip: {
-      height: height * cell.height,
-      width: width * cell.width,
-      x: left * cell.width,
-      y: top * cell.height,
-    },
-  };
-};
-
 /**
  * Shows what a mod drew as Claude Code does in a terminal. The mod in `stage` shows it there, in
  * place of the one that drew it. Claude Code has the setting for less motion, so that nothing
- * moves in a picture. Emoji are missing in the picture, though the terminal has them.
+ * moves in a picture.
  */
 export const showInTerminal: Show = async (
   browser,
@@ -111,19 +81,19 @@ export const showInTerminal: Show = async (
       throw new Error(`${name} no longer shows anything in the terminal.`);
     }
 
-    const screenshot = path.join(folder, "screen.png");
-    await terminal.screenshot(screenshot);
+    const { height, left, top, width } = region;
+    const cells = await terminal.cells(left, top, width, height);
+    const page = await browser.newPage({ deviceScaleFactor: PIXEL_DENSITY });
+    await page.setContent(writeTerminalPage(cells, mode));
+    const drawing = page.locator("main");
 
     return {
-      ...(await showInPage(
-        browser,
-        await readFile(screenshot),
-        region,
-        window
-      )),
+      page,
+      clip: (await drawing.boundingBox()) ?? NOTHING,
       problems: findFrameGaps(screen, region).map(
         (line) => `Line ${line} covers the frame on the right`
       ),
+      site: drawing,
     };
   } finally {
     await terminal.closeQuiet();

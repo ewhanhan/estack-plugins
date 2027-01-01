@@ -15,7 +15,7 @@ export type Shown = {
   readonly page: Page;
   /** What can be measured and is wrong. More can come as long as the page is open. */
   readonly problems: readonly string[];
-  /** What the mod drew. For a terminal, it's only a picture of the whole window. */
+  /** What the mod drew. */
   readonly site: Locator;
 };
 

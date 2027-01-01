@@ -15,9 +15,9 @@ import type {
 import type { Mod } from "../mod.ts";
 import { writeChanges } from "./changes.ts";
 import { CHANGE, NEARLY_THE_SAME, PICTURE } from "./compare.ts";
+import { PIXEL_DENSITY } from "./page.ts";
 
-const TERMINAL_SCALE = 0.75;
-const APP_SCALE = 0.5;
+const SCALE = 1 / PIXEL_DENSITY;
 
 const MOST_HEIGHT = 2500;
 const MOST_PIXELS = 3_600_000;
@@ -169,14 +169,13 @@ const nameColumn = ({ share, width }: Drawn) =>
 
 const writeColumn = (one: Drawn) => {
   const { errors, images, state } = one.result;
-  const scale = readScale(one);
 
   const figures = captionPictures(one.result).map((caption, index) => {
     const source = images[index];
 
     return `<figure>
     <figcaption>${nameColumn(one)}${caption}</figcaption>
-    ${source === undefined ? "" : `<img src="${source}" style="zoom: ${scale}">`}
+    ${source === undefined ? "" : `<img src="${source}" style="zoom: ${SCALE}">`}
   </figure>`;
   });
 
@@ -186,9 +185,6 @@ const writeColumn = (one: Drawn) => {
 </div>`;
 };
 
-const readScale = ({ app }: Drawn) =>
-  app === "terminal" ? TERMINAL_SCALE : APP_SCALE;
-
 const writeChange = async (page: Page, one: Drawn) => {
   const { change, images } = one.result;
   const [before = "", now = ""] = images;
@@ -196,7 +192,7 @@ const writeChange = async (page: Page, one: Drawn) => {
 
   return `<figure>
   <figcaption>${nameColumn(one)}${change && ` (${change})`}</figcaption>
-  <div style="zoom: ${readScale(one)}">${changes}</div>
+  <div style="zoom: ${SCALE}">${changes}</div>
 </figure>`;
 };
 

@@ -312,6 +312,7 @@ To use it in a new mod:
 | `src/api.ts` | Stands in for the API, and logs what Claude Code asks |
 | `src/serve.ts`, `src/tool-answer.ts` | Stand in for a connected server |
 | `src/terminal.ts`, `src/screen.ts` | Start Claude Code in a terminal, act as the person in front of it, and find a text on its screen |
+| `src/terminal-colors.ts` | Holds the colors of that terminal, also for its pictures |
 | `src/site.ts` | Finds your mod on that screen, by the marks that Claude Code draws around it, such as the `✕` of a pane, or the `[-]` above the prompt box. An update can change them |
 | `src/app.ts`, `src/parts.ts` | Start Claude Code as an app does, and read what a mod draws there, as a text or part by part. The messages between the two aren't documented, so an update of Claude Code can change them |
 | `src/drive.ts`, `src/play.ts` | Start a session for an agent, and for a person |
@@ -319,8 +320,8 @@ To use it in a new mod:
 | `src/run-session.ts`, `recorder/` | Run such a session, and add the command `/calls`, which is a mod too |
 | `src/mod-log.ts` | Reads in the log of Claude Code when a mod is ready, and which parts of it failed. An update can change the words there. Then no session starts, or the tests that begin with "a session fails" fail, in `plugins/call-timeline/test/e2e/drivers.test.ts` |
 | `src/wait.ts` | Says how often and how long to look for a change |
-| `src/pictures/` | Shows what a mod drew in the desktop app, in VS Code and in a terminal, and compares it with approved pictures. `desktop.ts` and `vscode.ts` use the code of the installed apps, which isn't documented, so an update can change it. `search.ts` searches through that code |
-| `src/pictures/checks.test.ts` | Checks those tools. It needs the browser of Playwright, so run it with `pnpm run test:visual` |
+| `src/pictures/` | Shows what a mod drew in the desktop app, in VS Code and in a terminal, and compares it with approved pictures. `desktop.ts` and `vscode.ts` use the code of the installed apps, which isn't documented, so an update can change it. `search.ts` searches through that code. `terminal-page.ts` writes the cells of a terminal as a page, because tui-test can't draw every sign |
+| `src/pictures/checks.test.ts`, `src/pictures/terminal-page.test.ts` | Check those tools. They need the browser of Playwright, so run them with `pnpm run test:visual` |
 | `stage/` | The mod that shows a stored drawing in a terminal, for its picture |
 | `src/kit.ts` | Has the code for tests of `claude plugin test`, which the build of each mod writes into `plugin/test/mod-testing.js` |
 | `src/mod.ts`, `src/drawing.ts` | Hold the types that describe a mod, and where it's drawn |
