@@ -86,12 +86,24 @@ describe(findFailures, () => {
     );
   });
 
+  it.each([
+    "[WARN] whats-next: $.clock.after: the callback threw: $.ui.log got no text",
+    "[DEBUG] hooks worker: a promise a plugin did not await rejected: console.warn is gone",
+    "[ERROR] hooks module whats-next@inline failed to load: whats-next: /plugin/hooks/register.js:1: $.ui.log is used as a value",
+  ])("finds a failure that is about a log: %s", async (line) => {
+    await expect(findIn({ "claude-debug.log": [line] })).resolves.toStrictEqual(
+      [line]
+    );
+  });
+
   it("leaves out what isn't a failure of the mod", async () => {
     await expect(
       findIn({
         "claude-debug.log": [
           "[DEBUG] [whats-next] $.ui.log: No suggestions: the settings failed to load",
-          "[DEBUG] [whats-next] $.ui.log (to debug): the settings failed to load",
+          '[DEBUG] "[whats-next] $.ui.log (to debug): one\\nthe settings failed to load"',
+          "[DEBUG] [whats-next] console.warn: the settings failed to load",
+          "[DEBUG] [whats-next] surface console.warn: the picture failed to load",
           "[DEBUG] $.command.register (whats-next): /next listed",
           "[ERROR] install check: claude command at /private/tmp/whats-next-session/1a2b3c4d/.local/bin/claude missing or broken",
           "[WARN] whats-next: ui.render (AbovePrompt): Link 1 is drawn as plain text, no link made of it: its href is not https:",
@@ -128,7 +140,11 @@ describe(waitForMod, () => {
   });
 
   it("waits until the hook of the mod for the start is over", async () => {
-    const log = await startLog(`${LOADED},session.start,command.run`);
+    const log = await startLog(
+      `${LOADED},session.start,command.run`,
+      "[DEBUG] hooks module cc-plugin-agents-md@builtin session.start settled in 1.2ms (native link, next() included)"
+    );
+
     const steps: string[] = [];
 
     const start = async () => {

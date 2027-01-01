@@ -12,7 +12,9 @@ const FAILURE =
 
 const NOT_LOADED = "Plugin loading errors:";
 const REJECTED = "a promise a plugin did not await rejected";
-const SAID_BY_MOD = "$.ui.log";
+
+const SAID_BY_MOD =
+  /^\[\w+\] "?\[[^\]]+\] (?:surface )?(?:\$\.ui\.log|console\.)/u;
 
 const listFailures = (log: string, name: string) => {
   const isNamed = new RegExp(String.raw`(?<![\w-])${name}[\]:@]`, "u");
@@ -27,7 +29,7 @@ const listFailures = (log: string, name: string) => {
     )
     .map((line) => line.replace(TIME, ""));
 
-  return lines.every((line) => line.includes(SAID_BY_MOD))
+  return lines.every((line) => SAID_BY_MOD.test(line))
     ? []
     : [...new Set(lines)];
 };
@@ -38,8 +40,9 @@ const listFailures = (log: string, name: string) => {
  * without such a part, and doesn't show each of these on the screen. A hook that failed
  * doesn't count when its `.catch` has answered.
  *
- * A mod can log words like these itself. They alone don't count. Claude Code logs the error
- * of a hook as if the mod had, but it always has another line about that hook.
+ * A mod can log words like these itself, with `$.ui.log` or `console`. They alone don't count.
+ * Claude Code logs the error of a hook as if the mod had, but it always has another line about
+ * that hook.
  *
  * When nothing waits for a promise and it rejects, the log doesn't always say whose it was.
  * It counts for this mod then. Claude Code has mods of its own in each session, but none of
