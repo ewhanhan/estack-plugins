@@ -3,6 +3,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { stripVTControlCharacters } from "node:util";
 
+import type { Mod } from "@estack/mod-testing";
 import { chromium } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 import type {
@@ -18,13 +19,6 @@ import {
   PICTURE,
 } from "../helpers/pictures/compare.ts";
 import { writeChanges } from "./changes.ts";
-
-const PICTURES = "visual/cases.test.ts";
-const OUT = path.join(import.meta.dirname, "../out/visual");
-const PAGE = path.join(OUT, "overview.html");
-const SHEETS = path.join(OUT, "sheets");
-const CHANGES_PAGE = path.join(OUT, "changes.html");
-const CHANGES = path.join(OUT, "changes");
 
 const TERMINAL_SCALE = 0.75;
 const APP_SCALE = 0.5;
@@ -219,12 +213,15 @@ const readCase = ({ subject }: Drawn) => subject.split(",", 1).join("");
 const writeLink = (name: string) =>
   `<a href="#${nameFile(name)}">${escapeHtml(name)}</a>`;
 
-const writePage = (
-  drawn: readonly Drawn[],
-  write: (one: Drawn) => string
-) => `<!doctype html>
+type Look = {
+  readonly drawn: readonly Drawn[];
+  readonly name: string;
+  readonly write: (one: Drawn) => string;
+};
+
+const writePage = ({ drawn, name, write }: Look) => `<!doctype html>
 <meta charset="utf-8">
-<title>How the timeline looks</title>
+<title>How ${name} looks</title>
 <style>${STYLE}</style>
 ${[...Map.groupBy(drawn, readRow)]
   .map(
@@ -354,12 +351,19 @@ const takePage = async (page: Page, { file, folder }: Place) => {
  * but not whether a picture is right, because what is around those parts is missing.
  */
 export default class Overview implements Reporter {
+  readonly #mod: Mod;
   #tests: readonly TestCase[] = [];
+
+  constructor({ mod }: { readonly mod: Mod }) {
+    this.#mod = mod;
+  }
 
   onBegin(_config: FullConfig, suite: Suite) {
     this.#tests = suite
       .allTests()
-      .filter(({ location }) => location.file.endsWith(PICTURES));
+      .filter(({ annotations }) =>
+        annotations.some(({ type }) => type === PICTURE)
+      );
   }
 
   async onEnd() {
@@ -367,6 +371,11 @@ export default class Overview implements Reporter {
       return;
     }
 
+    const { name, root } = this.#mod;
+    const out = path.join(root, "test/out/visual");
+    const overview = path.join(out, "overview.html");
+    const onlyChanges = path.join(out, "changes.html");
+    const changesFolder = path.join(out, "changes");
     const repeats = await Promise.all(this.#tests.map(readTest));
 
     const drawn = [...Map.groupBy(repeats, nameDrawn).values()].flatMap(
@@ -385,14 +394,23 @@ export default class Overview implements Reporter {
     }
     // oxlint-enable no-await-in-loop
 
-    await writeFile(PAGE, writePage(drawn, writeColumn));
+    await writeFile(overview, writePage({ drawn, name, write: writeColumn }));
+
     await writeFile(
-      CHANGES_PAGE,
-      writePage(changed, (one) => changes.get(one) ?? "")
+      onlyChanges,
+      writePage({
+        drawn: changed,
+        write: (one) => changes.get(one) ?? "",
+        name,
+      })
     );
 
-    const sheets = await takePage(page, { file: PAGE, folder: SHEETS });
-    await takePage(page, { file: CHANGES_PAGE, folder: CHANGES });
+    const sheets = await takePage(page, {
+      file: overview,
+      folder: path.join(out, "sheets"),
+    });
+
+    await takePage(page, { file: onlyChanges, folder: changesFolder });
     await browser.close();
 
     const toLookAt = [...Map.groupBy(drawn, readRow)].flatMap(
@@ -409,9 +427,9 @@ export default class Overview implements Reporter {
     );
 
     const lines = [
-      `${counts.join(", ")}. See ${PAGE}`,
+      `${counts.join(", ")}. See ${overview}`,
       ...toLookAt.map((file) => `  ${file}`),
-      ...(changed.length > 0 ? [`Only what changed: ${CHANGES}`] : []),
+      ...(changed.length > 0 ? [`Only what changed: ${changesFolder}`] : []),
       ...listFacts("How much changed:", drawn, ({ result }) => result.change),
       ...listFacts("Not the same each time:", drawn, ({ share }) => share),
     ];

@@ -1,8 +1,8 @@
+import type { Drawing } from "@estack/mod-testing/drawing";
 import { describe, test } from "claude-code/testing";
 
 import { CASES, LAYOUTS } from "./cases.ts";
 import { VIEWS } from "./views.ts";
-import type { Drawing } from "./views.ts";
 import { createWorld, finishCalls, mountPane } from "./world.ts";
 
 declare const console: { readonly log: (line: string) => void };
@@ -37,9 +37,13 @@ for (const layout of LAYOUTS) {
             await pane.pressCall(expandedId);
           }
 
-          const tree = await pane.drawn();
-          const modes = alsoIn === "light mode" ? BOTH : DARK;
-          const drawing: Drawing = { layout, modes, name, tree, view };
+          const drawing: Drawing = {
+            modes: alsoIn === "light mode" ? BOTH : DARK,
+            name: [name, layout],
+            tree: await pane.drawn(),
+            view,
+          };
+
           console.log(`DRAWING ${JSON.stringify(drawing)}`);
           await pane.unmount();
         }

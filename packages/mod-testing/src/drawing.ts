@@ -1,4 +1,4 @@
-import type { RenderSurface } from "claude-code";
+import type { RenderElement, RenderSurface } from "claude-code";
 
 export type Mode = "dark" | "light";
 
@@ -13,4 +13,14 @@ export type View = {
   readonly rows: number;
   /** The size of the window in cells for a terminal, and in pixels for an app. */
   readonly window: { readonly height: number; readonly width: number };
+};
+
+/** What a mod drew for one picture of it, or for one in each mode. */
+export type Drawing = {
+  /** The modes to make a picture in. */
+  readonly modes: readonly Mode[];
+  /** The name of the case, and then what tells it from the others with that name. */
+  readonly name: readonly [string, ...string[]];
+  readonly tree: RenderElement;
+  readonly view: View;
 };

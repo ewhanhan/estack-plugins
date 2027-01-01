@@ -50,6 +50,10 @@ export default defineConfig({
         },
       },
       {
+        files: ["plugins/*/test/visual/cases.test.ts"],
+        rules: { "sonarjs/no-empty-test-file": "off" },
+      },
+      {
         files: ["plugins/whats-next/evals/**"],
         rules: { "sonarjs/no-os-command-from-path": "off" },
       },

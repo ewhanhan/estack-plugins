@@ -1,6 +1,6 @@
+import type { View } from "@estack/mod-testing/drawing";
 import { expect, test } from "@playwright/test";
 
-import type { View } from "../../plugin/test/views.ts";
 import { findOutside } from "../helpers/apps/outside.ts";
 import { createPage } from "../helpers/apps/page.ts";
 import { measureChange } from "../helpers/pictures/measure-change.ts";

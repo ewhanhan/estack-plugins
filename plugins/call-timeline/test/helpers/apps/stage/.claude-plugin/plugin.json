@@ -1,5 +1,5 @@
 {
   "name": "stage",
   "version": "0.0.0",
-  "description": "Shows a stored drawing of the timeline in a real terminal, for its picture."
+  "description": "Shows a stored drawing of another mod in a real terminal, for its picture."
 }

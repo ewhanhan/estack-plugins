@@ -1,9 +1,8 @@
 import path from "node:path";
 
+import type { Mode, View } from "@estack/mod-testing/drawing";
 import { expect } from "@playwright/test";
 import type { Browser } from "@playwright/test";
-
-import type { Mode, View } from "../../../plugin/test/views.ts";
 
 const PIXEL_DENSITY = 2;
 const PATIENCE = { intervals: [500], timeout: 20_000 };
@@ -18,7 +17,7 @@ const TYPES = new Map([
   [".woff2", "font/woff2"],
 ]);
 
-type Site = {
+type PageOptions = {
   readonly html: string;
   readonly mode: Mode;
   /** Reads a file of the app. Null when the app has none there. */
@@ -37,7 +36,7 @@ type Site = {
  */
 export const createPage = async (
   browser: Browser,
-  { html, mode, read, view }: Site
+  { html, mode, read, view }: PageOptions
 ) => {
   const page = await browser.newPage({
     baseURL: "http://localhost",

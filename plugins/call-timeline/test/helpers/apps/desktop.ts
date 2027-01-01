@@ -1,14 +1,13 @@
-import type { Browser } from "@playwright/test";
+import type { Mode } from "@estack/mod-testing/drawing";
 import type { RenderElement } from "claude-code";
 
-import type { Drawing, Mode } from "../../../plugin/test/views.ts";
 import { openArchive } from "./archive.ts";
 import { findParts } from "./desktop-parts.ts";
 import type { Parts } from "./desktop-parts.ts";
 import { findOutside } from "./outside.ts";
 import { createPage } from "./page.ts";
 import { checkRoom } from "./room.ts";
-import type { Draw, Opened } from "./room.ts";
+import type { Show } from "./room.ts";
 
 const FILES = "/Applications/Claude.app/Contents/Resources/ion-dist.asar";
 const PAGE_MARGIN = 16;
@@ -156,7 +155,7 @@ const mountInPage = async ({ mode, parts, tree }: Mounted) => {
 /* oxlint-enable unicorn/consistent-function-scoping */
 
 /**
- * Opens the pane with the files of the desktop app that is installed, unchanged. It runs
+ * Shows a pane with the files of the desktop app that is installed, unchanged. It runs
  * only the part of the app that draws panes, so there is no conversation beside it. The
  * app reads how wide a pane is in columns: as many as zeros fit in it.
  *
@@ -167,11 +166,7 @@ const mountInPage = async ({ mode, parts, tree }: Mounted) => {
  * scrolls, Chrome draws what sticks to its edge apart from the rest, such as the button
  * that copies code. A picture that goes beyond the window sometimes misses that.
  */
-export const openInDesktop = async (
-  browser: Browser,
-  { tree, view }: Pick<Drawing, "tree" | "view">,
-  mode: Mode
-) => {
+export const showInDesktop: Show = async (browser, { mode, tree, view }) => {
   opened ??= openDesktop();
   const { archive, parts, styles } = await opened;
 
@@ -188,22 +183,17 @@ export const openInDesktop = async (
   checkRoom(view, { columns }, errors);
   await waitUntilLoaded();
 
-  const height = await page.evaluate(
-    () => document.documentElement.scrollHeight
-  );
+  await page.setViewportSize({
+    height: await page.evaluate(() => document.documentElement.scrollHeight),
+    width: view.window.width,
+  });
 
-  await page.setViewportSize({ height, width: view.window.width });
-
-  return { errors, page, pane: page.locator("#pane") } satisfies Opened;
-};
-
-/** Draws the pane as the desktop app does. */
-export const drawInDesktop: Draw = async (browser, drawing, { mode }) => {
-  const { errors, page, pane } = await openInDesktop(browser, drawing, mode);
-  errors.push(...(await pane.evaluate(findOutside)));
+  const site = page.locator("#pane");
+  errors.push(...(await site.evaluate(findOutside)));
 
   return {
     page,
+    site,
     clip: await page.locator("#picture").evaluate((picture) => {
       const { height, width, x, y } = picture.getBoundingClientRect();
 

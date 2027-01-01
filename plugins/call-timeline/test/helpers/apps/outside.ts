@@ -1,16 +1,16 @@
 type Outside = { readonly over: number; readonly words: string };
 
 /**
- * Lists what sticks out of the pane at the right, and the words that a box in it cuts off
- * without a sign. It runs in the page, so it can't use anything from outside itself. What
- * ends in "…", or what the person can scroll to, isn't lost. A flex box never draws the
- * "…", even when its style asks for one. Spaces can stick out, because nobody misses them:
- * `src/app-blocks.ts` fills blocks with them. So of an element in a line of text, only the
- * words count. The desktop app hides its elements in a shadow root, with slots in it for
- * the code.
+ * Lists what sticks out of the room of a mod at the right, and the words that a box in it
+ * cuts off without a sign. It runs in the page, so it can't use anything from outside
+ * itself. What ends in "…", or what the person can scroll to, isn't lost. A flex box never
+ * draws the "…", even when its style asks for one. Spaces can stick out, because nobody
+ * misses them, and a mod can fill a block of code with them. So of an element in a line of
+ * text, only the words count. The desktop app hides its elements in a shadow root, with
+ * slots in it for the code.
  */
-export const findOutside = (pane: Element) => {
-  const paneEnd = pane.getBoundingClientRect().right;
+export const findOutside = (site: Element) => {
+  const siteEnd = site.getBoundingClientRect().right;
 
   // oxlint-disable-next-line unicorn/consistent-function-scoping -- The page gets only this function.
   const findWord = (text: Text, end: number) => {
@@ -55,8 +55,8 @@ export const findOutside = (pane: Element) => {
 
       const isText = display === "inline" && node.textContent !== "";
 
-      if (!isHidden && !isText && right > paneEnd + 1) {
-        return [{ over: right - paneEnd, words: node.textContent }];
+      if (!isHidden && !isText && right > siteEnd + 1) {
+        return [{ over: right - siteEnd, words: node.textContent }];
       }
 
       const isCut = overflowX === "hidden" || overflowX === "clip";
@@ -69,7 +69,7 @@ export const findOutside = (pane: Element) => {
       return search(node, isCut ? Math.min(end, right) : end);
     });
 
-  return search(pane, paneEnd).map(
+  return search(site, siteEnd).map(
     ({ over, words }) =>
       `"${words.trim().slice(0, 40) || "Something without text"}" sticks out by ${Math.ceil(over)} pixels`
   );

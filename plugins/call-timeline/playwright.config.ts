@@ -2,6 +2,8 @@ import path from "node:path";
 
 import { defineConfig } from "@playwright/test";
 
+import { MOD } from "./test/mod.ts";
+
 const { BASELINE } = process.env;
 
 const PICTURES =
@@ -44,7 +46,7 @@ export default defineConfig({
   reporter: [
     ["line"],
     ["html", { open: "never", outputFolder: "test/out/report" }],
-    ["./test/reporters/overview.ts"],
+    ["./test/reporters/overview.ts", { mod: MOD }],
   ],
   snapshotPathTemplate: "{testDir}/__snapshots__/{arg}{ext}",
   testMatch: "*.test.ts",

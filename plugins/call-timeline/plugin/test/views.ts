@@ -1,7 +1,4 @@
-import type { View as AnyView, Mode } from "@estack/mod-testing/drawing";
-import type { RenderElement } from "claude-code";
-
-export type { Mode } from "@estack/mod-testing/drawing";
+import type { View as AnyView } from "@estack/mod-testing/drawing";
 
 /** An app at one size, and the room that the timeline gets there. It's always in a pane. */
 export type View = AnyView & { readonly placement: "dock" | "inline" };
@@ -89,14 +86,3 @@ export const VIEWS: readonly View[] = [
     window: { height: 1600, width: 1400 },
   },
 ];
-
-/** What the pane shows in one case and view, as the mod drew it. */
-export type Drawing = {
-  readonly layout: string;
-  /** The modes to make a picture in. */
-  readonly modes: readonly Mode[];
-  /** The name of the case. */
-  readonly name: string;
-  readonly tree: RenderElement;
-  readonly view: View;
-};

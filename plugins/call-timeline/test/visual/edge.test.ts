@@ -1,24 +1,27 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 
-import { openInVsCode } from "../helpers/apps/vscode.ts";
-import { PICTURES } from "../helpers/pictures/pictures.ts";
+import { test } from "../fixtures/picture.fixture.ts";
+import { readDrawings } from "../helpers/pictures/drawings.ts";
+import { MOD } from "../mod.ts";
 
-const SUBJECT = "a failure, cards, dark";
+const CASE = "a failure, cards";
 const LEAST_PIXELS = 6;
 
-const MEASURED = PICTURES.filter(
-  ({ drawing, subject }) => subject === SUBJECT && drawing.view.app === "vscode"
+const drawings = await readDrawings(MOD);
+
+const MEASURED = drawings.filter(
+  ({ name, view }) => name.join(", ") === CASE && view.app === "vscode"
 );
 
 test("there is a card to measure", () => {
   expect(
     MEASURED,
-    `plugin/test/cases.ts no longer has "${SUBJECT}". Give test/visual/edge.test.ts another case with an expanded call.`
+    `plugin/test/cases.ts no longer has "${CASE}". Give test/visual/edge.test.ts another case with an expanded call.`
   ).not.toHaveLength(0);
 });
 
-const measureRoom = (pane: Element) => {
-  const card = [...pane.querySelectorAll("div")].find((box) => {
+const measureRoom = (site: Element) => {
+  const card = [...site.querySelectorAll("div")].find((box) => {
     const { borderLeftStyle, borderTopLeftRadius } = getComputedStyle(box);
 
     const hasEdge =
@@ -51,13 +54,14 @@ const measureRoom = (pane: Element) => {
   };
 };
 
-for (const { drawing, width } of MEASURED) {
+for (const drawing of MEASURED) {
+  const { width } = drawing.view.window;
+
   test(`VS Code leaves room between a call and its edge, in a window of ${width} pixels`, async ({
-    browser,
+    showDrawing,
   }) => {
-    const { page, pane } = await openInVsCode(browser, drawing, "dark");
-    const room = await pane.evaluate(measureRoom);
-    await page.close();
+    const { site } = await showDrawing(drawing, "dark");
+    const room = await site.evaluate(measureRoom);
 
     expect(room).not.toBeNull();
     expect(Math.min(...Object.values(room ?? {}))).toBeGreaterThanOrEqual(

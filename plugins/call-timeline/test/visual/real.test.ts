@@ -2,12 +2,11 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 
 import { createHome, startClaude } from "@estack/mod-testing";
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 import type { RenderElement } from "claude-code";
 
 import type { View } from "../../plugin/test/views.ts";
-import { openInDesktop } from "../helpers/apps/desktop.ts";
-import { openInVsCode } from "../helpers/apps/vscode.ts";
+import { test } from "../fixtures/picture.fixture.ts";
 
 const DESKTOP: View = {
   app: "desktop",
@@ -55,40 +54,26 @@ const readLines = (element: Element) => {
 
 test.describe("as in a screenshot of the real app", () => {
   test("the desktop app draws cards of 46 pixels, right below each other", async ({
-    browser,
+    showDrawing,
   }) => {
     const tree = await readTree("desktop.json");
-
-    const { page, pane } = await openInDesktop(
-      browser,
-      { tree, view: DESKTOP },
-      "light"
-    );
-
-    const cards = pane.getByRole("button");
+    const { site } = await showDrawing({ tree, view: DESKTOP }, "light");
+    const cards = site.getByRole("button");
     const first = await cards.nth(0).boundingBox();
     const second = await cards.nth(1).boundingBox();
-    await page.close();
 
     expect(first).toMatchObject({ height: 46 });
     expect(second).toMatchObject({ height: 46, y: (first?.y ?? 0) + 46 });
   });
 
   test("VS Code breaks a long command at the same words", async ({
-    browser,
+    showDrawing,
   }) => {
     const tree = await readTree("vscode.json");
-
-    const { page, pane } = await openInVsCode(
-      browser,
-      { tree, view: SIDEBAR },
-      "dark"
-    );
-
-    const buttons = pane.getByRole("button");
+    const { site } = await showDrawing({ tree, view: SIDEBAR }, "dark");
+    const buttons = site.getByRole("button");
     const lines = await buttons.nth(1).evaluate(readLines);
     const reveal = await buttons.nth(2).boundingBox();
-    await page.close();
 
     expect(lines).toEqual([
       "✓ Bash for t in git node pnpm python3",

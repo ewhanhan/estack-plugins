@@ -2,12 +2,12 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import { createHome, startClaude } from "@estack/mod-testing";
+import type { View } from "@estack/mod-testing/drawing";
 import type { Browser } from "@playwright/test";
 import { z } from "zod";
 
-import type { View } from "../../../plugin/test/views.ts";
 import { checkRoom } from "./room.ts";
-import type { Draw } from "./room.ts";
+import type { Show } from "./room.ts";
 
 const STAGE = path.join(import.meta.dirname, "stage");
 const TIMEOUT = 15_000;
@@ -40,7 +40,8 @@ const showInPage = async (
   await page.setContent(
     `<style>* { margin: 0 }</style><img src="data:image/png;base64,${screenshot.toString("base64")}">`
   );
-  const image = await page.locator("img").boundingBox();
+  const site = page.locator("img");
+  const image = await site.boundingBox();
 
   const cell = {
     height: (image?.height ?? 0) / rows,
@@ -49,6 +50,7 @@ const showInPage = async (
 
   return {
     page,
+    site,
     clip: {
       height: (bottom - top + 1) * cell.height,
       width: (right - left + 1) * cell.width,
@@ -59,20 +61,23 @@ const showInPage = async (
 };
 
 /**
- * Draws the pane as Claude Code does in a terminal. The mod in `stage` shows the
- * drawing there. Emoji are missing in the picture, though the terminal has them.
+ * Shows a pane as Claude Code does in a terminal. The mod in `stage` opens it there, in
+ * place of the one that drew it. Emoji are missing in the picture, though the terminal has
+ * them.
  */
-export const drawInTerminal: Draw = async (
+export const showInTerminal: Show = async (
   browser,
-  drawing,
-  { folder, mode }
+  { folder, mod: { site }, mode, tree, view }
 ) => {
-  const { window } = drawing.view;
+  const { window } = view;
   await mkdir(folder, { recursive: true });
-  await writeFile(path.join(folder, "drawing.json"), JSON.stringify(drawing));
+  await writeFile(path.join(folder, "drawing.json"), JSON.stringify(tree));
 
   const terminal = await startClaude({
-    env: { LOOK_FOLDER: folder },
+    env: {
+      STAGE_FOLDER: folder,
+      STAGE_TITLE: site.component === "Pane" ? site.title : "",
+    },
     home: await createHome({ folder, mode }),
     plugin: STAGE,
     mode,
@@ -85,7 +90,7 @@ export const drawInTerminal: Draw = async (
     await terminal.waitIdle();
 
     checkRoom(
-      drawing.view,
+      view,
       roomSchema.parse(
         JSON.parse(await readFile(path.join(folder, "room.json"), "utf-8"))
       )

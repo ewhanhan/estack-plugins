@@ -1,10 +1,10 @@
+import type { Mod } from "@estack/mod-testing";
+import type { Drawing, Mode, View } from "@estack/mod-testing/drawing";
 import type { Browser, Locator, Page } from "@playwright/test";
 
-import type { Drawing, Mode, View } from "../../../plugin/test/views.ts";
-
-/** The pane as an app draws it, in a page that is ready for a picture. */
-export type Drawn = {
-  /** Where in the page the pane is. */
+/** A drawing as an app shows it, in a page that is ready for a picture. */
+export type Shown = {
+  /** Which part of the page belongs in the picture. */
   readonly clip: {
     readonly height: number;
     readonly width: number;
@@ -12,30 +12,21 @@ export type Drawn = {
     readonly y: number;
   };
   readonly page: Page;
-  /** What is wrong that can be measured. More can come as long as the page is open. */
+  /** What can be measured and is wrong. More can come as long as the page is open. */
   readonly problems: readonly string[];
+  /** What the mod drew. For a terminal, it's only a picture of the whole window. */
+  readonly site: Locator;
 };
 
-export type DrawOptions = {
+export type ShowOptions = Pick<Drawing, "tree" | "view"> & {
   /** A folder for what the app has to find on the disk. */
   readonly folder: string;
+  readonly mod: Mod;
   readonly mode: Mode;
 };
 
-/** Draws the pane as one of the apps does. */
-export type Draw = (
-  browser: Browser,
-  drawing: Drawing,
-  options: DrawOptions
-) => Promise<Drawn>;
-
-/** The pane in an app that a browser shows. */
-export type Opened = {
-  /** What went wrong in the code of the app so far. */
-  readonly errors: string[];
-  readonly page: Page;
-  readonly pane: Locator;
-};
+/** Shows a drawing as one of the apps does. */
+export type Show = (browser: Browser, options: ShowOptions) => Promise<Shown>;
 
 type Room = Pick<View, "columns" | "placement" | "rows">;
 
@@ -43,9 +34,9 @@ const describeRoom = ({ columns, placement, rows }: Room) =>
   `${columns} columns and ${rows} rows, ${placement}`;
 
 /**
- * Checks that an app gives the pane the room that it was drawn for. If not, the picture
+ * Checks that an app gives a mod the room that it was drawn for. If not, the picture
  * would show something that nobody gets to see. The `errors` of the page come first,
- * because a page without some of its files also gives the pane another room.
+ * because a page without some of its files also gives the mod another room.
  */
 export const checkRoom = (
   view: View,
@@ -59,7 +50,7 @@ export const checkRoom = (
     throw new Error(
       [
         ...errors,
-        `In a window that is ${view.window.width} wide, ${view.app} gives the pane ${got}. But plugin/test/views.ts says ${wanted}.`,
+        `In a window that is ${view.window.width} wide, ${view.app} gives the mod ${got}. But its view says ${wanted}.`,
       ].join("\n")
     );
   }

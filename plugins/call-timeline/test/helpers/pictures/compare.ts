@@ -3,12 +3,15 @@ import { readFile } from "node:fs/promises";
 import { expect } from "@playwright/test";
 import type { TestInfo } from "@playwright/test";
 
-import type { Drawn } from "../apps/room.ts";
+import type { Shown } from "../apps/room.ts";
 import { measureChange } from "./measure-change.ts";
 
 const TYPE = { contentType: "image/png" };
 
-/** The name by which a test gives its picture to the overview. */
+/**
+ * Tells the overview which tests draw a picture, as the type of a note. It's also the name
+ * by which such a test gives its picture to the overview.
+ */
 export const PICTURE = "picture";
 
 /** The kind of note in which a test says how much of its picture has changed, and where. */
@@ -35,7 +38,7 @@ const readApproved = async (file: string) => {
  * always taken here.
  */
 export const comparePicture = async (
-  { clip, page }: Pick<Drawn, "clip" | "page">,
+  { clip, page }: Shown,
   file: string,
   info: TestInfo
 ) => {

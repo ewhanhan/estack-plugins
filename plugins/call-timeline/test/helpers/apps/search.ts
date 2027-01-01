@@ -3,7 +3,8 @@ import { readFile, readdir, realpath } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 
-import type { View } from "../../../plugin/test/views.ts";
+import type { View } from "@estack/mod-testing/drawing";
+
 import { openFiles } from "./desktop.ts";
 import { findExtension } from "./vscode.ts";
 

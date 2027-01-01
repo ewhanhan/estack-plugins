@@ -2,14 +2,15 @@ import { readFile, readdir } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
 
-import type { Browser } from "@playwright/test";
+import type { Mod } from "@estack/mod-testing";
+import type { Mode } from "@estack/mod-testing/drawing";
+import { expect } from "@playwright/test";
 import { z } from "zod";
 
-import type { Drawing, Mode } from "../../../plugin/test/views.ts";
 import { findOutside } from "./outside.ts";
 import { createPage } from "./page.ts";
 import { checkRoom } from "./room.ts";
-import type { Draw, Opened } from "./room.ts";
+import type { Show } from "./room.ts";
 
 const EXTENSIONS = path.join(homedir(), ".vscode/extensions");
 
@@ -18,7 +19,6 @@ const THEMES = `${APP}/extensions/theme-defaults/themes`;
 const FRAME = `${APP}/out/vs/workbench/contrib/webview/browser/pre/index.html`;
 const FRAME_STYLES = /defaultStyles\.textContent = `(?<styles>[^`]*)`/u;
 
-const PANE = "call-timeline";
 const TIMEOUT = 10_000;
 const FONTS = "-apple-system, BlinkMacSystemFont, sans-serif";
 
@@ -165,55 +165,65 @@ const renderSchema = z.object({
   }),
 });
 
-const PANES = {
-  focusRequestedId: null,
-  focusedId: null,
-  panes: [{ id: PANE, plugin: PANE, title: "Timeline" }],
-  shownId: PANE,
-};
-
 const NOTHING_CONNECTED = { status: "disconnected" };
 
-const ANSWERS = new Map<string, object>(
-  Object.entries({
-    engine_ui_attach: { snapshot: { panes: PANES, statuses: [], toasts: [] } },
-    engine_ui_panes: { roster: PANES },
-    engine_ui_state: { available: true, hooked: ["Pane"] },
-    get_code_colors: { boldKeywords: false, colors: {}, ownColors: {} },
-    get_claude_state: { config: { agents: [], commands: [], models: [] } },
-    init: {
-      state: {
-        authStatus: { authMethod: "claudeai", email: null },
-        chromeMcpState: NOTHING_CONNECTED,
-        claudeSettings: { applied: {}, effective: {}, errors: [], sources: [] },
-        defaultCwd: "/shop",
-        experimentGates: {},
-        initialPermissionMode: "default",
-        modelSetting: "default",
-        openNewInTab: false,
-        platform: "macos",
-        remoteControlState: NOTHING_CONNECTED,
-        settings: {},
-        thinkingLevel: "none",
-      },
+const ANSWERS = {
+  get_claude_state: { config: { agents: [], commands: [], models: [] } },
+  get_code_colors: { boldKeywords: false, colors: {}, ownColors: {} },
+  init: {
+    state: {
+      authStatus: { authMethod: "claudeai", email: null },
+      chromeMcpState: NOTHING_CONNECTED,
+      claudeSettings: { applied: {}, effective: {}, errors: [], sources: [] },
+      defaultCwd: "/shop",
+      experimentGates: {},
+      initialPermissionMode: "default",
+      modelSetting: "default",
+      openNewInTab: false,
+      platform: "macos",
+      remoteControlState: NOTHING_CONNECTED,
+      settings: {},
+      thinkingLevel: "none",
     },
-    list_sessions_request: { sessions: [] },
-  })
-);
+  },
+  list_sessions_request: { sessions: [] },
+};
+
+const listAnswers = ({ name, site }: Mod) => {
+  const open = site.component === "Pane" ? [site] : [];
+
+  const panes = {
+    focusRequestedId: null,
+    focusedId: null,
+    panes: open.map(({ id, title }) => ({ id, title, plugin: name })),
+    shownId: open[0]?.id ?? null,
+  };
+
+  return new Map<string, object>(
+    Object.entries({
+      ...ANSWERS,
+      engine_ui_attach: { snapshot: { panes, statuses: [], toasts: [] } },
+      engine_ui_panes: { roster: panes },
+      engine_ui_state: { available: true, hooked: [site.component] },
+    })
+  );
+};
 
 /**
- * Opens the pane with the page of the VS Code extension that is installed, unchanged.
- * This plays the extension, with which the page exchanges messages: it says that one
- * pane is open, and gives its drawing when the page asks for it. It answers the page's
- * other questions as far as the page needs that to start.
+ * Shows a pane with the page of the VS Code extension that is installed, unchanged. This
+ * plays the extension, with which the page exchanges messages: it says that one pane is
+ * open, and gives its drawing when the page asks for it. It answers the page's other
+ * questions as far as the page needs that to start.
+ *
+ * Before the page has the drawing, the pane says so. So the drawing is there once the pane
+ * has another text.
  *
  * VS Code shows some lines of a pane at a time. Here it shows more of them, so that
  * nobody has to scroll in a picture.
  */
-export const openInVsCode = async (
-  browser: Browser,
-  { tree, view }: Pick<Drawing, "tree" | "view">,
-  mode: Mode
+export const showInVsCode: Show = async (
+  browser,
+  { mod, mode, tree, view }
 ) => {
   opened ??= openVsCode();
   const { colors, folder, styles } = await opened;
@@ -226,8 +236,11 @@ export const openInVsCode = async (
     view,
   });
 
+  const site = page.locator("[data-engine-pane]");
+  const answers = listAnswers(mod);
   const questions = new Set<string>();
   const asked = Promise.withResolvers<z.infer<typeof renderSchema>["props"]>();
+  let before: Promise<string | null> | undefined;
 
   await page.exposeFunction("tellHost", async (text: string) => {
     const { data } = requestSchema.safeParse(JSON.parse(text));
@@ -242,11 +255,13 @@ export const openInVsCode = async (
 
     if (isDrawn) {
       asked.resolve(renderSchema.parse(request).props);
+      before ??= site.textContent();
+      await before;
     }
 
     const answer = isDrawn
-      ? { drawnBy: [PANE], hooked: true, tree }
-      : ANSWERS.get(request.type);
+      ? { drawnBy: [mod.name], hooked: true, tree }
+      : answers.get(request.type);
 
     await page.evaluate(
       (reply) => {
@@ -264,15 +279,16 @@ export const openInVsCode = async (
   });
   await page.goto("/");
 
-  const pane = page.locator("[data-engine-pane]");
+  const hasNewText = async () =>
+    before !== undefined && (await site.textContent()) !== (await before);
 
   try {
-    await pane.locator("select").waitFor({ timeout: TIMEOUT });
+    await expect.poll(hasNewText, { timeout: TIMEOUT }).toBe(true);
   } catch (error) {
     throw new Error(
       [
         ...errors,
-        `This version of the VS Code extension no longer opens the pane with the answers in test/helpers/apps/vscode.ts. Its page asked for: ${[...questions].join(", ")}.`,
+        `This version of the VS Code extension no longer shows what a mod draws, with the answers in test/helpers/apps/vscode.ts. Its page asked for: ${[...questions].join(", ")}.`,
       ].join("\n"),
       { cause: error }
     );
@@ -282,18 +298,12 @@ export const openInVsCode = async (
   checkRoom(view, { columns, placement, rows: scroll.bodyRows }, errors);
   await page.addStyleTag({ content: WHOLE_LIST });
   await waitUntilLoaded();
-
-  return { errors, page, pane } satisfies Opened;
-};
-
-/** Draws the pane as VS Code does. */
-export const drawInVsCode: Draw = async (browser, drawing, { mode }) => {
-  const { errors, page, pane } = await openInVsCode(browser, drawing, mode);
-  errors.push(...(await pane.evaluate(findOutside)));
+  errors.push(...(await site.evaluate(findOutside)));
 
   return {
     page,
-    clip: await pane.evaluate(findContent),
+    site,
+    clip: await site.evaluate(findContent),
     problems: errors,
   };
 };

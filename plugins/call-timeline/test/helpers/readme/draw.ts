@@ -2,10 +2,10 @@ import { mkdir } from "node:fs/promises";
 import path from "node:path";
 
 import { createSession, startClaude } from "@estack/mod-testing";
+import type { Mode } from "@estack/mod-testing";
 import { chromium } from "@playwright/test";
 import type { Browser } from "@playwright/test";
 
-import type { Mode } from "../../../plugin/test/views.ts";
 import { MOD } from "../../mod.ts";
 import { writePage } from "./page.ts";
 import { PROMPTS, SHOP } from "./shop.ts";
