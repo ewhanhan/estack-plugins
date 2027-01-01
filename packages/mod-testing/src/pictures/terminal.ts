@@ -1,12 +1,15 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 
+import { expect } from "@playwright/test";
 import type { Browser } from "@playwright/test";
 import { z } from "zod";
 
 import type { View } from "../drawing.ts";
 import { createHome } from "../home.ts";
-import { startClaude } from "../terminal.ts";
+import { findFrameGaps, findPicture } from "../site.ts";
+import type { Region } from "../site.ts";
+import { readCells, startClaude } from "../terminal.ts";
 import { checkRoom } from "./room.ts";
 import type { Show } from "./room.ts";
 
@@ -19,22 +22,10 @@ const roomSchema = z.object({
   rows: z.number(),
 });
 
-const findFrame = (screen: string) => {
-  const lines = screen.split("\n");
-  const top = lines.findIndex((line) => line.includes("╭"));
-  const bottom = lines.findLastIndex((line) => line.includes("╯"));
-  const left = lines[top]?.indexOf("╭") ?? 0;
-  const right = lines[top]?.lastIndexOf("╮") ?? 0;
-
-  return { bottom, left, right, top };
-};
-
-type Frame = ReturnType<typeof findFrame>;
-
 const showInPage = async (
   browser: Browser,
   screenshot: Buffer,
-  { bottom, left, right, top }: Frame,
+  { height, left, top, width }: Region,
   { height: rows, width: columns }: View["window"]
 ) => {
   const page = await browser.newPage();
@@ -53,8 +44,8 @@ const showInPage = async (
     page,
     site,
     clip: {
-      height: (bottom - top + 1) * cell.height,
-      width: (right - left + 1) * cell.width,
+      height: height * cell.height,
+      width: width * cell.width,
       x: left * cell.width,
       y: top * cell.height,
     },
@@ -68,7 +59,7 @@ const showInPage = async (
  */
 export const showInTerminal: Show = async (
   browser,
-  { folder, mod: { site }, mode, tree, view }
+  { folder, mod: { name, site }, mode, tree, view }
 ) => {
   const { window } = view;
   await mkdir(folder, { recursive: true });
@@ -87,7 +78,14 @@ export const showInTerminal: Show = async (
 
   try {
     await terminal.submit("/stage");
-    await terminal.getByText("All").first().wait({ timeout: TIMEOUT });
+
+    await expect
+      .poll(async () => findPicture(await readCells(terminal), site), {
+        message: `${name} should show something in the terminal`,
+        timeout: TIMEOUT,
+      })
+      .not.toBeNull();
+
     await terminal.waitIdle();
 
     checkRoom(
@@ -97,22 +95,25 @@ export const showInTerminal: Show = async (
       )
     );
 
-    const frame = findFrame(await terminal.text());
+    const screen = await readCells(terminal);
+    const region = findPicture(screen, site);
 
-    const edge = await terminal.cells(
-      frame.right,
-      frame.top + 1,
-      1,
-      frame.bottom - frame.top - 1
-    );
+    if (region === null) {
+      throw new Error(`${name} no longer shows anything in the terminal.`);
+    }
 
     const screenshot = path.join(folder, "screen.png");
     await terminal.screenshot(screenshot);
 
     return {
-      ...(await showInPage(browser, await readFile(screenshot), frame, window)),
-      problems: edge.flatMap(({ char }, index) =>
-        char === "│" ? [] : `Line ${index + 1} covers the frame of the pane`
+      ...(await showInPage(
+        browser,
+        await readFile(screenshot),
+        region,
+        window
+      )),
+      problems: findFrameGaps(screen, region).map(
+        (line) => `Line ${line} covers the frame on the right`
       ),
     };
   } finally {

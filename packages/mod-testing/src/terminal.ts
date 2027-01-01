@@ -196,7 +196,14 @@ const readText = (cells: Screen) =>
 const cut = (screen: Screen, { height, left, top, width }: Region) =>
   screen.slice(top, top + height).map((row) => row.slice(left, left + width));
 
-const readCells = async (terminal: Pick<TuiTest, "cells" | "packedScreen">) => {
+/**
+ * Reads what each cell of a terminal has. `packedScreen` takes a fraction of the time that
+ * `cells` does, but it has only the letters of a row, and a wide letter takes two cells. So
+ * `cells` reads only the rows where the two don't agree.
+ */
+export const readCells = async (
+  terminal: Pick<TuiTest, "cells" | "packedScreen">
+) => {
   const { cols, rows, utf8 } = await terminal.packedScreen();
   const lines = new TextDecoder().decode(utf8).split("\n").slice(0, rows);
 
@@ -282,10 +289,6 @@ type TerminalOptions = {
  * word. So a click always goes at least two columns away from the one before it. Keys that
  * arrive in the same moment scroll a pane instead of moving the focus, so `press` takes
  * only one.
- *
- * To find the mod, it has to know what each cell of the screen has. `packedScreen` takes a
- * fraction of the time that `cells` does, but it has only the letters of a row, and a wide
- * letter takes two cells. So `cells` reads only the rows where the two don't agree.
  */
 export const openTerminal = async ({
   args = [],

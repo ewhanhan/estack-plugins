@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { findPromptBox, findSite } from "./site.ts";
+import { findFrameGaps, findPicture, findPromptBox, findSite } from "./site.ts";
 
 const COLUMNS = 40;
 const EFFORT = "                    ◐ medium · /effort";
@@ -159,6 +159,106 @@ describe(findSite, () => {
     expect(findSite(box, PANE)).toBeNull();
     expect(findSite(table, PANE)).toBeNull();
     expect(findSite(results, PANE)).toBeNull();
+  });
+});
+
+describe(findPicture, () => {
+  it("leaves out the empty rows below what a mod has drawn", () => {
+    const screen = draw(
+      "⏺ Done.           │                   ✕",
+      "                  │Nothing yet.",
+      "                  │",
+      "                  │[ Clear ]",
+      "                  │",
+      "◐ medium · /effort│",
+      ...PROMPT_BOX
+    );
+
+    expect(findPicture(screen, PANE)).toStrictEqual({
+      height: 3,
+      left: 19,
+      top: 1,
+      width: 21,
+    });
+  });
+
+  it("has the frame that Claude Code draws around a pane", () => {
+    const screen = draw(
+      "╭────────────────────────────────────✕─╮",
+      "│ Nothing yet.                         │",
+      "│                                      │",
+      "╰──────────────────────────────────────╯",
+      EFFORT,
+      ...PROMPT_BOX
+    );
+
+    expect(findPicture(screen, PANE)).toStrictEqual({
+      height: 4,
+      left: 0,
+      top: 0,
+      width: 40,
+    });
+  });
+
+  it("has only what is above the prompt box, for a mod that draws there", () => {
+    const screen = draw("✻ Baked for 0s", WAITING, EFFORT, ...PROMPT_BOX);
+
+    expect(findPicture(screen, { component: "AbovePrompt" })).toStrictEqual({
+      height: 1,
+      left: 0,
+      top: 1,
+      width: 35,
+    });
+  });
+
+  it("finds nothing in a pane that is still empty, or isn't all there", () => {
+    const beside = draw(
+      "⏺ Done.           │                   ✕",
+      "                  │",
+      ...PROMPT_BOX
+    );
+
+    const empty = draw(
+      "╭────────────────────────────────────✕─╮",
+      "│                                      │",
+      "╰──────────────────────────────────────╯",
+      ...PROMPT_BOX
+    );
+
+    const open = draw(
+      "╭────────────────────────────────────✕─╮",
+      "│ Nothing yet.                         │"
+    );
+
+    expect(findPicture(beside, PANE)).toBeNull();
+    expect(findPicture(empty, PANE)).toBeNull();
+    expect(findPicture(open, PANE)).toBeNull();
+  });
+});
+
+describe(findFrameGaps, () => {
+  const ALL = { height: 4, left: 0, top: 0, width: COLUMNS };
+
+  it("finds the lines that are too wide for their frame", () => {
+    const screen = draw(
+      "╭──────────────────────────────────────╮",
+      "│ A text with as much room as it needs │",
+      "│ A text that is wider than the frame is",
+      "╰──────────────────────────────────────╯"
+    );
+
+    expect(findFrameGaps(screen, ALL)).toStrictEqual([2]);
+  });
+
+  it("finds nothing where there is no frame around it", () => {
+    const screen = draw(
+      WAITING,
+      "╭───────────────╮ ╭───────────────╮",
+      "│ 1: • Fix it   │ │ 2: ↑ Commit   │",
+      "╰───────────────╯ ╰───────────────╯"
+    );
+
+    expect(findFrameGaps(screen, ALL)).toStrictEqual([]);
   });
 });
 

@@ -33,18 +33,26 @@ const findBesideConversation = (screen: Screen) => {
       } satisfies Region);
 };
 
-const findInFrame = (screen: Screen) => {
+const findFrame = (screen: Screen) => {
   const top = screen.findLastIndex((row) => row.join("").endsWith(CORNER));
-  const { length: columns } = screen[top] ?? [];
-  const rows = screen.slice(top + 1);
+  const { length: width } = screen[top] ?? [];
+  const bottom = screen.findIndex(([first], row) => row > top && first === "╰");
 
-  return top === -1
+  return top === -1 || bottom === -1
+    ? null
+    : ({ height: bottom - top + 1, left: 0, top, width } satisfies Region);
+};
+
+const findInFrame = (screen: Screen) => {
+  const frame = findFrame(screen);
+
+  return frame === null
     ? null
     : ({
-        height: rows.findIndex(([first]) => first === "╰"),
+        height: frame.height - 2,
         left: FRAME,
-        top: top + 1,
-        width: columns - 2 * FRAME,
+        top: frame.top + 1,
+        width: frame.width - 2 * FRAME,
       } satisfies Region);
 };
 
@@ -85,6 +93,54 @@ export const findSite = (screen: Screen, site: Site) =>
   site.component === "Pane"
     ? (findBesideConversation(screen) ?? findInFrame(screen))
     : findAbovePrompt(screen);
+
+const countRows = (screen: Screen, { height, left, top, width }: Region) =>
+  screen
+    .slice(top, top + height)
+    .findLastIndex((row) =>
+      row.slice(left, left + width).some((cell) => cell.trim() !== "")
+    ) + 1;
+
+/**
+ * Finds what belongs in a picture of a mod: what it has drawn, without the empty rows at the
+ * end. Null as long as it shows nothing.
+ *
+ * In a small window, the frame that Claude Code draws around a pane is in the picture too.
+ * It shows whether a text that is too wide runs over it.
+ */
+export const findPicture = (screen: Screen, site: Site) => {
+  const drawn = findSite(screen, site);
+
+  if (drawn === null || countRows(screen, drawn) === 0) {
+    return null;
+  }
+
+  const isFramed =
+    site.component === "Pane" && findBesideConversation(screen) === null;
+
+  const region = (isFramed ? findFrame(screen) : null) ?? drawn;
+
+  return { ...region, height: countRows(screen, region) } satisfies Region;
+};
+
+/**
+ * Lists the lines in which something covers the right side of the frame around a region. The
+ * frame can be the one of Claude Code, or one that the mod has drawn around everything.
+ */
+export const findFrameGaps = (
+  screen: Screen,
+  { height, left, top, width }: Region
+) => {
+  const edge = screen
+    .slice(top, top + height)
+    .map((row) => row[left + width - 1]);
+
+  return edge[0] === "╮"
+    ? edge
+        .slice(1, edge.indexOf("╯"))
+        .flatMap((cell, index) => (cell === SIDE ? [] : [index + 1]))
+    : [];
+};
 
 /**
  * Finds the text in the prompt box of a terminal. Null when there is no prompt box.

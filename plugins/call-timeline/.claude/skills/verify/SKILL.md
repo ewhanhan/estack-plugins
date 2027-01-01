@@ -121,7 +121,7 @@ Each run ends what it started, and removes its folder in `/private/tmp/call-time
 - **"Failed to take two consecutive stable screenshots"**: something in the page moves all the time, so no picture of it can be compared. Find out what, and whether it moves in the real app too.
 - **It fails in one run, and passes in the next**: draw it many times, with `-g` and its name and `--repeat-each=20`. The run then says how often it came out in which way. Find out what differs, and repair that. Don't approve it, and don't add a retry.
 - **"The pane was drawn without what … shows when it's expanded"**: in this width, the mod left out the expanded call, or what is below its line. The message names the stored drawing.
-- **"covers the frame of the pane"**: in the terminal, a text is wider than its place and runs over the frame. Fix the code in `src`.
+- **"covers the frame on the right"**: in the terminal, a text is wider than its place and runs over the frame. Fix the code in `src`.
 - **"no longer has …"** or **"no longer shows what a mod draws …"**: an update moved something in the app. Find it in the app's new code, for example with `pnpm --filter mod-testing run search desktop "structuredPatch"`, and correct the file that the message names. Don't copy the app's code into the repository, and don't draw a replacement for it.
 - **"The code of the app failed: …"**: the app's own code stopped with an error. Mostly it asks for something that `desktop.ts` or `vscode.ts` in `packages/mod-testing/src/pictures` doesn't give it.
 - **"The app reported an error: …"**: the app wrote an error to its console, and went on. Find out what it says before you trust the picture.
