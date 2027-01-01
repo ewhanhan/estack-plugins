@@ -44,7 +44,7 @@ Run it after you update Claude Code, and after you change when the mod asks for 
 pnpm run test:e2e -g "a click"
 ```
 
-Each test leaves what it did in a folder of its own in `test/out/results`. [The page of `packages/mod-testing`](../../packages/mod-testing/README.md#find-out-why-a-test-failed) says what each file has.
+Each test leaves what it did in a folder of its own in `test/out/e2e/results`. [The page of `packages/mod-testing`](../../packages/mod-testing/README.md#find-out-why-a-test-failed) says what each file has.
 
 An agent can't type into your terminal. `pnpm run drive` starts the same session without a window, and does the steps that you name. This command lets the API fail, and shows what `/whats-next` says then:
 

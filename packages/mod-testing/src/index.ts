@@ -6,6 +6,8 @@ export { openApp } from "./app.ts";
 
 export type { App, AppView, Surface } from "./app.ts";
 
+export { createModConfig } from "./config.ts";
+
 export type { Mode, View } from "./drawing.ts";
 
 export { drive } from "./drive.ts";

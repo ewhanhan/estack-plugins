@@ -9,7 +9,7 @@
     "drive": "vp pack && node test/drive.ts",
     "eval": "node evals/run.ts",
     "test": "vp test run && vp run test:plugin",
-    "test:e2e": "vp pack && playwright test",
+    "test:e2e": "vp pack && playwright test --project=sessions",
     "verify": "pnpm run check && pnpm run test"
   },
   "dependencies": {

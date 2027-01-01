@@ -1,15 +1,7 @@
-import path from "node:path";
-
+import { createModConfig } from "@estack/mod-testing";
 import { defineConfig } from "@playwright/test";
 
 import { MOD } from "./test/mod.ts";
-
-const { BASELINE } = process.env;
-
-const PICTURES =
-  BASELINE === undefined
-    ? "{testDir}/__snapshots__"
-    : path.resolve(import.meta.dirname, "test/out/baselines", BASELINE);
 
 const SESSIONS = {
   outputDir: "test/out/e2e/results",
@@ -17,23 +9,8 @@ const SESSIONS = {
   timeout: 90_000,
 };
 
-export default defineConfig({
-  forbidOnly: true,
-  fullyParallel: true,
+export default defineConfig(createModConfig(MOD), {
   projects: [
-    {
-      expect: {
-        timeout: 20_000,
-        toHaveScreenshot: {
-          pathTemplate: `${PICTURES}/{arg}{ext}`,
-          scale: "device",
-          threshold: 0,
-        },
-      },
-      name: "visual",
-      outputDir: "test/out/visual/results",
-      testDir: "test/visual",
-    },
     { ...SESSIONS, name: "sessions", testIgnore: "pictures.test.ts" },
     { ...SESSIONS, name: "drawings", testMatch: "*.setup.ts" },
     {
@@ -43,12 +20,4 @@ export default defineConfig({
       testMatch: "pictures.test.ts",
     },
   ],
-  reporter: [
-    ["line"],
-    ["html", { open: "never", outputFolder: "test/out/report" }],
-    ["../../packages/mod-testing/src/pictures/overview.ts", { mod: MOD }],
-  ],
-  snapshotPathTemplate: "{testDir}/__snapshots__/{arg}{ext}",
-  testMatch: "*.test.ts",
-  updateSnapshots: "none",
 });

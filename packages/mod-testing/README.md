@@ -13,23 +13,7 @@ Use it for what `claude plugin test` can't show: the prompt box, the screen of a
    "@playwright/test": "catalog:"
    ```
 
-2. Say in `playwright.config.ts` where the tests are, and where their results go:
-
-   ```ts
-   import { defineConfig } from "@playwright/test";
-
-   export default defineConfig({
-     fullyParallel: true,
-     outputDir: "test/out/results",
-     reporter: [
-       ["list"],
-       ["html", { open: "never", outputFolder: "test/out/report" }],
-     ],
-     testDir: "test/e2e",
-   });
-   ```
-
-3. Give the tests the TypeScript settings for Node and the types of the mod API, in `test/tsconfig.json`. Without the settings, `pnpm run check` finds type errors in the next file. Without the types, it can't tell you when you misspell the name of an app. Also add `playwright.config.ts` to `include` in the `tsconfig.json` of your mod:
+2. Give the tests the TypeScript settings for Node and the types of the mod API, in `test/tsconfig.json`. Without the settings, `pnpm run check` finds type errors in the next file. Without the types, it can't tell you when you misspell the name of an app:
 
    ```json
    {
@@ -39,7 +23,7 @@ Use it for what `claude plugin test` can't show: the prompt box, the screen of a
    }
    ```
 
-4. Describe your mod in `test/mod.ts`:
+3. Describe your mod in `test/mod.ts`:
 
    ```ts
    import path from "node:path";
@@ -54,6 +38,16 @@ Use it for what `claude plugin test` can't show: the prompt box, the screen of a
    ```
 
    `site` says where your mod draws. For a pane, it has the `id` and the `title` that your mod opens it with. For the place above the prompt box, it's `{ component: "AbovePrompt" }`. The package can't find a mod that draws in another place yet, such as in an answer.
+
+4. Take the settings for Playwright from the package, in `playwright.config.ts`. Also add that file to `include` in the `tsconfig.json` of your mod:
+
+   ```ts
+   import { createModConfig } from "@estack/mod-testing";
+
+   import { MOD } from "./test/mod.ts";
+
+   export default createModConfig(MOD);
+   ```
 
 5. Write the test in `test/e2e/look.test.ts`. The scenario says what Claude does. Its `answer` gets the whole conversation each time, and returns what Claude says or does next. A call and its result are in there too, but only with their type and the ID of the call. Claude Code adds texts of its own, and in the first turn one of them comes after the prompt. So look for what the person said in all `blocks`, not only in the last one:
 
@@ -85,13 +79,13 @@ Use it for what `claude plugin test` can't show: the prompt box, the screen of a
 6. Build your mod, and run the test. It needs no browser:
 
    ```bash
-   pnpm exec vp pack && pnpm exec playwright test
+   pnpm exec vp pack && pnpm exec playwright test --project=sessions
    ```
 
 7. Add the command to `scripts` in the `package.json` of your mod, because `pnpm run verify` doesn't run these tests:
 
    ```json
-   "test:e2e": "vp pack && playwright test"
+   "test:e2e": "vp pack && playwright test --project=sessions"
    ```
 
 ## Test it behind an app
@@ -262,7 +256,7 @@ A test begins when your mod is ready. If Claude Code can't load it, for example 
 
 When a part of your mod fails, such as a hook that throws, Claude Code goes on without it, and your test could still pass. The screen shows most of these failures, but not all, such as the one of a timer or of a promise that nothing waits for. The log has those too. So a session fails at its end when its log has such a line, and the error lists it. A `Client` is the exception: an app runs it itself, and `startApp` doesn't do that. Test it with `terminal`.
 
-Each test also leaves these files in its folder below `outputDir`:
+Each test also leaves these files in its folder in `test/out/e2e/results`:
 
 | File | What it has |
 | --- | --- |
@@ -279,6 +273,7 @@ The number counts the apps that the test has started.
 
 | File | What it does |
 | --- | --- |
+| `src/config.ts` | Holds the settings of Playwright for every mod |
 | `src/mod-test.ts` | Gives a test its session, its terminal and its apps, and keeps what they leave |
 | `src/session.ts`, `src/home.ts` | Prepare the folders, the settings and the stand-ins of a session |
 | `src/api.ts` | Stands in for the API, and logs what Claude Code asks |

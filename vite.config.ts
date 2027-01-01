@@ -11,7 +11,7 @@ const generated = [
   "packages/mod-testing/types/**",
   "plugins/*/plugin/hooks/*.js",
   "plugins/*/plugin/.claude-plugin/types/**",
-  "plugins/call-timeline/test/*/__snapshots__/**",
+  "plugins/*/test/*/__snapshots__/**",
   "plugins/*/test/out/**",
 ];
 

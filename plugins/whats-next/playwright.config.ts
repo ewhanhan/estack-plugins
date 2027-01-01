@@ -1,14 +1,5 @@
-import { defineConfig } from "@playwright/test";
+import { createModConfig } from "@estack/mod-testing";
 
-export default defineConfig({
-  expect: { timeout: 10_000 },
-  forbidOnly: true,
-  fullyParallel: true,
-  outputDir: "test/out/results",
-  reporter: [
-    ["list"],
-    ["html", { open: "never", outputFolder: "test/out/report" }],
-  ],
-  testDir: "test/e2e",
-  testMatch: "*.test.ts",
-});
+import { MOD } from "./test/mod.ts";
+
+export default createModConfig(MOD);
