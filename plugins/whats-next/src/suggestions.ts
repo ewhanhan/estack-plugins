@@ -167,7 +167,8 @@ const promptSchema = z
 const isKind = (kind: unknown): kind is Kind =>
   Object.keys(KINDS).some((known) => known === kind);
 
-const kindSchema = z.transform((kind) => (isKind(kind) ? kind : "other"));
+// oxlint-disable-next-line promise/valid-params -- This is the `catch` of zod, not that of a promise.
+const kindSchema = z.catch(z.custom<Kind>(isKind), "other");
 
 const suggestionSchema = z.object({
   name: nameSchema,
