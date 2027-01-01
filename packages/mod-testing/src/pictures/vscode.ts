@@ -3,6 +3,7 @@ import { homedir } from "node:os";
 import path from "node:path";
 
 import { expect } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { z } from "zod";
 
 import type { Mode } from "../drawing.ts";
@@ -20,7 +21,17 @@ const FRAME = `${APP}/out/vs/workbench/contrib/webview/browser/pre/index.html`;
 const FRAME_STYLES = /defaultStyles\.textContent = `(?<styles>[^`]*)`/u;
 
 const TIMEOUT = 10_000;
-const FONTS = "-apple-system, BlinkMacSystemFont, sans-serif";
+
+const FONTS = {
+  chatFontFamily:
+    "-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif",
+  chatFontSize: 13,
+  editorFontFamily: "monospace",
+  editorFontSize: 12,
+  editorFontWeight: "normal",
+  isEditorFontSizeSet: false,
+  transcriptWidth: 1280,
+};
 
 const WHOLE_PANE = `
   [data-engine-surface], [data-engine-panes] { max-height: none !important; }
@@ -116,17 +127,15 @@ type PageProps = {
 const writePage = ({ colors, mode, styles }: PageProps) => {
   const variables = Object.entries({
     ...colors,
-    "chat-font-family": FONTS,
-    "chat-font-size": "13px",
     "editor-font-family": "Menlo, Monaco, 'Courier New', monospace",
     "editor-font-size": "12px",
-    "font-family": FONTS,
+    "font-family": "-apple-system, BlinkMacSystemFont, sans-serif",
     "font-size": "13px",
   }).map(([name, value]) => `--vscode-${name.replaceAll(".", "-")}: ${value};`);
 
   return `<!doctype html>
 <html style="${variables.join(" ")}">
-  <head><style>${styles}</style><link rel="stylesheet" href="/newLook.css"></head>
+  <head><style>${styles}</style><link rel="stylesheet" href="/newLook.css"><style id="claude-font-configuration">:root {}</style></head>
   <body class="vscode-${mode}" data-look="new" data-vscode-theme-kind="vscode-${mode}">
     <pre id="claude-error"></pre>
     <div id="root"></div>
@@ -170,6 +179,31 @@ const renderSchema = z.object({
     scroll: z.object({ bodyRows: z.number() }),
   }),
 });
+
+type Message =
+  | {
+      readonly channelId: string;
+      readonly request: {
+        readonly fontConfig: typeof FONTS;
+        readonly type: "font_configuration_changed";
+      };
+      readonly requestId: string;
+      readonly type: "request";
+    }
+  | {
+      readonly requestId: string;
+      readonly response: { readonly type: string };
+      readonly type: "response";
+    };
+
+const tellPage = async (page: Page, message: Message) => {
+  await page.evaluate(
+    (told) => {
+      window.postMessage(told, "*");
+    },
+    { message, type: "from-extension" }
+  );
+};
 
 const NOTHING_CONNECTED = { status: "disconnected" };
 
@@ -229,6 +263,9 @@ const listAnswers = ({ name, site }: Mod) => {
  * the room is the one in its first question. Above the prompt box, the picture ends where the app
  * does, because VS Code also draws the buttons flatter when a mod is too high.
  *
+ * The page measures the columns of a mod with the fonts that the extension tells it, so it gets
+ * the same ones here.
+ *
  * VS Code keeps 8 pixels for a scrollbar, and this browser has none. Above the prompt box,
  * they are left free here, so that the mod is as wide as in VS Code. A pane still gets them.
  * The page is at its start, where a small figure stands on the mod. It's hidden here, because
@@ -287,19 +324,20 @@ export const showInVsCode: Show = async (
       ? { drawnBy: [mod.name], hooked: true, tree }
       : answers.get(request.type);
 
-    await page.evaluate(
-      (reply) => {
-        window.postMessage(reply, "*");
-      },
-      {
-        message: {
-          requestId,
-          response: { type: `${request.type}_response`, ...answer },
-          type: "response",
-        },
-        type: "from-extension",
-      }
-    );
+    if (request.type === "init") {
+      await tellPage(page, {
+        channelId: "",
+        request: { fontConfig: FONTS, type: "font_configuration_changed" },
+        requestId: "",
+        type: "request",
+      });
+    }
+
+    await tellPage(page, {
+      requestId,
+      response: { type: `${request.type}_response`, ...answer },
+      type: "response",
+    });
   });
   await page.goto("/");
 

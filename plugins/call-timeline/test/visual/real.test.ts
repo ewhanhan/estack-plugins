@@ -17,7 +17,7 @@ const DESKTOP: View = {
 
 const SIDEBAR: View = {
   app: "vscode",
-  columns: 20,
+  columns: 30,
   placement: "inline",
   rows: 12,
   window: { height: 1600, width: 292 },
