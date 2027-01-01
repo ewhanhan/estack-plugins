@@ -23,9 +23,10 @@ Run the commands on this page in `plugins/whats-next`.
 | `evals/` | Measures how good the suggestions are |
 | `playwright.config.ts` | Says how the tests in `test/` run |
 | `test/e2e/` | Checks the mod in real sessions |
-| `test/claude.ts` | Plays Claude in those sessions. A test can change what it suggests while the session runs |
+| `test/claude.ts` | Plays Claude in those sessions. A test or the driver can change what it suggests while the session runs |
 | `test/session.fixture.ts` | Starts the session that a test needs |
 | `test/mod.ts` | Says what `packages/mod-testing` has to know about the mod |
+| `test/drive.ts` | The driver. It lets an agent go through a session, step by step |
 
 ## Run whole sessions
 
@@ -44,6 +45,14 @@ pnpm run test:e2e -g "a click"
 ```
 
 Each test leaves what it did in a folder of its own in `test/out/results`. [The page of `packages/mod-testing`](../../packages/mod-testing/README.md#find-out-why-a-test-failed) says what each file has.
+
+An agent can't type into your terminal. `pnpm run drive` starts the same session without a window, and does the steps that you name. This command lets the API fail, and shows what `/whats-next` says then:
+
+```bash
+pnpm run drive "type:Add a function." "see:Handle decimals" suggest:529 "type:/whats-next" "see:No new suggestions"
+```
+
+Each step leaves the screen as a text and as a picture in `test/out/drive/last`. Without a step, the command says which there are.
 
 ## Check the quality of the suggestions
 
