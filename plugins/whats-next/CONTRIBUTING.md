@@ -27,7 +27,7 @@ Run the commands on this page in `plugins/whats-next`.
 | `evals/` | Measures how good the suggestions are |
 | `playwright.config.ts` | Says how the tests in `test/` run |
 | `test/e2e/` | Checks the mod in real sessions |
-| `test/visual/` | Checks what the mod looks like, picture by picture |
+| `test/visual/` | Checks what the mod looks like, picture by picture, and compares one with the real VS Code |
 | `test/draw.ts` | Stores what `plugin/test/draw.ts` draws, before the pictures are taken |
 | `test/claude.ts` | Plays Claude in those sessions. A test or the driver can change what it suggests while the session runs |
 | `test/session.fixture.ts` | Starts the session that a test needs |
@@ -43,6 +43,8 @@ pnpm run test:visual
 ```
 
 [The page about pictures](../../packages/mod-testing/PICTURES.md) says what that needs, how to see what your change does, what the pictures don't show, and what to do when one is broken.
+
+The same command runs `test/visual/real.test.ts`. It compares a picture with a screenshot of the real VS Code: how wide the suggestions are, where **Dismiss** ends, and where a long prompt breaks. If it fails after an update, [measure the same parts in VS Code](../../packages/mod-testing/PICTURES.md#compare-your-mod-with-the-real-app).
 
 ## Run whole sessions
 

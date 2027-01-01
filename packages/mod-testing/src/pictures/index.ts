@@ -8,4 +8,4 @@ export type { Shown } from "./room.ts";
 
 export { writeTerminalPage } from "./terminal-page.ts";
 
-export { readLines } from "./text.ts";
+export { measureText, readLines } from "./text.ts";

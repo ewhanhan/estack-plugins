@@ -116,7 +116,7 @@ Three more tests in `test/visual` measure something in a picture:
 | `width.test.ts` | Whether a command and its output fill the card in the desktop app |
 | `real.test.ts` | Whether sizes and line breaks are as in screenshots of the real apps |
 
-The drawings in `test/visual/real` are what the mod drew when those screenshots were taken, so they can have parts that it no longer draws. If `real.test.ts` fails after an update, open the timeline in the app, and measure the same parts there: how high a card is, how wide a button is, and where a long command breaks. If the app has changed, correct the numbers in the test. If it hasn't, `packages/mod-testing` draws it wrong.
+If `real.test.ts` fails after an update, [measure the same parts in the app](../../packages/mod-testing/PICTURES.md#compare-your-mod-with-the-real-app): how high a card is, how wide a button is, and where a long command breaks.
 
 ## Run whole sessions
 

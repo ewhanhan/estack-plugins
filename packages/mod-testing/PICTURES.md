@@ -178,6 +178,23 @@ Then add cases. Use values that people really have, such as a path of pnpm or a 
 
 To measure something in a picture, such as the room inside a card, write a test with `createPictureTest`. Its `showDrawing` shows a drawing as the app does, in a page that your test can look at. [`edge.test.ts`](../../plugins/call-timeline/test/visual/edge.test.ts) of the timeline is an example.
 
+## Compare your mod with the real app
+
+The pictures use the code of the apps, but not the apps themselves. A test in `test/visual/real.test.ts` can check that both look the same. It measures a picture, and compares that with numbers from a screenshot of the real app. What's next has [a short one](../../plugins/whats-next/test/visual/real.test.ts).
+
+The files in `test/visual/real` are what the mod drew when somebody took those screenshots. So they can have parts that the mod no longer draws.
+
+If such a test fails after an update, open the mod in the app, and measure the same parts there. If the app has changed, correct the numbers in the test. If it hasn't, this package draws the mod wrong, and the repair belongs here.
+
+To write one for your mod:
+
+1. Take a screenshot of your mod in the app. On a Retina screen, it has two pixels for each pixel of the app.
+2. Find a case that looks the same in `test/out/visual/drawings.json`. Copy its `tree` into a file in `test/visual/real`, and write the texts of your screenshot into it.
+3. Show that file with `readTree` and `showDrawing`, in a window as wide as in the screenshot. In VS Code, the page is 1 pixel narrower than the side bar between its borders.
+4. Measure how wide your mod is, for example with `boundingBox` of Playwright. `measureText` tells where the text of a button ends, and `readLines` where a long text breaks.
+
+See each check fail once, for example by changing the width of the window.
+
 ## What the pictures don't show
 
 - What happens when you click or scroll. For that, [test your mod in a session](README.md).

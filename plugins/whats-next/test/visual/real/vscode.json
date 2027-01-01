@@ -1,0 +1,316 @@
+{
+  "type": "Box",
+  "props": {
+    "flexDirection": "column",
+    "flexGrow": 1,
+    "minWidth": 0,
+    "rowGap": 0
+  },
+  "children": [
+    {
+      "type": "Box",
+      "props": {
+        "alignItems": "center",
+        "columnGap": 1,
+        "flexWrap": "wrap",
+        "minWidth": 0,
+        "rowGap": 1
+      },
+      "children": [
+        {
+          "type": "Box",
+          "children": [
+            {
+              "type": "Text",
+              "props": {
+                "size": "footnote"
+              },
+              "children": [
+                {
+                  "type": "Text",
+                  "props": {
+                    "color": "claude"
+                  },
+                  "children": ["✻"]
+                },
+                " ",
+                {
+                  "type": "Text",
+                  "props": {
+                    "dimColor": true
+                  },
+                  "children": ["Suggested next"]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "Box",
+          "props": {
+            "columnGap": 1,
+            "flexGrow": 1,
+            "justifyContent": "flex-end"
+          },
+          "children": [
+            {
+              "type": "Button",
+              "props": {
+                "key": "toggle",
+                "label": "Less",
+                "plain": true,
+                "dimColor": true
+              },
+              "press": {
+                "plugin": "whats-next",
+                "handle": 0
+              },
+              "children": [
+                {
+                  "type": "Text",
+                  "props": {
+                    "size": "footnote",
+                    "maxLines": 1
+                  },
+                  "children": ["Less"]
+                }
+              ]
+            },
+            {
+              "type": "Button",
+              "props": {
+                "key": "dismiss",
+                "label": "Dismiss",
+                "plain": true,
+                "dimColor": true,
+                "role": "dismiss"
+              },
+              "press": {
+                "plugin": "whats-next",
+                "handle": 0
+              },
+              "children": [
+                {
+                  "type": "Text",
+                  "props": {
+                    "size": "footnote",
+                    "maxLines": 1
+                  },
+                  "children": ["Dismiss"]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "Box",
+      "props": {
+        "paddingTop": 0.3,
+        "rowGap": 0.35,
+        "flexDirection": "column"
+      },
+      "children": [
+        {
+          "type": "Box",
+          "props": {
+            "borderColor": "promptBorder",
+            "borderStyle": "round",
+            "paddingX": 1.25,
+            "paddingY": 0.3,
+            "flexDirection": "column",
+            "key": "row-0",
+            "minWidth": 0
+          },
+          "children": [
+            {
+              "type": "Box",
+              "props": {
+                "minWidth": 0
+              },
+              "children": [
+                {
+                  "type": "Button",
+                  "props": {
+                    "key": "suggestion-0",
+                    "label": "Finish dark mode",
+                    "plain": true
+                  },
+                  "press": {
+                    "plugin": "whats-next",
+                    "handle": 0
+                  },
+                  "children": [
+                    {
+                      "type": "Text",
+                      "props": {
+                        "size": "body",
+                        "maxLines": 1
+                      },
+                      "hover": {
+                        "underline": true
+                      },
+                      "children": ["Finish dark mode"]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "Box",
+              "props": {
+                "flexDirection": "column"
+              },
+              "children": [
+                {
+                  "type": "Text",
+                  "props": {
+                    "dimColor": true,
+                    "size": "footnote"
+                  },
+                  "children": [
+                    "Finish the dark mode switch: add the missing CSS, save the choice, and add the test and README entry. Then run the tests, and tell me what you couldn't check."
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "Box",
+          "props": {
+            "borderColor": "promptBorder",
+            "borderStyle": "round",
+            "paddingX": 1.25,
+            "paddingY": 0.3,
+            "flexDirection": "column",
+            "key": "row-1",
+            "minWidth": 0
+          },
+          "children": [
+            {
+              "type": "Box",
+              "props": {
+                "minWidth": 0
+              },
+              "children": [
+                {
+                  "type": "Button",
+                  "props": {
+                    "key": "suggestion-1",
+                    "label": "Fix the failing test",
+                    "plain": true
+                  },
+                  "press": {
+                    "plugin": "whats-next",
+                    "handle": 0
+                  },
+                  "children": [
+                    {
+                      "type": "Text",
+                      "props": {
+                        "size": "body",
+                        "maxLines": 1
+                      },
+                      "hover": {
+                        "underline": true
+                      },
+                      "children": ["Fix the failing test"]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "Box",
+              "props": {
+                "flexDirection": "column"
+              },
+              "children": [
+                {
+                  "type": "Text",
+                  "props": {
+                    "dimColor": true,
+                    "size": "footnote"
+                  },
+                  "children": [
+                    "Fix the failing test in src/components/settings/theme-storage.test.ts."
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "Box",
+          "props": {
+            "borderColor": "promptBorder",
+            "borderStyle": "round",
+            "paddingX": 1.25,
+            "paddingY": 0.3,
+            "flexDirection": "column",
+            "key": "row-2",
+            "minWidth": 0
+          },
+          "children": [
+            {
+              "type": "Box",
+              "props": {
+                "minWidth": 0
+              },
+              "children": [
+                {
+                  "type": "Button",
+                  "props": {
+                    "key": "suggestion-2",
+                    "label": "Write the tests",
+                    "plain": true
+                  },
+                  "press": {
+                    "plugin": "whats-next",
+                    "handle": 0
+                  },
+                  "children": [
+                    {
+                      "type": "Text",
+                      "props": {
+                        "size": "body",
+                        "maxLines": 1
+                      },
+                      "hover": {
+                        "underline": true
+                      },
+                      "children": ["Write the tests"]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "Box",
+              "props": {
+                "flexDirection": "column"
+              },
+              "children": [
+                {
+                  "type": "Text",
+                  "props": {
+                    "dimColor": true,
+                    "size": "footnote"
+                  },
+                  "children": [
+                    "Write tests for src/components/settings/ThemeSwitch.tsx first."
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "part": {
+    "plugin": "whats-next"
+  }
+}
