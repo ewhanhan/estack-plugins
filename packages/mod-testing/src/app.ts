@@ -283,7 +283,7 @@ export type App = {
   readonly readParts: () => Promise<Part>;
   /**
    * Sends a prompt or a command, and waits until its turn is over. It gives the ID of the
-   * session.
+   * session. Say one at a time.
    */
   readonly say: (words: string) => Promise<string>;
   /** Waits until the mod shows a text. */
@@ -540,6 +540,12 @@ export const openApp = async ({
       await press(key, { subtype: "ui_press" });
     },
     say: async (words) => {
+      if (turn !== null) {
+        throw new Error(
+          `Claude is still at its last turn. Say one at a time, and wait for each.`
+        );
+      }
+
       turn = Promise.withResolvers();
 
       send({

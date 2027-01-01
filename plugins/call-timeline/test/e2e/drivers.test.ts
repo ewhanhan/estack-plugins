@@ -124,12 +124,8 @@ const NOT_LOADED = [
   { error: "Path not found", files: {}, title: "isn't built" },
 ];
 
-const DESKTOP: AppView = {
-  app: "desktop",
-  columns: 80,
-  placement: "dock",
-  rows: 40,
-};
+const DESKTOP: AppView = { app: "desktop", columns: 80, rows: 40 };
+const DESKTOP_PANE: AppView = { ...DESKTOP, placement: "dock" };
 
 const createSampleSession = async (
   info: TestInfo,
@@ -201,7 +197,7 @@ const createSampleTest = (code: string) =>
 
 const testQuestion = createSampleTest(WITH_QUESTION);
 
-const testProps = createSampleTest(WITH_PROPS).extend<{
+const testSlow = createSampleTest(WITH_PROPS).extend<{
   readonly answer: PromiseWithResolvers<Answer>;
 }>({
   // oxlint-disable-next-line no-empty-pattern -- Playwright asks for the braces, also when a fixture needs no other one.
@@ -287,7 +283,7 @@ test("a text that Claude Code would take for a paste is refused", async ({
 });
 
 test("an app shows nothing of a pane until it's open", async ({ startApp }) => {
-  const app = await startApp(DESKTOP);
+  const app = await startApp(DESKTOP_PANE);
 
   expect(await app.read()).toBe("");
 
@@ -295,11 +291,22 @@ test("an app shows nothing of a pane until it's open", async ({ startApp }) => {
   await app.waitFor("No tool calls yet.");
 });
 
-testProps(
+testSlow("an app says one thing at a time", async ({ answer, startApp }) => {
+  const app = await startApp(DESKTOP);
+  const turn = app.say("Look around.");
+
+  await expect(app.say("Look again.")).rejects.toThrow("one at a time");
+
+  answer.resolve({ words: "Finished." });
+  await turn;
+  await app.say("Look again.");
+});
+
+testSlow(
   "an app tells a mod its room, whether Claude works, and all else that a terminal does",
   async ({ answer, startApp, terminal }) => {
     const { columns, rows } = DESKTOP;
-    const app = await startApp({ columns, rows, app: "desktop" });
+    const app = await startApp(DESKTOP);
 
     const readProps = async () =>
       propsSchema.parse(JSON.parse(await app.read()));
@@ -426,7 +433,7 @@ for (const { error, files, title } of NOT_LOADED) {
     await expect
       .soft(
         closeOnceOpen(
-          openApp({ session, results: `${results}-1`, view: DESKTOP })
+          openApp({ session, results: `${results}-1`, view: DESKTOP_PANE })
         )
       )
       .rejects.toThrow(error);
