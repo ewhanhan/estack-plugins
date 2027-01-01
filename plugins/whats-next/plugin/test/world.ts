@@ -10,6 +10,7 @@ import { mock } from "claude-code/testing";
 import type { Engine } from "claude-code/testing";
 
 import type { Suggestion } from "../types/index.d.ts";
+import { mockClaudeCode, nothing } from "./mod-testing.js";
 
 const MOD = "whats-next";
 export const SECOND = 1000;
@@ -75,8 +76,6 @@ export const OVERLOADED = {
 
 export const CUT_OFF = { isAnswered: false, reason: "aborted" } as const;
 
-const nothing = (value?: never) => ({ value });
-
 export const replyWith = (
   ...suggestions: readonly Omit<Suggestion, "kind">[]
 ) => JSON.stringify({ suggestions });
@@ -106,9 +105,10 @@ type World = {
  */
 export const createWorld = (on: On, options: Partial<World> = {}) => {
   const clock = mock.clock(on);
+  const { commands, toasts } = mockClaudeCode(on);
 
   const world: World = {
-    commands: [],
+    commands,
     draft: "",
     isBoxOpen: true,
     isResumed: false,
@@ -123,24 +123,17 @@ export const createWorld = (on: On, options: Partial<World> = {}) => {
     saved: new Map(),
     storeDelaySeconds: 0,
     surfaces: ["terminal"],
-    toasts: [],
+    toasts,
     ...options,
   };
 
   on("prompt.submit", (_$, event) => ({ text: event.text }));
   on("turn.start", (_$, event) => ({ turnId: event.turnId }));
-  on("turn.complete", (_$, event) => ({ text: event.answer }));
-  on("session.start", (_$, { cwd }) => ({ cwd }));
   on("session.load", () => ({ skip: "A test can't swap the conversation." }));
   on("session.info", () => ({
     value: { isScreenReader: world.isScreenReader, transcriptPath: "" },
   }));
   on("session.surfaces", () => ({ value: world.surfaces }));
-  on("command.register", (_$, { name }) => {
-    world.commands.push(name);
-
-    return { value: { command: name } };
-  });
   on("state.set", ROW, async (_$, event, next) => {
     const answer = await next(event);
     world.keptRow = event.lasts === "transcript" ? event.value : null;
@@ -156,11 +149,6 @@ export const createWorld = (on: On, options: Partial<World> = {}) => {
   on("ui.offer", () => ({ isShown: true }));
   on("ui.log", (_$, { text, to }) => {
     world.logs.push({ text, to });
-
-    return nothing();
-  });
-  on("ui.toast", (_$, event) => {
-    world.toasts.push(event.text);
 
     return nothing();
   });

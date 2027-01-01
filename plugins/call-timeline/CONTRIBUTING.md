@@ -56,7 +56,7 @@ Files named `terminal-` draw only in a terminal, those named `app-` only in the 
 | `src/stand-in-pane.ts` | Stands in for Claude Code's pane in the tests of `src/follow.ts` |
 | `src/stand-in-state.ts` | Stands in for the module `claude-code` in the unit tests |
 | `src/icon.svg` | The plugin's icon, which `plugin/.claude-plugin/icon.png` is drawn from |
-| `plugin/` | What people install. The build adds `hooks/register.js` |
+| `plugin/` | What people install. The build adds `hooks/register.js`. For the tests, it adds `test/mod-testing.js`, which comes from `packages/mod-testing` |
 | `plugin/test/cases.ts` | Holds the sessions that the pane is checked and drawn with |
 | `plugin/test/views.ts` | Holds the windows that the pane is drawn in |
 | `plugin/test/pictures.ts` | Holds the pictures that those sessions read |

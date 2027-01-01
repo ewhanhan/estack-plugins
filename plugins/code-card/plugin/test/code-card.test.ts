@@ -2,27 +2,22 @@ import type { On, UiCopyResult } from "claude-code";
 import { describe, expect, mock, test } from "claude-code/testing";
 import type { Engine } from "claude-code/testing";
 
+import { mockClaudeCode } from "./mod-testing.js";
+
 const COMMANDS = "# Update\ngit fetch\ngit push";
 const DIAGRAM = "+-------+     +-------+\n| reply | --> | block |";
 const MERMAID = "flowchart LR\n  A --> B";
 const COPIED = { isCopied: true } as const;
-const nothing = (value?: never) => ({ value });
 
 const createWorld = (on: On, result: UiCopyResult = COPIED) => {
   const clock = mock.clock(on);
+  const { toasts } = mockClaudeCode(on);
   const copies: string[] = [];
-  const toasts: string[] = [];
 
   on("ui.copy", (_$, { text }) => {
     copies.push(text);
 
     return { value: result };
-  });
-  on("session.start", (_$, { cwd }) => ({ cwd }));
-  on("ui.toast", (_$, { text }) => {
-    toasts.push(text);
-
-    return nothing();
   });
 
   return { clock, copies, toasts };

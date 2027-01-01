@@ -14,7 +14,7 @@ Run the commands on this page in `plugins/code-card`.
 | `src/copy-button.tsx` | Holds the copy button, and how it looks |
 | `src/settings.ts` | Reads what people set in `/config` |
 | `src/icon.svg` | The plugin's icon, which `plugin/.claude-plugin/icon.png` is drawn from |
-| `plugin/` | What people install. The build adds `hooks/register.js` |
+| `plugin/` | What people install. The build adds `hooks/register.js`. For the tests, it adds `test/mod-testing.js`, which comes from `packages/mod-testing` |
 
 ## Add a setting
 

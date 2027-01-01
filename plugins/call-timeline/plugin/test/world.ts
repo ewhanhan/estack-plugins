@@ -9,6 +9,8 @@ import type {
 import { mock } from "claude-code/testing";
 import type { Engine, MockClock } from "claude-code/testing";
 
+import { mockClaudeCode } from "./mod-testing.js";
+
 const PANE = "call-timeline";
 export const ROOT = "/shop";
 export const TOTAL = `${ROOT}/src/cart/total.ts`;
@@ -18,8 +20,6 @@ export const SECOND = 1000;
 
 /** How many seconds a call takes that a test wants to see running. */
 export const LONG_RUN = 10;
-
-const nothing = (value?: never) => ({ value });
 
 export type Input = Parameters<Engine["tool"]["call"]>[0];
 
@@ -109,7 +109,6 @@ export type World = {
 
 const answerSession = (on: On, world: World) => {
   mock.env(on, { CLAUDE_CODE_TMPDIR: TEMPORARY });
-  on("session.start", (_$, { cwd }) => ({ cwd }));
   on("session.load", () => {
     world.isDismissed = false;
 
@@ -139,8 +138,6 @@ const answerSession = (on: On, world: World) => {
       type: "general-purpose",
     })),
   }));
-  on("turn.complete", (_$, { answer }) => ({ text: answer }));
-  on("command.register", (_$, { name }) => ({ value: { command: name } }));
   on("state.get", { key: "calls", plugin: PANE }, async (_$, event, next) =>
     world.saved === null
       ? await next(event)
@@ -204,11 +201,6 @@ const answerPane = (on: On, world: World) => {
     world.viewedId = agentId;
 
     return { value: {} };
-  });
-  on("ui.toast", (_$, { text }) => {
-    world.toasts.push(text);
-
-    return nothing();
   });
 };
 
@@ -279,7 +271,10 @@ const readAnswer = (
 };
 
 export const createWorld = (on: On) => {
+  const { toasts } = mockClaudeCode(on);
+
   const world: World = {
+    toasts,
     answers: new Map(),
     changedSettings: [],
     clock: mock.clock(on, { now: 1_000_000 }),
@@ -294,7 +289,6 @@ export const createWorld = (on: On) => {
     received: [],
     saved: null,
     tasks: new Map(),
-    toasts: [],
     viewedId: null,
   };
 

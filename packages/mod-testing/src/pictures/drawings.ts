@@ -6,10 +6,10 @@ import { promisify } from "node:util";
 import { z } from "zod";
 
 import type { Drawing } from "../drawing.ts";
+import { MARK } from "../kit.ts";
 import type { Mod } from "../mod.ts";
 import { storeClients } from "./clients.ts";
 
-const MARK = "DRAWING ";
 const HANDLE = /"handle":\d+/gu;
 const MAX_OUTPUT = 100_000_000;
 
@@ -68,10 +68,10 @@ const runTests = async (folder: string) => {
  * Lets the mod draw all its cases in Claude Code's test kit, and stores what it drew for
  * `readDrawings`.
  *
- * The cases are in `plugin/test/draw.ts`, which prints each drawing on a line that begins
- * with `DRAWING`. They aren't a test, so their file isn't called like one, and
- * `claude plugin test .` leaves it out. This runs it in a copy of the plugin, where it has
- * such a name and is alone. A handle gets another number each time, so all of them become 0.
+ * The cases are in `plugin/test/draw.ts`, which calls `storeDrawing` for each drawing. They
+ * aren't a test, so their file isn't called like one, and `claude plugin test .` leaves it
+ * out. This runs it in a copy of the plugin, where it has such a name and is alone. A handle
+ * gets another number each time, so all of them become 0.
  *
  * The code of a `Client` isn't in a drawing, so this stores what the apps need to run it.
  */

@@ -269,6 +269,39 @@ Each test also leaves these files in its folder in `test/out/e2e/results`:
 
 The number counts the apps that the test has started.
 
+## Share answers between tests of `claude plugin test`
+
+Nothing is behind a mod in `claude plugin test`, so each test has to answer what the mod asks of Claude Code. `mockClaudeCode` has the answers that most mods need, and keeps the commands and the toasts of your mod. Such a test can only import files of its own mod. So the build of each mod writes what this package has for them into `plugin/test/mod-testing.js`.
+
+To use it in a new mod:
+
+1. Add `"@estack/mod-testing": "workspace:*"` to `devDependencies`, and run `pnpm install`.
+2. Give the built file its types, in `plugin/test/mod-testing.d.ts`:
+
+   ```ts
+   export * from "@estack/mod-testing/kit";
+   ```
+
+3. Call it in your test, and answer only what is special about your mod yourself:
+
+   ```ts
+   import { expect, test } from "claude-code/testing";
+
+   import { mockClaudeCode } from "./mod-testing.js";
+
+   test("has a command", async ($, on) => {
+     const { commands } = mockClaudeCode(on);
+
+     await $.session.start({
+       cwd: "/project",
+       isInteractive: true,
+       surface: "terminal",
+     });
+
+     expect(commands).toEqual(["my-mod"]);
+   });
+   ```
+
 ## Change the package
 
 | File | What it does |
@@ -289,6 +322,7 @@ The number counts the apps that the test has started.
 | `src/pictures/` | Shows what a mod drew in the desktop app, in VS Code and in a terminal, and compares it with approved pictures. `desktop.ts` and `vscode.ts` use the code of the installed apps, which isn't documented, so an update can change it. `search.ts` searches through that code |
 | `src/pictures/checks.test.ts` | Checks those tools. It needs the browser of Playwright, so run it with `pnpm run test:visual` |
 | `stage/` | The mod that shows a stored drawing in a terminal, for its picture |
-| `src/mod.ts`, `src/drawing.ts` | Hold the types that describe a mod, and where it's drawn. Tests for `claude plugin test` can import the types of `@estack/mod-testing/drawing`, but no code |
+| `src/kit.ts` | Has the code for tests of `claude plugin test`, which the build of each mod writes into `plugin/test/mod-testing.js` |
+| `src/mod.ts`, `src/drawing.ts` | Hold the types that describe a mod, and where it's drawn |
 
-Run `pnpm run types` in the root of the repository once, because `src/app.ts` needs the types of the mod API. After a change, run the session tests of every mod that uses the package.
+Run `pnpm run types` in the root of the repository once, because `src/app.ts` needs the types of the mod API. After a change, run the session tests of every mod that uses the package. After one of `src/kit.ts`, run `pnpm run test` in the root instead.

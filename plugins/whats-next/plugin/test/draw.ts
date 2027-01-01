@@ -1,7 +1,7 @@
-import type { Drawing } from "@estack/mod-testing/drawing";
 import { test } from "claude-code/testing";
 
 import { CASES } from "./cases.ts";
+import { storeDrawing } from "./mod-testing.js";
 import { VIEWS } from "./views.ts";
 import {
   answerOnce,
@@ -11,8 +11,6 @@ import {
   SECOND,
   startNext,
 } from "./world.ts";
-
-declare const console: { readonly log: (line: string) => void };
 
 const DARK = ["dark"] as const;
 const MODEL_SECONDS = 5;
@@ -40,10 +38,8 @@ for (const {
     for (const view of VIEWS) {
       const { app, columns, rows } = view;
       const row = await mountRow($, app, { columns, rows });
-      const tree = await row.drawn();
-      const drawing: Drawing = { modes, tree, view, name: [name] };
 
-      console.log(`DRAWING ${JSON.stringify(drawing)}`);
+      storeDrawing({ modes, view, name: [name], tree: await row.drawn() });
       await row.unmount();
     }
 

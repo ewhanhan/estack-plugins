@@ -19,7 +19,7 @@ Run the commands on this page in `plugins/whats-next`.
 | `src/spinner.tsx` | Moves that line in the terminal and the desktop app |
 | `src/row-parts.ts` | Holds what they are drawn from: the states of the row and the buttons, and for the terminal the icons and the card frame |
 | `src/icon.svg` | The plugin's icon, which `plugin/.claude-plugin/icon.png` is drawn from |
-| `plugin/` | What people install. The build adds `hooks/register.js`, `hooks/click-layer.js` and `hooks/spinner.js` |
+| `plugin/` | What people install. The build adds `hooks/register.js`, `hooks/click-layer.js` and `hooks/spinner.js`. For the tests, it adds `test/mod-testing.js`, which comes from `packages/mod-testing` |
 | `plugin/test/world.ts` | Stands in for Claude Code, its clock and the model in the tests of `claude plugin test`, and for the pictures |
 | `plugin/test/cases.ts` | Holds what the pictures show: each state of the suggestions, and very long ones |
 | `plugin/test/views.ts` | Holds the windows that the pictures are taken in |

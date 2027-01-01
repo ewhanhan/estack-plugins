@@ -6,15 +6,28 @@ type Options = {
   readonly entry?: readonly string[];
 };
 
-/** How the code of a mod is built: one file per entry, in the folder that people install. */
+/**
+ * How a mod is built. Its code becomes one file per entry, in the folder that people
+ * install. What `@estack/mod-testing` has for `claude plugin test` becomes a file beside
+ * the mod's tests, because those can only import files of their own mod. With `clean`, a
+ * build would delete them.
+ */
 export const packMod = ({ bundle, entry = ["src/register.tsx"] }: Options) =>
-  ({
-    clean: false,
-    deps: { alwaysBundle: [...bundle], neverBundle: ["claude-code"] },
-    dts: false,
-    entry: [...entry],
-    outDir: "plugin/hooks",
-    outExtensions: () => ({ js: ".js" }),
-    platform: "neutral",
-    tsconfig: "src/tsconfig.json",
-  }) satisfies UserConfig;
+  [
+    {
+      clean: false,
+      deps: { alwaysBundle: [...bundle], neverBundle: ["claude-code"] },
+      dts: false,
+      entry: [...entry],
+      outDir: "plugin/hooks",
+      outExtensions: () => ({ js: ".js" }),
+      platform: "neutral",
+      tsconfig: "src/tsconfig.json",
+    },
+    {
+      clean: false,
+      entry: { "mod-testing": "../../packages/mod-testing/src/kit.ts" },
+      outDir: "plugin/test",
+      platform: "neutral",
+    },
+  ] satisfies UserConfig[];
