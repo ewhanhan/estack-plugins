@@ -15,7 +15,8 @@ const OWN = "toolu_own_";
  * A prompt that waits until a call is over arrives inside a longer text. A mod can quote it
  * in a request of its own, even before Claude gets it, and nothing tells the two apart. So
  * every request that has the prompt gets the call, until the conversation has it too. A mod
- * that asks before that gets an answer without words.
+ * that asks before that gets an answer without words. When it asks an agent that has tools,
+ * that agent makes the call.
  */
 export const addOwnCalls = <Reply extends Answer>(
   scenario: Scenario<Reply>
