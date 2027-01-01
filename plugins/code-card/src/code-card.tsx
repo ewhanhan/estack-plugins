@@ -9,11 +9,16 @@ import type { Line } from "./split-commands.ts";
 
 /** Claude Code hands over its elements anew for each drawing. */
 export type WithElements = {
-  readonly elements: Pick<Elements["terminal"], "Box" | "Button" | "Text">;
+  readonly elements: Pick<
+    Elements["terminal"],
+    "Box" | "Button" | "Code" | "Text"
+  >;
 };
 
+type Block = Pick<RenderPropsOf["CodeBlock"], "language" | "source">;
+
 type CardProps = WithElements &
-  Pick<RenderPropsOf["CodeBlock"], "language"> & {
+  Pick<Block, "language"> & {
     readonly action: RenderNode;
     readonly children?: RenderChildren;
   };
@@ -64,6 +69,15 @@ export const Card = ({
       <Box key="action">{action}</Box>
     </Box>
   </Box>
+);
+
+/** Code. Each empty line gets a space, because `Code` draws nothing for it. */
+export const Source = ({
+  elements: { Code },
+  language,
+  source,
+}: WithElements & Block) => (
+  <Code language={language} source={source.replaceAll(/^$/gmu, " ")} />
 );
 
 /**

@@ -7,36 +7,42 @@ const HIGHLIGHTED = new Set(
   console coq cos cpp cr craftcms crm crmsh crystal cs csharp cson csp css cts cxx d
   dart dcl delphi dfm diff django dns do docker dockerfile dos dpr dsconfig dst dts dust
   ebnf edn elixir elm erb erl erlang erlang-repl ex excel exs f# f90 f95 feature fix
-  flix fortran fs fsharp gams gauss gcode gemspec gherkin glsl gms go golang golo gql
-  gradle graph graphql groovy gss gyp h h++ haml handlebars haskell haxe hbs hh hpp hs
-  hsp html html.handlebars html.hbs htmlbars http https hx hxx hy hylang i7 iced icl
-  inform7 ini instances ipython irb irpf90 java javascript jboss-cli jinja jldoctest js
-  json jsonc jsp jsx julia julia-repl k kdb kotlin kt kts lasso lassoscript latex ldif
-  leaf less lisp livecodeserver livescript llvm ls lsl lua m mak make makefile markdown
-  matlab md mel mercury mikrotik mips mipsasm mizar mjs mk mkd mkdown ml mm mojolicious
-  monkey moo moon moonscript mts n1ql nc nestedtext nginx nginxconf nim nix nixos
-  node-repl nsis nt obj-c obj-c++ objc objective-c++ objectivec ocaml openscad osascript
-  oxygene p21 parser3 pas pascal patch pb pbi pcmk pde perl pf pf.conf pgsql php
-  php-template pl plaintext plist pluto pm podspec pony postgres postgresql powershell
-  pp processing profile prolog properties proto protobuf ps ps1 puppet purebasic pwsh py
-  pycon python python-repl q qml qt r rb re reasonml rib roboconf routeros rs rsl rss
-  ruby ruleslanguage rust sas scad scala scheme sci scilab scm scss sh shell
-  shellsession smali smalltalk sml sql st stan stanfuncs stata step step21 stp styl
-  stylus subunit sv svg svh swift taggerscript tao tap tcl tex text thor thrift tk toml
-  tp ts tsx twig txt typescript v vala vb vbnet vbs vbscript vbscript-html verilog vhdl
-  vim wasm wildfly-cli wren wsf x++ x86asm xhtml xjb xl xls xlsx xml xpath xq xqm xquery
-  xsd xsl yaml yml zep zephir zone zsh
+  flix fortran freepascal fs fsharp gams gauss gcode gemspec gherkin glsl gms go golang
+  golo gql gradle graph graphql groovy gss gyp h h++ haml handlebars haskell haxe hbs hh
+  hpp hs hsp html html.handlebars html.hbs htmlbars http https hx hxx hy hylang i7 iced
+  icl inform7 ini ino instances ipython irb irpf90 java javascript jboss-cli jinja
+  jldoctest js json jsonc jsp jsx julia julia-repl k kdb kotlin kt kts lasso lassoscript
+  latex lazarus ldif leaf less lfm lisp livecodeserver livescript llvm lpr ls lsl lua m
+  mak make makefile markdown matlab md mel mercury mikrotik mips mipsasm mizar mjs mk
+  mkd mkdown ml mm mojolicious monkey moo moon moonscript mts mysql n1ql nc nestedtext
+  nginx nginxconf nim nix nixos node-repl nsis nt obj-c obj-c++ objc objective-c++
+  objectivec ocaml openscad oracle osascript oxygene p21 parser3 pas pascal patch pb pbi
+  pcmk pde perl pf pf.conf pgsql php php-template php3 php4 php5 php6 php7 php8 pl
+  plaintext plist pluto pm podspec pony postgres postgresql powershell pp processing
+  profile prolog properties proto protobuf ps ps1 puppet purebasic pwsh py pycon python
+  python-repl q qml qt r rb re reasonml rib roboconf routeros rs rsl rss ruby
+  ruleslanguage rust sas scad scala scheme sci scilab scm scss sh shell shellsession
+  smali smalltalk sml sql st stan stanfuncs stata step step21 stp styl stylus subunit sv
+  svg svh swift taggerscript tao tap tcl tex text thor thrift tk toml tp ts tsx twig txt
+  typescript v vala vb vbnet vbs vbscript vbscript-html verilog vhdl vim wasm
+  wildfly-cli wren wsf x++ x86asm xhtml xjb xl xls xlsx xml xpath xq xqm xquery xsd xsl
+  yaml yml zep zephir zone zsh
   `
     .trim()
     .split(/\s+/u)
 );
 
+const NAME = /^[\w+#.-]+/u;
+
+/** The part that Claude Code takes for the language, such as `js` in `js:app.js`. */
+export const findName = (language: string) => NAME.exec(language)?.[0] ?? "";
+
 /**
  * Whether Claude Code draws a language in colors. When it doesn't, a line with the name
- * of the language comes before the code, unless the block has none.
+ * of the language comes before the code.
  *
- * Nothing in the mod API tells this. The list is what version 2.1.358 did with each name
- * in highlight.js, Shiki and Linguist. A language that a later version adds has no colors
- * in a card until it is listed here.
+ * Nothing in the mod API tells this. The list is what version 2.1.358 did with the names
+ * in highlight.js, Shiki, Linguist, Prism and Pygments. A name that is missing here gets
+ * the colors of `Code`, which differ a little.
  */
-export const isHighlighted = (language: string) => HIGHLIGHTED.has(language);
+export const isHighlighted = (name: string) => HIGHLIGHTED.has(name);

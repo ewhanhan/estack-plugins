@@ -31,6 +31,7 @@ describe(getsCard, () => {
 
   it.each([
     ["an empty block", { ...block, source: "\n" }],
+    ["an escape sequence", { ...block, source: "\u{1B}[31ma\u{1B}[0m" }],
     [
       "plain text that is too wide",
       { ...block, language: "txt", source: `a\n${"a".repeat(41)}` },

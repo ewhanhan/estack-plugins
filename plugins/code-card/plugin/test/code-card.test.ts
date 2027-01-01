@@ -1,4 +1,4 @@
-import type { On, StateWrite, UiCopyResult } from "claude-code";
+import type { On, Settings, StateWrite, UiCopyResult } from "claude-code";
 import { describe, expect, mock, test } from "claude-code/testing";
 import type { Engine } from "claude-code/testing";
 
@@ -9,7 +9,13 @@ const DIAGRAM = "+-------+     +-------+\n| reply | --> | block |";
 const MERMAID = "flowchart LR\n  A --> B";
 const COPIED = { isCopied: true } as const;
 
-const createWorld = (on: On, result: UiCopyResult = COPIED) => {
+const createWorld = (
+  on: On,
+  {
+    result = COPIED,
+    settings = {},
+  }: { result?: UiCopyResult; settings?: Settings } = {}
+) => {
   const clock = mock.clock(on);
   const { toasts } = mockClaudeCode(on);
   const copies: string[] = [];
@@ -19,6 +25,7 @@ const createWorld = (on: On, result: UiCopyResult = COPIED) => {
 
     return { value: result };
   });
+  on("settings.read", () => ({ value: settings }));
 
   return { clock, copies, toasts };
 };
@@ -83,17 +90,50 @@ describe("a block", () => {
 
     expect(await ui.find({ key: "card" })).toBeDefined();
     expect(JSON.stringify(await ui.drawn())).toContain('"type":"engine"');
-    expect(asked).toEqual([{ source, language: "diff" }]);
+    expect(asked.at(-1)).toEqual({ source, language: "diff " });
   });
 
-  test("in a language without colors is drawn as text, which has no line with its name", async ($, on) => {
-    createWorld(on);
-    const asked = listOwnDrawings(on);
-    const ui = await draw($, { language: "mermaid", source: MERMAID });
+  for (const [language, drawn] of [
+    ["ts", "ts "],
+    ["js:app.js", "js "],
+    ["ts{1,3}", "ts "],
+    ["c++:main.cpp", "c++ "],
+    ["", " "],
+  ] as const) {
+    test(`in "${language}" is drawn without the rest of its opening line`, async ($, on) => {
+      createWorld(on);
+      const asked = listOwnDrawings(on);
+      await draw($, { language, source: "a" });
 
-    expect(await ui.find({ text: " mermaid " })).toBeDefined();
-    expect(asked.at(-1)).toEqual({ language: "text", source: MERMAID });
-  });
+      expect(asked.at(-1)).toEqual({ language: drawn, source: "a" });
+    });
+  }
+
+  for (const language of ["mermaid", "mermaid:chart", "{.ts}"]) {
+    test(`in "${language}", which may have no colors, has no line with that name`, async ($, on) => {
+      createWorld(on);
+      const ui = await draw($, { language, source: MERMAID });
+      const drawn = JSON.stringify(await ui.drawn());
+
+      expect(await ui.find({ text: ` ${language} ` })).toBeDefined();
+      expect(drawn).toContain('"type":"Code"');
+      expect(drawn).not.toContain('"type":"engine"');
+    });
+  }
+
+  for (const [language, source] of [
+    ["ts", "a"],
+    ["bash", COMMANDS],
+  ] as const) {
+    test(`in "${language}" has no line with that name when colors are off`, async ($, on) => {
+      createWorld(on, { settings: { syntaxHighlightingDisabled: true } });
+      const ui = await draw($, { language, source });
+      const drawn = JSON.stringify(await ui.drawn());
+
+      expect(drawn).toContain('"type":"Code"');
+      expect(drawn).not.toContain('"type":"engine"');
+    });
+  }
 
   test("that is still open is left to Claude Code", async ($, on) => {
     createWorld(on);
@@ -166,10 +206,9 @@ describe("a block with several commands", () => {
     const drawn = JSON.stringify(await ui.drawn());
 
     expect(drawn.match(/"type":"engine"/gu)).toHaveLength(2);
-    expect(asked.map(({ source }) => source)).toEqual([
-      COMMANDS,
-      "git fetch",
-      "git push",
+    expect(asked.slice(1)).toEqual([
+      { language: "bash ", source: "git fetch" },
+      { language: "bash ", source: "git push" },
     ]);
   });
 });
@@ -293,17 +332,17 @@ describe("after a press", () => {
     const asked = listOwnDrawings(on);
     const ui = await draw($, { language: "ts", source: "a" });
     await draw($, { language: "ts", source: "b" }, { requestId: "other" });
+    asked.length = 0;
 
     await ui.press({ key: "copy" });
     await clock.advance(1500);
 
-    expect(asked.map(({ source }) => source)).toEqual(["a", "b", "a", "a"]);
+    expect(new Set(asked.map(({ source }) => source))).toEqual(new Set(["a"]));
   });
 
   test("says why when nothing was copied", async ($, on) => {
     const { toasts } = createWorld(on, {
-      isCopied: false,
-      reason: "no-clipboard",
+      result: { isCopied: false, reason: "no-clipboard" },
     });
 
     const ui = await draw($, { language: "ts", source: "a" });

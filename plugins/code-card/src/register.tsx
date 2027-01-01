@@ -2,10 +2,10 @@ import { memberOf, read } from "claude-code";
 import type { Register } from "claude-code";
 
 import { getsCard } from "./card-rules.ts";
-import { Card, Command, Note } from "./code-card.tsx";
+import { Card, Command, Note, Source } from "./code-card.tsx";
 import { CopyButton } from "./copy-button.tsx";
 import { copiedButton, copy } from "./copy.ts";
-import { isHighlighted } from "./languages.ts";
+import { findName, isHighlighted } from "./languages.ts";
 import { readSettings } from "./settings.ts";
 import { splitCommands } from "./split-commands.ts";
 import type { Line } from "./split-commands.ts";
@@ -22,8 +22,13 @@ type Action = {
  *
  * Another mod may draw a block as something else, such as a diagram in place of its
  * source. That drawing stays as it is. One of the type `engine` is Claude Code's own.
- * It goes into the card, so that the code keeps its colors. Where it would start with the
- * name of the language, which the card has in its edge, the code is drawn as plain text.
+ *
+ * The card has such a drawing in it, so that the code keeps its colors. But Claude Code
+ * starts it with a line for the language when it has no colors for that, when more comes
+ * after the language, as in `ts title="a.ts"`, and when a person turned colors off. The
+ * card has the language in its edge already. A changed `language` takes the place of the
+ * whole opening line, and the space changes it without another effect. In the other two
+ * cases, the code is drawn with `Code`, which has no such line.
  *
  * Claude Code asks for a block when it opens, and again when it closes. Until it
  * closes there is no code to copy.
@@ -55,6 +60,23 @@ export const register: Register = (on, options) => {
     const elements = $.ui.resolve(e);
     const copied = await read($, memberOf(copiedButton, e));
     const lines = splitCommands(language, source);
+    const name = findName(language);
+
+    const isOwn =
+      language === "" ||
+      (isHighlighted(name) &&
+        (await $.settings.read({ key: "syntaxHighlightingDisabled" })) !==
+          true);
+
+    const drawCode = async (text: string) =>
+      isOwn ? (
+        await next({
+          ...e,
+          props: { ...e.props, language: `${name} `, source: text },
+        })
+      ) : (
+        <Source elements={elements} language={name} source={text} />
+      );
 
     const drawAction = ({ id, label, text }: Action) => (
       <CopyButton
@@ -79,14 +101,9 @@ export const register: Register = (on, options) => {
           elements={elements}
           id={`command-${index}`}
         >
-          {await next({ ...e, props: { ...e.props, source: text } })}
+          {await drawCode(text)}
         </Command>
       );
-
-    const drawBlock = async () =>
-      language === "" || isHighlighted(language)
-        ? drawn
-        : await next({ ...e, props: { ...e.props, language: "text" } });
 
     return (
       <Card
@@ -99,7 +116,7 @@ export const register: Register = (on, options) => {
         language={language}
       >
         {lines === null
-          ? await drawBlock()
+          ? await drawCode(source)
           : await Promise.all(lines.map(drawLine))}
       </Card>
     );
