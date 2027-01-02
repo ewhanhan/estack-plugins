@@ -20,12 +20,12 @@ type Block = Pick<RenderPropsOf["CodeBlock"], "language" | "source">;
 type CardProps = WithElements &
   Pick<Block, "language"> & {
     readonly action: RenderNode;
-    readonly children?: RenderChildren;
+    readonly children: RenderChildren;
   };
 
 type CommandProps = WithElements & {
   readonly action: RenderNode;
-  readonly children?: RenderChildren;
+  readonly children: RenderChildren;
   readonly id: string;
 };
 

@@ -3,7 +3,7 @@ import type { Register } from "claude-code";
 
 import { getsCard } from "./card-rules.ts";
 import { Card, Command, Note, Source } from "./code-card.tsx";
-import { CopyButton } from "./copy-button.tsx";
+import { CopiedMark, CopyButton } from "./copy-button.tsx";
 import { copiedButton, copy } from "./copy.ts";
 import { findName, isHighlighted } from "./languages.ts";
 import { readSettings } from "./settings.ts";
@@ -78,19 +78,21 @@ export const register: Register = (on, options) => {
         <Source elements={elements} language={name} source={text} />
       );
 
-    const drawAction = ({ id, label, text }: Action) => (
-      <CopyButton
-        elements={elements}
-        id={id}
-        isCopied={copied === id}
-        label={label}
-        onPress={async ({ surface }) => {
-          await copy($, { id, block: e.requestId }, { surface, text });
-        }}
-        showLabels={showLabels}
-        useNerdFont={useNerdFont}
-      />
-    );
+    const drawAction = ({ id, label, text }: Action) =>
+      copied === id ? (
+        <CopiedMark elements={elements} showLabels={showLabels} />
+      ) : (
+        <CopyButton
+          elements={elements}
+          id={id}
+          label={label}
+          onPress={async ({ surface }) => {
+            await copy($, { id, block: e.requestId }, { surface, text });
+          }}
+          showLabels={showLabels}
+          useNerdFont={useNerdFont}
+        />
+      );
 
     const drawLine = async ({ kind, text }: Line, index: number) =>
       kind === "note" ? (
