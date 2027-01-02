@@ -188,6 +188,70 @@ describe(splitMessage, () => {
     expect(texts.at(-1)).toStrictEqual([0, "10. Ten\n\n    More\n1. Eleven"]);
   });
 
+  it.each([
+    ["a dash", ["Look:", "- "], "Look:\n\n-"],
+    ["a star", ["Look:", "* "], "Look:\n\n*"],
+    ["a number", ["Look:", "1. "], "Look:\n\n1."],
+    ["a dash in an item", ["- Look:", "  - "], "- Look:\n\n  -"],
+    ["a dash under an empty line", ["Look:", "", "- "], "Look:\n\n-"],
+    ["a dash under another item", ["- Look:", "- "], "- Look:\n-"],
+  ])(
+    "keeps %s as a mark when a diagram is all there is in its item",
+    (_, before, text) => {
+      const mark = before.at(-1) ?? "";
+      const [first = "", ...rest] = DIAGRAM;
+
+      const diagram = [
+        ...before.slice(0, -1),
+        mark + first,
+        ...indent(rest, mark.length),
+      ];
+
+      expect(listTexts(diagram)).toStrictEqual([[0, text]]);
+
+      expect(
+        listTexts(["- One:", ...indent(DIAGRAM, 2), "", "Two.", "", ...diagram])
+      ).toStrictEqual([
+        [0, "- One:"],
+        [0, `Two.\n\n${text}`],
+      ]);
+    }
+  );
+
+  it.each([
+    ["code", ["    ```ts", "  a", "      b", "    ```"], "```ts\na\n  b\n```"],
+    [
+      "text",
+      ["    Some text", "  goes on", "here."],
+      "Some text\ngoes on\nhere.",
+    ],
+  ])(
+    "keeps %s in one part when its first line has the most spaces",
+    (_, lines, text) => {
+      expect(
+        listTexts([
+          "- One:",
+          ...indent(DIAGRAM, 2),
+          ...lines,
+          "",
+          "  After it.",
+        ])
+      ).toStrictEqual([
+        [0, "- One:"],
+        [4, text],
+        [2, "After it."],
+      ]);
+    }
+  );
+
+  it("keeps text after the list in one part, too", () => {
+    const text = ["", " Some text", "goes on."];
+
+    expect(
+      listTexts(["- One:", ...indent(DIAGRAM, 2), ...text]).slice(1)
+    ).toStrictEqual([[1, "Some text\ngoes on."]]);
+  });
+
   it("puts a table at the left edge, as Claude Code does", () => {
     const table = ["| A | B |", "| --- | --- |", "| 1 | 2 |"];
 

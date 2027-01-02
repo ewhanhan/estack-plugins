@@ -4,10 +4,14 @@ import { gfmTable } from "micromark-extension-gfm-table";
 
 import { createCache } from "./cache.ts";
 
-/** A diagram that is in an item of a list, by its place in the message. */
+/**
+ * A diagram that is in an item of a list, by its place in the message. One that `opensList`
+ * is the first thing in the first item.
+ */
 export type Fence = {
   readonly end: number;
   readonly indent: number;
+  readonly opensList: boolean;
   readonly source: string;
   readonly start: number;
 };
@@ -24,17 +28,21 @@ export type Part<Diagram extends Fence> = { readonly indent: number } & (
 
 type Block = ReturnType<typeof fromMarkdown>["children"][number];
 
+type List = Extract<Block, { type: "list" }>;
+
 type Place = { readonly end: number; readonly start: number };
 
 type Item = { readonly content: number; readonly number: number | null };
 
 type Lists = {
+  readonly blocks: readonly Place[];
   readonly diagrams: readonly Fence[];
   readonly items: ReadonlyMap<number, Item>;
   readonly tables: readonly Place[];
 };
 
 type Line = Place & {
+  readonly goesOn: boolean;
   readonly isTable: boolean;
   readonly item: Item | undefined;
   readonly text: string;
@@ -89,7 +97,8 @@ const findLineStart = (message: string, place: number) =>
 
 const readDiagram = (
   message: string,
-  block: Extract<Block, { type: "code" }>
+  block: Extract<Block, { type: "code" }>,
+  opensList: boolean
 ) => {
   const { end, lines, start } = readPlace(block);
   const source = block.value.replaceAll("\r\n", "\n");
@@ -105,35 +114,49 @@ const readDiagram = (
   const before = message.slice(findLineStart(message, start), start);
   const indent = countSpaces(before.replaceAll(/[^\t]/gu, " "));
 
-  return [{ end, indent, source, start } satisfies Fence];
+  return [{ end, indent, opensList, source, start } satisfies Fence];
+};
+
+const readItem = (
+  { ordered, start: first }: List,
+  item: List["children"][number],
+  index: number
+) => {
+  const { end, start } = readPlace(item);
+  const [block] = item.children;
+
+  return {
+    content: (block === undefined ? end : readPlace(block).start) - start,
+    number: ordered === true ? (first ?? 1) + index : null,
+  } satisfies Item;
 };
 
 const parseLists = (message: string) => {
+  const blocks: Place[] = [];
   const diagrams: Fence[] = [];
   const items = new Map<number, Item>();
   const tables: Place[] = [];
 
-  const read = (block: Block) => {
-    if (block.type === "code") {
-      diagrams.push(...readDiagram(message, block));
-    } else if (block.type === "table") {
-      tables.push(readPlace(block));
-    } else if (block.type === "list") {
-      for (const [index, item] of block.children.entries()) {
-        const { end, start } = readPlace(item);
-        const [first] = item.children;
-        const line = findLineStart(message, start);
+  const readList = (list: List) => {
+    for (const [index, item] of list.children.entries()) {
+      const line = findLineStart(message, readPlace(item).start);
 
-        if (!items.has(line)) {
-          items.set(line, {
-            content:
-              (first === undefined ? end : readPlace(first).start) - start,
-            number: block.ordered === true ? (block.start ?? 1) + index : null,
-          });
+      if (!items.has(line)) {
+        items.set(line, readItem(list, item, index));
+      }
+
+      for (const [place, block] of item.children.entries()) {
+        if (block.type === "list") {
+          readList(block);
+        } else {
+          blocks.push(readPlace(block));
         }
 
-        for (const child of item.children) {
-          read(child);
+        if (block.type === "table") {
+          tables.push(readPlace(block));
+        } else if (block.type === "code") {
+          const opensList = index === 0 && place === 0;
+          diagrams.push(...readDiagram(message, block, opensList));
         }
       }
     }
@@ -146,11 +169,13 @@ const parseLists = (message: string) => {
 
   for (const block of children) {
     if (block.type === "list") {
-      read(block);
+      readList(block);
+    } else {
+      blocks.push(readPlace(block));
     }
   }
 
-  return { diagrams, items, tables } satisfies Lists;
+  return { blocks, diagrams, items, tables } satisfies Lists;
 };
 
 const readLists = (message: string) => {
@@ -169,8 +194,11 @@ const readLists = (message: string) => {
 const isInOne = (places: readonly Place[], { end, start }: Place) =>
   places.some((place) => place.start < end && place.end > start);
 
+const beganBefore = (blocks: readonly Place[], { start }: Place) =>
+  blocks.some((block) => block.start < start && block.end > start);
+
 const readLines = (message: string) => {
-  const { items, tables } = readLists(message);
+  const { blocks, items, tables } = readLists(message);
   const lines: Line[] = [];
   let start = 0;
 
@@ -181,6 +209,7 @@ const readLines = (message: string) => {
       end,
       start,
       text,
+      goesOn: beganBefore(blocks, { end, start }),
       isTable: isInOne(tables, { end, start }),
       item: items.get(start),
     });
@@ -243,7 +272,10 @@ const splitPieces = (lines: readonly Line[]) => {
       piece?.lines.push("");
     } else {
       const indent = countSpaces(text);
-      const isLast = piece !== undefined && indent >= piece.indent;
+
+      const isLast =
+        piece !== undefined && (line.goesOn || indent >= piece.indent);
+
       const outer = isLast && !piece.isTable ? piece.indent : indent;
       const isTable = line.isTable && outer > 0;
 
@@ -261,18 +293,33 @@ const splitPieces = (lines: readonly Line[]) => {
   );
 };
 
+const setItemApart = (text: string) => {
+  const lines = text.split("\n");
+
+  if (!isBlank(lines.at(-2) ?? "")) {
+    lines.splice(-1, 0, "");
+  }
+
+  return lines.join("\n");
+};
+
 /**
  * Takes a message apart around its diagrams. The first part has all before the first one.
  *
  * What comes after a diagram has the spaces of its item before it, and Markdown would take
  * it for code because of them. So those go away, and the part has them as its `indent`. A
- * line with fewer spaces belongs to a list further out, and starts a part of its own.
+ * line with fewer spaces belongs to a list further out, and starts a part of its own, unless
+ * it goes on with the code or the text above it.
  *
  * Claude Code draws each part by itself, and that changes two things. A list would start
  * again with the number that is written in the message, which can be 1 for each item. So
  * the first item of a part gets the number that it has in the whole list. And a table would
  * be as wide as the window, however far to the right it is. So a table is a part without an
  * indent, which is also where Claude Code has the tables of a list.
+ *
+ * An item that starts with a diagram has only its mark left. Right under a line of text, a
+ * mark alone would belong to that text, or make a heading of it. So an empty line goes
+ * between them.
  */
 export const splitMessage = <Diagram extends Fence>(
   message: string,
@@ -308,5 +355,13 @@ export const splitMessage = <Diagram extends Fence>(
     );
   }
 
-  return parts;
+  return parts.map((part, index) => {
+    const next = parts[index + 1];
+
+    return part.kind === "markdown" &&
+      next?.kind === "diagram" &&
+      next.fence.opensList
+      ? { ...part, text: setItemApart(part.text) }
+      : part;
+  });
 };
