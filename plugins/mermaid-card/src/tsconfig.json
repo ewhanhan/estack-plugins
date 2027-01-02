@@ -1,0 +1,12 @@
+{
+  "extends": "../../../tooling/tsconfig/mod.json",
+  "compilerOptions": {
+    "lib": ["es2024", "esnext.collection", "esnext.typedarrays"]
+  },
+  "include": [
+    "**/*.ts",
+    "**/*.tsx",
+    "../plugin/types",
+    "../plugin/.claude-plugin/types"
+  ]
+}

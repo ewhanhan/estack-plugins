@@ -17,7 +17,8 @@
     "eslint-plugin-sonarjs": "catalog:",
     "typescript": "catalog:",
     "ultracite": "catalog:",
-    "vite-plus": "catalog:"
+    "vite-plus": "catalog:",
+    "zod": "catalog:"
   },
   "engines": {
     "node": ">=22.18"

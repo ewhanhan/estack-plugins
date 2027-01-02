@@ -60,6 +60,7 @@ Then remove the copy with `git worktree remove --force ../with-bug`.
 | --- | --- |
 | `vite.config.ts` | Holds the rules of the linter and the formatter. A rule for one mod goes under `overrides` |
 | `tooling/pack.ts` | Says how a mod is built |
+| `tooling/library.ts` | Splits the packages of a mod into files that Claude Code can load, and collects their licenses |
 | `tooling/tasks.ts` | Holds the commands that every mod has |
 | `tooling/release-tree.sh` | Puts together what a release of a mod publishes |
 | `tooling/tsconfig/node.json` | Has the TypeScript settings for code that runs in Node. The other two extend it |

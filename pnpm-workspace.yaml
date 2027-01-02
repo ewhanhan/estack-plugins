@@ -18,6 +18,15 @@ catalog:
   vite-plus: 1.12.0
   wrap-ansi: 10.0.2
   zod: 4.6.7
+  "@expo-google-fonts/arimo": 0.4.3
+  "@resvg/resvg-wasm": 2.6.2
+  fflate: 0.8.4
+  mermaid: 13.0.0
+  # The part of Mermaid that reads colors. It must have the same version, or a mod has both.
+  "@mermaid-js/core": 13.0.0
+  mdast-util-from-markdown: 2.1.0
+  mdast-util-gfm-table: 2.0.1
+  micromark-extension-gfm-table: 2.1.2
 
 allowBuilds:
   # It comes built for each system. Its script would only build it again.

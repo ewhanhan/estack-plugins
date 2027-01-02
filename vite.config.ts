@@ -10,6 +10,7 @@ const generated = [
   "packages/mod-testing/out/**",
   "packages/mod-testing/types/**",
   "plugins/*/plugin/hooks/*.js",
+  "plugins/*/plugin/hooks/lib/**",
   "plugins/*/plugin/.claude-plugin/types/**",
   "plugins/*/test/*/__snapshots__/**",
   "plugins/*/test/out/**",

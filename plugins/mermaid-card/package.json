@@ -1,0 +1,32 @@
+{
+  "name": "mermaid-card",
+  "private": true,
+  "description": "Mermaid blocks in Claude Code's replies, drawn as diagrams.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "check": "vp check && vp run validate",
+    "test": "vp test run && vp run test:plugin",
+    "verify": "pnpm run check && pnpm run test"
+  },
+  "dependencies": {
+    "@expo-google-fonts/arimo": "catalog:",
+    "@mermaid-js/core": "catalog:",
+    "@resvg/resvg-wasm": "catalog:",
+    "fflate": "catalog:",
+    "mdast-util-from-markdown": "catalog:",
+    "mdast-util-gfm-table": "catalog:",
+    "mermaid": "catalog:",
+    "micromark-extension-gfm-table": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@estack/mod-testing": "workspace:*",
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vite-plus": "catalog:"
+  },
+  "engines": {
+    "node": ">=22.18"
+  }
+}

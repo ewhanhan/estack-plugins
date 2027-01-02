@@ -1,0 +1,25 @@
+{
+  "name": "mermaid-card",
+  "displayName": "Mermaid card",
+  "version": "0.1.0",
+  "description": "Draws the Mermaid blocks in Claude's replies as diagrams.",
+  "author": {
+    "name": "ewhanhan",
+    "url": "https://github.com/ewhanhan"
+  },
+  "homepage": "https://github.com/ewhanhan/estack-plugins/tree/main/plugins/mermaid-card#readme",
+  "repository": "https://github.com/ewhanhan/estack-plugins",
+  "license": "MIT",
+  "engines": {
+    "claude-code": ">=2.1.358"
+  },
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "showPictures": {
+      "type": "boolean",
+      "title": "Pictures",
+      "description": "Draw diagrams as pictures where your terminal can show them. Turn this off to always see them as text.",
+      "default": true
+    }
+  }
+}

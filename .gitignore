@@ -4,6 +4,7 @@ packages/mod-testing/out/
 packages/mod-testing/types/
 plugins/*/plugin/.claude-plugin/types/
 plugins/*/plugin/hooks/*.js
+plugins/*/plugin/hooks/lib/
 plugins/*/plugin/test/*.js
 plugins/*/test/out/
 plugins/*/test/visual/__snapshots__/

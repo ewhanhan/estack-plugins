@@ -16,7 +16,7 @@ export GIT_INDEX_FILE=$folder/index
 
 git read-tree HEAD
 git rm -r --cached --quiet --ignore-unmatch "$mod/plugin/test" "$mod/plugin/tsconfig.json"
-git add --force "$mod"/plugin/hooks/*.js
+git add --force "$mod/plugin/hooks"
 
 for file in LICENSE README.md; do
   blob=$(git rev-parse "HEAD:$mod/$file")
