@@ -6078,14 +6078,18 @@ const readFileEnd = async ($, path) => {
 		text: isWhole ? text : dropFirstLine(text)
 	};
 };
+// src/shells.ts
+/**
+* The tools that run a command and answer with what it printed, each with the language of
+* its commands. Claude Code stores what they answer in the same way.
+*/
+const SHELLS = /* @__PURE__ */ new Map([["Bash", "bash"], ["PowerShell", "powershell"]]);
 // src/live-output.ts
-const SHELLS = /* @__PURE__ */ new Set([
-	"Bash",
-	"Monitor",
-	"PowerShell"
-]);
-/** Whether the output of a tool goes to such a file. */
-const isShell = (tool) => SHELLS.has(tool);
+/**
+* Whether Claude Code writes the output of a tool to a file while it runs. Monitor isn't
+* one of the shells, because its answer has another form.
+*/
+const hasLiveOutput = (tool) => SHELLS.has(tool) || tool === "Monitor";
 const listFolderIfAny = async ($, folder) => {
 	try {
 		return await $.fs.list(folder);
@@ -6439,6 +6443,7 @@ const toText = (text) => ({
 });
 const toLine = (text) => shortenEnd(toOneLine(text), MAX_LINE_LENGTH);
 const lineSchema = string().transform(toLine);
+const descriptionSchema = lineSchema.pipe(string().min(1));
 const hunksSchema = array(object({
 	lines: array(string()),
 	newStart: number(),
@@ -6563,23 +6568,39 @@ const explainPrinted = (text) => {
 	const printed = readPrinted(text);
 	return printed === null ? output(text) : [printed];
 };
-const bash = defineTool({
-	input: object({ command: string() }),
-	result: object({
-		backgroundTaskId: string().optional(),
-		isImage: boolean().default(false),
-		isWhole: boolean().default(true),
-		stderr: string(),
-		stdout: string()
-	}),
-	subject: (input) => toText(input.command),
-	note: (result) => {
-		if (result.isImage) return "image";
-		return result.backgroundTaskId === void 0 ? "" : "in background";
-	},
-	asked: (input) => code(input.command, { language: "bash" }),
-	answered: (result, input) => [...code(input.command, { language: "bash" }), ...result.isImage ? [...explainPrinted(result.stdout), ...result.stderr === "" ? [] : output(result.stderr)] : output([result.stdout, result.stderr].filter(Boolean).join("\n"), { isWhole: result.isWhole })]
+const commandSchema$1 = object({
+	command: string(),
+	description: descriptionSchema.optional().catch(void 0)
 });
+const printedSchema = object({
+	backgroundTaskId: string().optional(),
+	isImage: boolean().default(false),
+	isWhole: boolean().default(true),
+	stderr: string(),
+	stdout: string()
+});
+const defineShell = (language) => {
+	const explainCommand = ({ command, description }) => [...description === void 0 ? [] : [note(description)], ...code(command, { language })];
+	return defineTool({
+		input: commandSchema$1,
+		result: printedSchema,
+		subject: ({ command, description }) => toText(description ?? command),
+		note: (result) => {
+			if (result.isImage) return "image";
+			return result.backgroundTaskId === void 0 ? "" : "in background";
+		},
+		asked: explainCommand,
+		answered: (result, input) => [...explainCommand(input), ...result.isImage ? [...explainPrinted(result.stdout), ...result.stderr === "" ? [] : output(result.stderr)] : output([result.stdout, result.stderr].filter(Boolean).join("\n"), { isWhole: result.isWhole })]
+	});
+};
+const watchSchema = object({ description: descriptionSchema });
+const monitor = {
+	...anyTool,
+	readSubject: (use) => {
+		const { data } = watchSchema.safeParse(use.input);
+		return data === void 0 ? anyTool.readSubject(use) : toText(data.description);
+	}
+};
 const webFetch = defineTool({
 	input: object({ url: lineSchema }),
 	result: object({
@@ -6626,10 +6647,11 @@ const agent = defineTool({
 	asked: (input) => prose(input.prompt),
 	answered: (result, input) => [...prose(input.prompt), ...result.content.flatMap(({ text }) => prose(text))]
 });
-const TOOLS = /* @__PURE__ */ new Map([
+const TOOLS = new Map([
+	...Array.from(SHELLS, ([tool, language]) => [tool, defineShell(language)]),
 	["Agent", agent],
-	["Bash", bash],
 	["Edit", edit],
+	["Monitor", monitor],
 	["NotebookEdit", notebookEdit],
 	["Read", read],
 	["ToolSearch", toolSearch],
@@ -6641,8 +6663,13 @@ const TOOLS = /* @__PURE__ */ new Map([
 * Finds what the timeline knows about a tool. To show another tool better than
 * `anyTool` does, define it above and add it to `TOOLS`.
 *
-* Paths, addresses and searches are read as one line without terminal codes, because a
-* single control character keeps the whole pane from being drawn.
+* Paths, addresses, searches and the descriptions of commands are read as one line
+* without terminal codes, because a single control character keeps the whole pane from
+* being drawn.
+*
+* Claude describes most commands in a few words, which say more in a short line than the
+* start of the command does. That is Claude's word for it, so an expanded call has the
+* command itself below.
 *
 * Every picture that `Read` found has a link to its file, which needs the path as it
 * came. `Write` shows a new file whole, because it has no changes. An `Agent` in
@@ -6716,7 +6743,7 @@ const readOutcome = (answer, { isAborted, ms, tool }) => {
 	};
 };
 // src/saved-answer.ts
-const PRINTED_NOTHING = "(Bash completed with no output)";
+const PRINTED_NOTHING = new Set(Array.from(SHELLS.keys(), (tool) => `(${tool} completed with no output)`));
 const FILE_IS_EMPTY = "<system-reminder>";
 const NO_REST = "\n… The rest can't be read.";
 const MAX_PRINTED_LENGTH = 3e4;
@@ -6737,7 +6764,7 @@ const emptiedFileSchema = looseObject({
 	type: literal("text")
 });
 const createEmptied = (tool, text) => {
-	if (tool === "Bash") return {
+	if (SHELLS.has(tool)) return {
 		isImage: text === "",
 		persistedOutputPath: LARGE_OUTPUT.exec(text)?.groups?.["path"],
 		stderr: "",
@@ -6753,7 +6780,7 @@ const createEmptied = (tool, text) => {
 	} : void 0;
 };
 const findPrinted = (text, taskId) => {
-	if (text === PRINTED_NOTHING) return "";
+	if (PRINTED_NOTHING.has(text)) return "";
 	const lines = text.split("\n");
 	const end = lines.findIndex((line) => taskId !== void 0 && line.includes(taskId));
 	return end === -1 ? text : lines.slice(0, end).join("\n");
@@ -6822,7 +6849,7 @@ const findLines = (text) => text.split("\n").flatMap((line) => NUMBERED_LINE.exe
 */
 const restoreAnswer = async ($, tool, answer) => {
 	const { isError, text } = answer;
-	if (isError) return tool === "Bash" ? {
+	if (isError) return SHELLS.has(tool) ? {
 		...answer,
 		text: markCutEnd(text)
 	} : answer;
@@ -7004,7 +7031,7 @@ const recordCalls = (on) => {
 	on("tool.run", async ($, e, next) => {
 		const { tool, tool_use_id: id } = e;
 		if (findFlight(await read$1($, flights), id) === null) return await next(e);
-		if (isShell(tool)) await watchCommand($, id);
+		if (hasLiveOutput(tool)) await watchCommand($, id);
 		const since = await $.clock.now();
 		await savePhase($, id, () => ({
 			kind: "running",
@@ -7041,7 +7068,8 @@ const fitNumbers = (block) => {
 	const last = startLine + lineCount - 1;
 	return countDigits(last) <= countDigits(lineCount) + SPARE_DIGITS ? [block] : [note(describeLines(startLine, last)), unnumbered];
 };
-const isSafeToFill = ({ language, source }) => language === "json" || language === "log" || language === "bash" && !source.includes("\n");
+const COMMAND_LANGUAGES = new Set(SHELLS.values());
+const isSafeToFill = ({ language, source }) => language === "json" || language === "log" || COMMAND_LANGUAGES.has(language) && !source.includes("\n");
 const fillWidth = (text, columns) => {
 	const lines = text.split("\n");
 	const last = lines.at(-1) ?? "";
@@ -7138,7 +7166,6 @@ const MINUTE = 60 * SECOND;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 const LONGEST_IN_HOURS = 100 * HOUR;
-const SLOW = 2 * SECOND;
 const pad = (amount) => String(Math.floor(amount)).padStart(2, "0");
 /**
 * Writes a duration, such as `1m 02s`. In the first 100 days, it takes at most seven
@@ -7149,11 +7176,6 @@ const formatDuration = (ms) => {
 	if (ms < HOUR) return `${Math.floor(ms / MINUTE)}m ${pad(ms % MINUTE / SECOND)}s`;
 	return ms < LONGEST_IN_HOURS ? `${Math.floor(ms / HOUR)}h ${pad(ms % HOUR / MINUTE)}m` : `${Math.floor(ms / DAY)}d ${pad(ms % DAY / HOUR)}h`;
 };
-/**
-* How wide the bar of a call is, next to that of the longest call. Only a call
-* of two seconds or more has one, so that the slow ones stand out.
-*/
-const measureBar = (ms, longestMs) => ms < SLOW ? 0 : Math.max(1, Math.round(ms / longestMs * 6));
 // src/pane-facts.ts
 const SHORTEST_SHOWN_MS = 100;
 const MAX_NAME_SHARE = 1 / 3;
@@ -7183,7 +7205,6 @@ const measureNames = (calls, columns) => {
 const ICON_COLUMNS$1 = 2;
 const GAP = 1;
 const TEXT_INDENT = 3;
-const BAR_ROWS = .3;
 const FILL_LINE = {
 	flexGrow: 1,
 	flexShrink: 1,
@@ -7222,7 +7243,6 @@ const AppSummary = ({ call, grid, isExpanded, now, parts }) => {
 	const problem = readProblem(phase);
 	const fact = readFact(phase);
 	const duration = readDuration(call, now);
-	const bar = measureBar(measure(call, now), grid.longestMs);
 	const about = /* @__PURE__ */ h(SubjectText$1, {
 		isWhole,
 		parts,
@@ -7237,15 +7257,7 @@ const AppSummary = ({ call, grid, isExpanded, now, parts }) => {
 	}, /* @__PURE__ */ h(Text, {
 		dimColor: isQuiet,
 		wrap: "truncate-end"
-	}, isBelow ? nameTool(tool) : nameTool(tool, grid.nameColumns))), isBelow ? null : /* @__PURE__ */ h(Box, FILL_LINE, about), grid.hasBars ? /* @__PURE__ */ h(Box, {
-		alignSelf: "center",
-		flexShrink: 0,
-		width: 6
-	}, bar === 0 ? null : /* @__PURE__ */ h(Box, {
-		backgroundColor: isQuiet ? "promptBorder" : color,
-		height: BAR_ROWS,
-		width: bar
-	})) : null, fact === "" && grid.factColumns === 0 ? null : /* @__PURE__ */ h(End, {
+	}, isBelow ? nameTool(tool) : nameTool(tool, grid.nameColumns))), isBelow ? null : /* @__PURE__ */ h(Box, FILL_LINE, about), fact === "" && grid.factColumns === 0 ? null : /* @__PURE__ */ h(End, {
 		minColumns: grid.factColumns,
 		parts
 	}, /* @__PURE__ */ h(Text, isQuiet ? { dimColor: true } : { color }, fact)), duration === "" && grid.durationColumns === 0 ? null : /* @__PURE__ */ h(End, {
@@ -7458,16 +7470,13 @@ const MIN_LINED_UP_COLUMNS = 80;
 * In a narrow pane, what a call is about is on a line of its own. In a wider one it is
 * beside the name of the tool, and fills the line. Only the names line up then, so that
 * no call leaves room for what another has. In a wide pane there is room for that, so
-* the bars, facts and durations line up too.
+* the facts and durations line up too.
 */
 const measureAppGrid = (calls, columns, now) => {
-	const longestMs = findWidest(calls, (call) => measure(call, now));
 	const lineUp = (read) => columns < MIN_LINED_UP_COLUMNS ? 0 : findWidest(calls, read);
 	return {
-		longestMs,
 		durationColumns: lineUp((call) => readDuration(call, now).length),
 		factColumns: lineUp(({ phase }) => readFact(phase).length),
-		hasBars: lineUp((call) => measureBar(measure(call, now), longestMs)) > 0,
 		hasSubjectBelow: columns < MIN_ONE_LINE_COLUMNS,
 		nameColumns: measureNames(calls, columns)
 	};
@@ -7827,44 +7836,27 @@ const keepFitting = (widths, room) => {
 		return used > room ? 0 : width;
 	});
 };
-const fitColumns = (calls, { longestMs, minSubjectColumns, now, textColumns }) => {
+/**
+* Measures the columns that these calls share, in lines that are `textColumns`
+* wide. What a call is about gets the room that the others leave, and the others
+* leave it at least `minSubjectColumns`, as long as there are that many.
+*/
+const measureGrid = (calls, textColumns, now, minSubjectColumns = MIN_SUBJECT_COLUMNS) => {
 	const nameColumns = measureNames(calls, textColumns);
-	const [durationColumns = 0, factColumns = 0, barColumns = 0] = keepFitting([
-		findWidest(calls, (call) => readDuration(call, now).length),
-		findWidest(calls, ({ phase }) => readFact(phase).length),
-		findWidest(calls, (call) => measureBar(measure(call, now), longestMs))
-	], textColumns - ICON_COLUMNS - nameColumns - 2 - minSubjectColumns);
+	const [durationColumns = 0, factColumns = 0] = keepFitting([findWidest(calls, (call) => readDuration(call, now).length), findWidest(calls, ({ phase }) => readFact(phase).length)], textColumns - ICON_COLUMNS - nameColumns - 2 - minSubjectColumns);
 	return {
-		barColumns,
 		durationColumns,
 		factColumns,
-		longestMs,
 		nameColumns,
 		textColumns
 	};
 };
 /**
-* Measures the columns that these calls share, in lines that are `textColumns`
-* wide. What a call is about gets the room that the others leave, and the others
-* leave it at least 14 columns, as long as there are that many.
-*/
-const measureGrid = (calls, textColumns, now) => fitColumns(calls, {
-	now,
-	textColumns,
-	longestMs: findWidest(calls, (call) => measure(call, now)),
-	minSubjectColumns: MIN_SUBJECT_COLUMNS
-});
-/**
 * Measures the columns of a call that is expanded, so it needn't line up with the
 * others in the grid. Its path is shown whole, so the other columns make room for all
-* of it. Its bar still compares with those of the others.
+* of it.
 */
-const measureExpanded = (call, { longestMs, textColumns }, now) => fitColumns([call], {
-	longestMs,
-	now,
-	textColumns,
-	minSubjectColumns: call.subject.kind === "path" ? call.subject.text.length : MIN_SUBJECT_COLUMNS
-});
+const measureExpanded = (call, textColumns, now) => measureGrid([call], textColumns, now, call.subject.kind === "path" ? call.subject.text.length : MIN_SUBJECT_COLUMNS);
 // src/terminal-summary.tsx
 /** Where a subject is cut when its line is too short. A path keeps its end. */
 const CUTS = {
@@ -7910,13 +7902,7 @@ const Summary = ({ call, grid, now, parts, wrap }) => {
 		parts,
 		subject,
 		wrap
-	}))), grid.barColumns === 0 ? null : /* @__PURE__ */ h(Box, {
-		flexShrink: 0,
-		width: grid.barColumns
-	}, /* @__PURE__ */ h(Text, {
-		color,
-		dimColor: isQuiet
-	}, "━".repeat(measureBar(measure(call, now), grid.longestMs)))), grid.factColumns === 0 ? null : /* @__PURE__ */ h(Column, {
+	}))), grid.factColumns === 0 ? null : /* @__PURE__ */ h(Column, {
 		parts,
 		width: grid.factColumns
 	}, /* @__PURE__ */ h(Text, {
@@ -8089,7 +8075,7 @@ const Timeline = ({ all, columns, expanded, filter, layout, now, onFilter, onOpe
 		}),
 		drawExpanded: (listed) => /* @__PURE__ */ h(ExpandedCall, {
 			...listed,
-			grid: measureExpanded(listed.call, grid, now),
+			grid: measureExpanded(listed.call, textColumns, now),
 			now,
 			parts
 		}),
