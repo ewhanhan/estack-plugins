@@ -86,7 +86,8 @@ The plugin directory keeps the icon from the first time the plugin is saved or s
 Each mod has its own version, so you release one at a time.
 
 1. Raise `version` in the mod's `plugin/.claude-plugin/plugin.json`, commit it, and push `main`. People get an update only when this number changes.
-2. Tag the commit, and push the tag. For What's next, that's:
+2. Build the mod: run `pnpm exec vp run build` in its folder. The command in the next step checks the built files, and refuses to tag a mod without them.
+3. In the root of the repository, tag the commit, and push the tag. For What's next, that's:
 
    ```bash
    claude plugin tag plugins/whats-next/plugin --push
