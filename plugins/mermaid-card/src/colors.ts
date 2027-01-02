@@ -6,15 +6,17 @@ import type { StyledTextRun } from "mermaid";
 /** The colors of a person's Claude Code. It is `null` when a mod can't tell. */
 export type Mode = "dark" | "light" | null;
 
-type Piece = {
-  readonly look: Pick<
-    TextProps,
-    "backgroundColor" | "color" | "dimColor" | "italic" | "weight"
-  >;
-  readonly text: string;
-};
+type Look = Pick<TextProps, (typeof LOOK)[number]>;
 
-type Look = Piece["look"];
+type Piece = { readonly look: Look; readonly text: string };
+
+const LOOK = [
+  "backgroundColor",
+  "color",
+  "dimColor",
+  "italic",
+  "weight",
+] as const satisfies readonly (keyof TextProps)[];
 
 const BLACK: Rgba = [0, 0, 0, 1];
 const WHITE: Rgba = [255, 255, 255, 1];
@@ -91,6 +93,9 @@ const chooseLook = (run: StyledTextRun, mode: Mode) => {
   } satisfies Look;
 };
 
+const looksSame = (one: Look, other: Look) =>
+  LOOK.every((name) => one[name] === other[name]);
+
 /**
  * Gives each part of a diagram its colors: those of the person's theme, and those that the
  * diagram sets where they can be read.
@@ -112,7 +117,7 @@ export const colorText = (
   const add = (look: Look, text: string) => {
     const last = pieces.at(-1);
 
-    if (last?.look === look) {
+    if (last !== undefined && looksSame(last.look, look)) {
       pieces.splice(-1, 1, { look, text: last.text + text });
     } else {
       pieces.push({ look, text });

@@ -129,4 +129,22 @@ describe(colorText, () => {
       "┼",
     ]);
   });
+
+  it("keeps neighbors in one part when the diagram gives them the same colors", () => {
+    const style = { background: "#333", foreground: "#f9f" };
+
+    const pieces = colorText(
+      [
+        [
+          { role: "fill", text: " ", style },
+          { role: "label", text: "A", style },
+          { role: "label", style: { ...style, bold: true }, text: "B" },
+          { role: "fill", style: { background: "#333" }, text: " " },
+        ],
+      ],
+      "dark"
+    );
+
+    expect(pieces.map(({ text }) => text)).toStrictEqual([" A", "B", " "]);
+  });
 });
