@@ -20,8 +20,8 @@ import { runPictureTests } from "./picture-support.ts";
 import { drawPictures } from "./pictures.ts";
 import { readSettings } from "./settings.ts";
 import { readColorMode, setColorMode } from "./terminal.ts";
-import { viewDiagram } from "./view.ts";
-import type { Diagram, View } from "./view.ts";
+import { viewDiagrams } from "./view.ts";
+import type { Diagram } from "./view.ts";
 
 type Place = {
   readonly elements: WithElements["elements"];
@@ -48,16 +48,6 @@ const findRoom = (viewport: RenderViewport | undefined, indent: number) => {
     columns: Math.max(1, columns - used - (isCard ? CARD_COLUMNS : 0)),
     rows: Math.max(FEWEST_ROWS, rows - PROMPT_ROWS - (isCard ? CARD_ROWS : 0)),
   } satisfies Room;
-};
-
-const keepFirstTest = (views: readonly View[]) => {
-  const first = views.findIndex((view) => view.kind === "text" && view.isTest);
-
-  return views.map((view, index) =>
-    view.kind === "text"
-      ? ({ ...view, isTest: index === first } satisfies View)
-      : view
-  );
 };
 
 const drawDiagram = async (
@@ -127,8 +117,7 @@ const drawDiagram = async (
  *
  * Claude Code offers a block in a list to no mod. There, the message is drawn in parts
  * around its diagrams, each part with `next`. So the other mods still get the other blocks.
- * Claude Code leaves a line free above each of those parts, but not above a diagram. One
- * test picture is enough for a message, and it can have no more, because of its key.
+ * Claude Code leaves a line free above each of those parts, but not above a diagram.
  */
 export const register: Register = (on, options) => {
   const { showPictures } = readSettings(options);
@@ -161,16 +150,15 @@ export const register: Register = (on, options) => {
     const { source } = e.props;
     const elements = $.ui.resolve(e);
 
-    const view = await viewDiagram($, {
-      count: 1,
-      index: 0,
+    const { isTestBelow, views } = await viewDiagrams($, {
+      diagrams: [{ room: findRoom(viewport, 0), source }],
       place: requestId,
-      room: findRoom(viewport, 0),
       showPictures,
-      source,
     });
 
-    if (view.kind !== "source") {
+    const [view] = views;
+
+    if (view !== undefined && view.kind !== "source") {
       return await drawDiagram(
         $,
         { source, view },
@@ -180,7 +168,7 @@ export const register: Register = (on, options) => {
 
     const drawn = await next(e);
 
-    return view.isTest ? (
+    return isTestBelow ? (
       <WithTest elements={elements}>{drawn}</WithTest>
     ) : (
       drawn
@@ -201,21 +189,15 @@ export const register: Register = (on, options) => {
       return await next(e);
     }
 
-    const found = await Promise.all(
-      fences.map(
-        async ({ indent, source }, part) =>
-          await viewDiagram($, {
-            count: fences.length,
-            index: part,
-            place: requestId,
-            room: findRoom(viewport, indent),
-            showPictures,
-            source,
-          })
-      )
-    );
+    const { isTestBelow, views } = await viewDiagrams($, {
+      diagrams: fences.map(({ indent, source }) => ({
+        room: findRoom(viewport, indent),
+        source,
+      })),
+      place: requestId,
+      showPictures,
+    });
 
-    const views = keepFirstTest(found);
     const elements = $.ui.resolve(e);
     const { Box } = elements;
 
@@ -230,11 +212,11 @@ export const register: Register = (on, options) => {
     if (drawable.length === 0) {
       const drawn = await next(e);
 
-      const isTest = views.some(
-        (view) => view.kind === "source" && view.isTest
+      return isTestBelow ? (
+        <WithTest elements={elements}>{drawn}</WithTest>
+      ) : (
+        drawn
       );
-
-      return isTest ? <WithTest elements={elements}>{drawn}</WithTest> : drawn;
     }
 
     return (

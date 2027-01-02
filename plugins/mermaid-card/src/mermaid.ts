@@ -3,6 +3,7 @@ import type { StyledTextRun } from "mermaid";
 import * as z from "zod/mini";
 
 import type { Mode } from "./colors.ts";
+import { COLUMN } from "./picture-size.ts";
 
 /**
  * A diagram as text, and in `rows` the same text in parts that say what they are. One that
@@ -17,9 +18,6 @@ export type TextDrawing =
       readonly text: string;
     }
   | { readonly kind: "empty" | "invalid" | "none" };
-
-/** The pixels for one column, with which the letters of Mermaid are about as tall as a row. */
-export const COLUMN = 8;
 
 const ID = "m";
 const DARK = "#1f2020";

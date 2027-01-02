@@ -1,5 +1,3 @@
-import { COLUMN } from "./mermaid.ts";
-
 /** The size of something, in pixels or in the units of a drawing. */
 export type Size = { readonly height: number; readonly width: number };
 
@@ -11,6 +9,9 @@ type Limits = {
   readonly cell: Size;
   readonly room: Room;
 };
+
+/** The pixels for one column, with which the letters of Mermaid are about as tall as a row. */
+export const COLUMN = 8;
 
 /** What all pictures of one drawing may take in Claude Code. */
 export const MOST_BYTES = 2 * 1024 * 1024;

@@ -7,7 +7,7 @@ Run the commands on this page in `plugins/mermaid-card`.
 | File | What it does |
 | --- | --- |
 | `src/register.tsx` | Draws each Mermaid block, and the messages that have one in a list |
-| `src/view.ts` | Chooses between a picture, text and the source |
+| `src/view.ts` | Chooses between a picture, text and the source for all diagrams of a drawing |
 | `src/mermaid.ts` | Draws a diagram as text or as an SVG, with Mermaid |
 | `src/colors.ts` | Chooses the colors of a diagram as text |
 | `src/pictures.ts` | Draws the pictures one after another, and keeps them |
@@ -28,6 +28,8 @@ Run the commands on this page in `plugins/mermaid-card`.
 | `src/icon.svg` | The plugin's icon, which `plugin/.claude-plugin/icon.png` is drawn from |
 | `plugin/test/diagrams.ts` | Has a diagram of each type |
 | `plugin/` | What people install. The build adds `hooks/register.js` and `hooks/lib`. For the tests, it adds `test/library.js` and `test/mod-testing.js` |
+
+These files know nothing about Claude Code: `cache.ts`, `fences.ts`, `font.ts`, `mermaid.ts`, `picture-size.ts`, `png.ts` and `queue.ts`. Keep it so, because then they can be tested and changed without it.
 
 ## Know the limits
 

@@ -28,17 +28,15 @@ export type Diagram =
     };
 
 /** How a Mermaid block is drawn. One that is `source` stays as it is. */
-export type View =
-  | Diagram
-  | { readonly isTest: boolean; readonly kind: "source" };
+export type View = Diagram | { readonly kind: "source" };
 
 type Request = {
-  readonly count: number;
-  readonly index: number;
+  readonly diagrams: readonly {
+    readonly room: Room;
+    readonly source: string;
+  }[];
   readonly place: string;
-  readonly room: Room;
   readonly showPictures: boolean;
-  readonly source: string;
 };
 
 const MOST_TEXTS = 100;
@@ -67,59 +65,90 @@ const getFitting = (drawing: TextDrawing, columns: number) =>
     ? drawing
     : null;
 
-/**
- * Chooses how to draw a diagram: as a picture, as text until there is one or when there
- * can't be one, and not at all when it isn't valid, has nothing in it, or its text is too
- * wide.
- *
- * Claude Code wraps a text that is too wide, which takes it apart, and refuses one with a
- * control character. `place` is the `requestId` of a drawing, and `count` says how many
- * diagrams it has, because their pictures share one limit.
- */
-export const viewDiagram = async (
-  $: EngineInterface,
-  { count, index, place, room, showPictures, source }: Request
-) => {
+const readDiagram = async ({ room, source }: Request["diagrams"][number]) => {
   const drawing = await readText(source, room.columns);
 
-  if (drawing.kind === "invalid" || drawing.kind === "empty") {
-    return { isTest: false, kind: "source" } satisfies View;
-  }
+  return {
+    fitting: getFitting(drawing, room.columns),
+    isDrawable: drawing.kind !== "invalid" && drawing.kind !== "empty",
+    room,
+    source,
+  };
+};
 
-  const fitting = getFitting(drawing, room.columns);
+const addTest = (views: readonly View[]) => {
+  const first = views.findIndex(({ kind }) => kind === "text");
+
+  return {
+    isTestBelow: first === -1,
+    views: views.map((view, index) =>
+      view.kind === "text"
+        ? ({ ...view, isTest: index === first } satisfies View)
+        : view
+    ),
+  };
+};
+
+/**
+ * Chooses how to draw each diagram of one drawing: as a picture, as text until there is one
+ * or when there can't be one, and not at all when it isn't valid, has nothing in it, or its
+ * text is too wide.
+ *
+ * Claude Code wraps a text that is too wide, which takes it apart, and refuses one with a
+ * control character. `place` is the `requestId` of the drawing.
+ *
+ * The pictures of a drawing share one limit. One test picture is enough for it, and it can
+ * have no more, because of the key of that picture. The test picture is beside the first
+ * text, or below the whole drawing when that has no text.
+ */
+export const viewDiagrams = async (
+  $: EngineInterface,
+  { diagrams, place, showPictures }: Request
+) => {
+  const found = await Promise.all(diagrams.map(readDiagram));
   const mode = await read($, colorMode);
 
-  const viewWithoutPicture = (isTest: boolean) =>
+  const views = found.map(({ fitting }) =>
     fitting === null
-      ? ({ isTest, kind: "source" } satisfies View)
-      : ({ isTest, mode, kind: "text", rows: fitting.rows } satisfies View);
+      ? ({ kind: "source" } satisfies View)
+      : ({
+          mode,
+          isTest: false,
+          kind: "text",
+          rows: fitting.rows,
+        } satisfies View)
+  );
 
-  if (!showPictures) {
-    return viewWithoutPicture(false);
+  const withoutTest = { isTestBelow: false, views };
+
+  if (!showPictures || !found.some(({ isDrawable }) => isDrawable)) {
+    return withoutTest;
   }
 
   await read($, memberOf(redraws, { requestId: place }));
 
   if (!(await read($, pictureSupport))) {
-    return viewWithoutPicture(testPictures(place));
+    return testPictures(place) ? addTest(views) : withoutTest;
   }
 
-  const picture = findPicture(
-    { index, place },
-    {
-      bytes: Math.floor(MOST_BYTES / count),
-      cell: await readCell($),
-      mode,
-      room,
-      source,
+  const bytes = Math.floor(MOST_BYTES / diagrams.length);
+  const cell = await readCell($);
+
+  const withPictures = found.map(
+    ({ fitting, isDrawable, room, source }, index) => {
+      const picture = isDrawable
+        ? findPicture({ index, place }, { bytes, cell, mode, room, source })
+        : null;
+
+      return picture === null
+        ? views[index]
+        : ({
+            alt: fitting?.text ?? "A Mermaid diagram",
+            kind: "picture",
+            picture,
+          } satisfies View);
     }
   );
 
-  return picture === null
-    ? viewWithoutPicture(false)
-    : ({
-        alt: fitting?.text ?? "A Mermaid diagram",
-        kind: "picture",
-        picture,
-      } satisfies View);
+  return { isTestBelow: false, views: withPictures };
 };
