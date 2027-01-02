@@ -9,7 +9,6 @@ import {
   readPixels,
   setTheme,
   SLOW,
-  startSession,
   waitForPictures,
 } from "./world.ts";
 
@@ -19,7 +18,6 @@ const CLEAR = [0, 0, 0, 0];
 
 const readColors = async ($: Engine, on: On, theme: string, source: string) => {
   const { clock } = createWorld(on, { theme });
-  await startSession($);
   const [picture] = await waitForPictures(clock, await drawBlock($, source));
 
   if (picture === undefined) {
@@ -98,7 +96,6 @@ describe("a picture", () => {
 
   test("changes when the theme does", SLOW, async ($, on) => {
     const { clock } = createWorld(on, { theme: "auto" });
-    await startSession($);
     const ui = await drawBlock($, FLOWCHART);
     const before = await waitForPictures(clock, ui);
 

@@ -46,15 +46,19 @@ export const createChain = (direction: "LR" | "TD", steps: number) =>
     ),
   ].join("\n");
 
+let isStarted = false;
+
 /** Answers for Claude Code, and keeps what the mod asks it for. */
 export const createWorld = (on: On, options: Partial<World> = {}) => {
   const { copyResult, hasFont, hasPictures, theme } = {
     copyResult: { isCopied: true } as const,
     hasFont: true,
     hasPictures: () => true,
-    theme: "dark",
+    theme: "auto",
     ...options,
   };
+
+  isStarted = false;
 
   const clock = mock.clock(on);
   const { toasts } = mockClaudeCode(on);
@@ -93,6 +97,20 @@ export const createWorld = (on: On, options: Partial<World> = {}) => {
   return { clock, copies, toasts };
 };
 
+const startSession = async ($: Engine) => {
+  if (isStarted) {
+    return;
+  }
+
+  isStarted = true;
+
+  await $.session.start({
+    cwd: "/project",
+    isInteractive: true,
+    surface: "terminal",
+  });
+};
+
 /** Draws a closed Mermaid block. */
 export const drawBlock = async (
   $: Engine,
@@ -104,8 +122,10 @@ export const drawBlock = async (
     requestId = "block",
     rows = 50,
   }: Viewport & { readonly isClosed?: boolean } = {}
-) =>
-  await $.ui.mount({
+) => {
+  await startSession($);
+
+  return await $.ui.mount({
     requestId,
     component: "CodeBlock",
     plugin: "mermaid-card",
@@ -113,6 +133,7 @@ export const drawBlock = async (
     surface: "terminal",
     viewport: { columns, isFullscreen, rows },
   });
+};
 
 /** Draws a message of Claude's. */
 export const drawMessage = async (
@@ -125,8 +146,10 @@ export const drawMessage = async (
     rows = 50,
     surface = "terminal",
   }: Viewport & { readonly surface?: RenderSurface } = {}
-) =>
-  await $.ui.mount({
+) => {
+  await startSession($);
+
+  return await $.ui.mount({
     requestId,
     surface,
     component: "AssistantMessage",
@@ -134,6 +157,7 @@ export const drawMessage = async (
     props: { text, isFirstOfReply: true },
     viewport: { columns, isFullscreen, rows },
   });
+};
 
 type Mounted = Awaited<ReturnType<typeof drawBlock>>;
 
@@ -240,15 +264,6 @@ export const readPixels = (picture: ImageProps) => {
   }
 
   return [...colors.values()];
-};
-
-/** Starts the session, in which the mod reads the theme. */
-export const startSession = async ($: Engine) => {
-  await $.session.start({
-    cwd: "/project",
-    isInteractive: true,
-    surface: "terminal",
-  });
 };
 
 /** Chooses another theme, as a person does in `/config`. */

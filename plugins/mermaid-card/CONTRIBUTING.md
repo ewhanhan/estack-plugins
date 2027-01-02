@@ -15,8 +15,10 @@ Run the commands on this page in `plugins/mermaid-card`.
 | `src/rasterize.ts` | Turns an SVG into pixels. Only this file knows resvg |
 | `src/png.ts` | Makes a PNG in short pieces |
 | `src/font.ts` | Lists the letters that the font has |
-| `src/terminal.ts` | Finds out what the terminal can show, and whether the theme is dark |
+| `src/picture-support.ts` | Finds out whether the terminal can show pictures, with a test picture |
+| `src/terminal.ts` | Reads the size of a cell, and whether the theme is dark |
 | `src/redraws.ts` | Has Claude Code draw a diagram again |
+| `src/queue.ts` | Passes work from a drawing on to the session, such as making a picture |
 | `src/fences.ts` | Finds the diagrams in lists, and takes a message apart around them |
 | `src/cache.ts` | Keeps values up to a total size |
 | `src/diagram-card.tsx` | Holds the parts of a card, and how they look |
@@ -33,6 +35,7 @@ Run the commands on this page in `plugins/mermaid-card`.
 - All mods share one thread. While resvg draws, no other mod can do anything. Code in a mod runs about 30 times slower than in Node, so measure in a real session. A radar chart of one million pixels takes a second there. For this reason, a PNG has at most 1.5 pixels for each one of the terminal, and two million in total.
 - resvg 2.6.2 can't draw a picture in strips, with a pause after each. It crashes on some of them, such as those of a Sankey diagram.
 - All pictures in one block or message can have 2 MiB together.
+- Claude Code can ask for a drawing again before the last one is done. It then cuts off the last one, with all that it has started. So a drawing leaves longer work to `src/queue.ts`. `claude plugin test` never cuts a drawing off, so test this in a real session: change the width of the window while a reply with several diagrams in a list appears.
 - For text, Claude Code draws colors in hex, but not names such as `pink`. So `src/colors.ts` turns each color of a diagram into hex.
 - Claude Code draws each part around a diagram in a list by itself. It gives letters to a numbered list inside another one, but after a diagram it no longer knows that. There, the items go on with numbers: a, then 2.
 

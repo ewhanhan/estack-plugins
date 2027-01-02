@@ -9,7 +9,6 @@ import {
   readLook,
   setTheme,
   SLOW,
-  startSession,
   waitForPictures,
   watchForPictures,
 } from "./world.ts";
@@ -78,7 +77,6 @@ describe("a diagram as text", () => {
 
   test("has its own lines only where they can be seen", SLOW, async ($, on) => {
     createWorld(on, { hasPictures: () => false, theme: "dark" });
-    await startSession($);
     const ui = await drawBlock($, `${FLOWCHART}\n  style A stroke:#333`);
 
     expect(await readLook(ui, "┌───────┐")).toEqual({ color: "suggestion" });
@@ -121,6 +119,26 @@ test(
     const shown = await drawBlock($, FLOWCHART, { requestId: "shown" });
 
     expect(await waitForPictures(clock, shown)).toHaveLength(1);
+  }
+);
+
+test(
+  "a diagram that is on the screen only after a few tries gets its picture",
+  SLOW,
+  async ($, on) => {
+    let tries = 0;
+
+    const { clock } = createWorld(on, {
+      hasPictures: () => {
+        tries += 1;
+
+        return tries > 3;
+      },
+    });
+
+    const ui = await drawBlock($, FLOWCHART);
+
+    expect(await waitForPictures(clock, ui)).toHaveLength(1);
   }
 );
 

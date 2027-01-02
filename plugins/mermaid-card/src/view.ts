@@ -7,15 +7,11 @@ import { drawText } from "./mermaid.ts";
 import type { TextDrawing } from "./mermaid.ts";
 import { MOST_BYTES } from "./picture-size.ts";
 import type { Room } from "./picture-size.ts";
+import { pictureSupport, testPictures } from "./picture-support.ts";
 import { findPicture } from "./pictures.ts";
 import type { Picture } from "./pictures.ts";
 import { redraws } from "./redraws.ts";
-import {
-  colorMode,
-  pictureSupport,
-  readCell,
-  testPictures,
-} from "./terminal.ts";
+import { colorMode, readCell } from "./terminal.ts";
 
 /** What is drawn in the place of a Mermaid block. A text can have the test picture beside it. */
 export type Diagram =
@@ -105,11 +101,10 @@ export const viewDiagram = async (
   await read($, memberOf(redraws, { requestId: place }));
 
   if (!(await read($, pictureSupport))) {
-    return viewWithoutPicture(testPictures($, place));
+    return viewWithoutPicture(testPictures(place));
   }
 
   const picture = findPicture(
-    $,
     { index, place },
     {
       bytes: Math.floor(MOST_BYTES / count),

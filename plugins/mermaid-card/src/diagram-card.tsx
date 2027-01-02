@@ -6,7 +6,7 @@ import type {
 } from "claude-code";
 
 import { colorText } from "./colors.ts";
-import { TEST_PICTURE } from "./terminal.ts";
+import { TEST_PICTURE } from "./picture-support.ts";
 import type { Diagram } from "./view.ts";
 
 /** Claude Code hands over its elements anew for each drawing. */

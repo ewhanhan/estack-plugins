@@ -6,6 +6,7 @@ import { drawSvg } from "./mermaid.ts";
 import { planPicture } from "./picture-size.ts";
 import type { Room, Size } from "./picture-size.ts";
 import { writePng } from "./png.ts";
+import { createQueue } from "./queue.ts";
 import { rasterize } from "./rasterize.ts";
 import { redraw } from "./redraws.ts";
 
@@ -50,7 +51,7 @@ const countLetters = ({ picture }: Result) => {
 const pictures = createCache(MOST_LETTERS, countLetters);
 const shown = createCache<Shown>(MOST_SPOTS, () => 1);
 const wishes = new Map<string, Wish>();
-let latest = Promise.resolve();
+const queue = createQueue<{ readonly key: string; readonly order: Order }>();
 
 const drawPicture = async (
   $: EngineInterface,
@@ -122,14 +123,7 @@ const redrawAll = async ($: EngineInterface, places: Iterable<string>) => {
 const listWaiting = (key: string) =>
   [...wishes].filter(([, wish]) => wish.key === key);
 
-const finish = async (
-  $: EngineInterface,
-  order: Order,
-  key: string,
-  earlier: Promise<void>
-) => {
-  await earlier;
-
+const finish = async ($: EngineInterface, order: Order, key: string) => {
   if (listWaiting(key).length === 0) {
     return;
   }
@@ -161,6 +155,18 @@ const findEarlier = (spot: string, order: Order) => {
   return isFitting ? picture : null;
 };
 
+/** Draws the pictures that are asked for, one after another, as long as the session goes on. */
+export const drawPictures = async ($: EngineInterface) => {
+  for await (const { key, order } of queue.take()) {
+    try {
+      await $.clock.sleep(0);
+      await finish($, order, key);
+    } catch (error) {
+      $.ui.log(`Stopped at a picture: ${String(error)}`, { to: "debug" });
+    }
+  }
+};
+
 /**
  * Gives the picture of a diagram, or `null` while there is none or when it stays text.
  *
@@ -171,11 +177,7 @@ const findEarlier = (spot: string, order: Order) => {
  * for is drawn, because each holds up the other mods. Until then, the spot keeps the one
  * that it has, if that still fits.
  */
-export const findPicture = (
-  $: EngineInterface,
-  { index, place }: Spot,
-  order: Order
-) => {
+export const findPicture = ({ index, place }: Spot, order: Order) => {
   const spot = `${index} ${place}`;
   const key = JSON.stringify(order);
   const result = pictures.get(key);
@@ -189,10 +191,7 @@ export const findPicture = (
 
   if (wishes.get(spot)?.key !== key) {
     wishes.set(spot, { key, place });
-
-    $.clock.after(0, () => {
-      latest = finish($, order, key, latest);
-    });
+    queue.add({ key, order });
   }
 
   return findEarlier(spot, order);

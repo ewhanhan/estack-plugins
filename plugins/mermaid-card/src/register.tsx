@@ -16,6 +16,8 @@ import {
 import type { WithElements } from "./diagram-card.tsx";
 import { findListDiagrams, splitMessage } from "./fences.ts";
 import type { Room } from "./picture-size.ts";
+import { runPictureTests } from "./picture-support.ts";
+import { drawPictures } from "./pictures.ts";
 import { readSettings } from "./settings.ts";
 import { readColorMode, setColorMode } from "./terminal.ts";
 import { viewDiagram } from "./view.ts";
@@ -132,6 +134,8 @@ export const register: Register = (on, options) => {
   const { showPictures } = readSettings(options);
 
   on("session.start", async ($, e, next) => {
+    void drawPictures($);
+    void runPictureTests($);
     await readColorMode($);
 
     return await next(e);
