@@ -14,11 +14,15 @@ describe("a block stays as it is", () => {
     ["while Claude writes it", FLOWCHART, false],
     ["when it has a mistake", "flowchart LR\n  A[Start --> B", true],
     ["when it is empty", "", true],
+    ["when it has only its type", "flowchart TD", true],
     ["when it is of no type that Mermaid has", "drawing\n  a --> b", true],
   ] as const) {
     test(reason, SLOW, async ($, on) => {
       const { clock } = createWorld(on);
       const ui = await drawBlock($, source, { isClosed });
+
+      expect(await ui.drawn()).toMatchObject({ type: "engine" });
+
       await finishPictures($, clock);
 
       expect(await ui.drawn()).toMatchObject({ type: "engine" });

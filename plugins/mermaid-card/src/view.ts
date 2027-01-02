@@ -73,7 +73,8 @@ const getFitting = (drawing: TextDrawing, columns: number) =>
 
 /**
  * Chooses how to draw a diagram: as a picture, as text until there is one or when there
- * can't be one, and not at all when it isn't valid or its text is too wide.
+ * can't be one, and not at all when it isn't valid, has nothing in it, or its text is too
+ * wide.
  *
  * Claude Code wraps a text that is too wide, which takes it apart, and refuses one with a
  * control character. `place` is the `requestId` of a drawing, and `count` says how many
@@ -85,7 +86,7 @@ export const viewDiagram = async (
 ) => {
   const drawing = await readText(source, room.columns);
 
-  if (drawing.kind === "invalid") {
+  if (drawing.kind === "invalid" || drawing.kind === "empty") {
     return { isTest: false, kind: "source" } satisfies View;
   }
 

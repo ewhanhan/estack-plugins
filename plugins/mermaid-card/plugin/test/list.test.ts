@@ -170,6 +170,17 @@ describe("a diagram in a list", () => {
     }
   );
 
+  test("leaves one with nothing in it as it is", SLOW, async ($, on) => {
+    const { clock } = createWorld(on);
+    const asked = listAskedParts(on);
+    const empty = "3. ```mermaid\n   flowchart TD\n   ```";
+    const ui = await drawMessage($, LIST.replace("Done.", empty));
+    await finishPictures($, clock);
+
+    expect(await listPictures(ui)).toHaveLength(2);
+    expect(asked.at(-1)?.text).toBe(empty);
+  });
+
   test("shares the limit for pictures with the others", SLOW, async ($, on) => {
     const { clock } = createWorld(on);
     const item = ["- One:", "", "  ```mermaid", ...SEQUENCE, "  ```", ""];

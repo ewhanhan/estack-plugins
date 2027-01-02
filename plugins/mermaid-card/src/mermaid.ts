@@ -6,7 +6,8 @@ import type { Mode } from "./colors.ts";
 
 /**
  * A diagram as text, and in `rows` the same text in parts that say what they are. One that
- * isn't valid is `invalid`, and one of a type without text is `none`.
+ * isn't valid is `invalid`, one without anything in it is `empty`, and one of a type
+ * without text is `none`.
  */
 export type TextDrawing =
   | {
@@ -15,7 +16,7 @@ export type TextDrawing =
       readonly rows: readonly (readonly StyledTextRun[])[];
       readonly text: string;
     }
-  | { readonly kind: "invalid" | "none" };
+  | { readonly kind: "empty" | "invalid" | "none" };
 
 /** The pixels for one column, with which the letters of Mermaid are about as tall as a row. */
 export const COLUMN = 8;
@@ -49,6 +50,7 @@ const chooseColors = async (source: string, mode: Mode) => {
 export const drawText = async (source: string, maxWidth: number) => {
   const none: TextDrawing = { kind: "none" };
   const invalid: TextDrawing = { kind: "invalid" };
+  const empty: TextDrawing = { kind: "empty" };
 
   try {
     if (!supportsFormat(detectType(source), "ascii")) {
@@ -60,6 +62,10 @@ export const drawText = async (source: string, maxWidth: number) => {
       format: "ascii",
       styled: true,
     });
+
+    if (text.trim() === "") {
+      return empty;
+    }
 
     const drawing: TextDrawing = {
       columns,
